@@ -25,17 +25,17 @@ check-sdk:
 	  echo "../FIELD_BEAT_2026-11-11/SETUP_2026-11-11.md). Host 'make test' still works."; \
 	  exit 1; }
 
-## drivers: build the target-side drivers with qcc (needs the SDK)
+## drivers: build the target-side drivers with qcc (in the qnx-build container)
 drivers: check-sdk
-	. "$(QNX_ENV)" && $(MAKE) -C drivers
+	./build/build_in_container.sh make -C drivers
 
-## image: assemble a QEMU image with the drivers (needs the SDK)
+## image: assemble the QEMU image with mkqnximage (runs in the qnx-build container)
 image: check-sdk
-	. "$(QNX_ENV)" && ./build/make_image.sh
+	./build/make_image.sh
 
-## spike: run the 16.11 go/no-go script (needs SDK + QEMU target)
+## spike: the 16.11 go/no-go loop, boot to verdict (needs SDK container + qemu)
 spike: check-sdk
-	. "$(QNX_ENV)" && ./build/spike.sh
+	./build/spike.sh
 
 clean:
 	find . -name '__pycache__' -type d -prune -exec rm -rf {} +

@@ -1,0 +1,1026 @@
+{
+  "started_utc": "20261111-145020Z",
+  "steps": {
+    "extract": {
+      "formats": [
+        {
+          "name": "sensor_config",
+          "size": 80,
+          "fields": [
+            {
+              "name": "type",
+              "type": "uint16_t",
+              "role": "subtype",
+              "offset": 0,
+              "size": 2,
+              "governs": null
+            },
+            {
+              "name": "version",
+              "type": "uint16_t",
+              "role": "scalar",
+              "offset": 2,
+              "size": 2,
+              "governs": null
+            },
+            {
+              "name": "dcmd",
+              "type": "uint32_t",
+              "role": "subtype",
+              "offset": 4,
+              "size": 4,
+              "governs": null
+            },
+            {
+              "name": "nbytes",
+              "type": "uint32_t",
+              "role": "length",
+              "offset": 8,
+              "size": 4,
+              "governs": "data"
+            },
+            {
+              "name": "zero",
+              "type": "uint32_t",
+              "role": "reserved",
+              "offset": 12,
+              "size": 4,
+              "governs": null
+            },
+            {
+              "name": "data",
+              "type": "uint8_t",
+              "role": "payload",
+              "offset": 16,
+              "size": 64,
+              "governs": null
+            }
+          ]
+        },
+        {
+          "name": "sensor_read",
+          "size": 16,
+          "fields": [
+            {
+              "name": "sample_offset",
+              "type": "uint32_t",
+              "role": "offset",
+              "offset": 0,
+              "size": 4,
+              "governs": null
+            },
+            {
+              "name": "sample_count",
+              "type": "uint32_t",
+              "role": "count",
+              "offset": 4,
+              "size": 4,
+              "governs": null
+            },
+            {
+              "name": "sample_size",
+              "type": "uint32_t",
+              "role": "length",
+              "offset": 8,
+              "size": 4,
+              "governs": null
+            },
+            {
+              "name": "reserved",
+              "type": "uint32_t",
+              "role": "reserved",
+              "offset": 12,
+              "size": 4,
+              "governs": null
+            }
+          ]
+        }
+      ],
+      "dcmd": {
+        "config": "0x80500551",
+        "read": "0xc0100552"
+      },
+      "layout_checked_by_qcc": true
+    },
+    "seed_control": [
+      {
+        "driver": "sensor_rm_noasan",
+        "format": "sensor_config",
+        "verdict": "ok",
+        "send": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":175}"
+      },
+      {
+        "driver": "sensor_rm_noasan",
+        "format": "sensor_read",
+        "verdict": "ok",
+        "send": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":58}"
+      },
+      {
+        "driver": "sensor_rm_p1_noasan",
+        "format": "sensor_config",
+        "verdict": "ok",
+        "send": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":109}"
+      },
+      {
+        "driver": "sensor_rm_p1_noasan",
+        "format": "sensor_read",
+        "verdict": "ok",
+        "send": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":143}"
+      }
+    ],
+    "asan_probe": [
+      {
+        "driver": "sensor_rm",
+        "verdict": "error",
+        "detail": "driver_did_not_attach",
+        "drvlog": []
+      },
+      {
+        "driver": "sensor_rm_p1",
+        "verdict": "error",
+        "detail": "driver_did_not_attach",
+        "drvlog": []
+      }
+    ],
+    "campaign": {
+      "sensor_rm_p1_noasan": [
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x41",
+          "bytes": 80,
+          "verdict": "crash",
+          "driver_exit": "139",
+          "send": "{\"result\":\"server_gone\",\"errno\":3,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":40912}",
+          "probe": null,
+          "drvlog": [],
+          "trial_s": 0.85
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x80",
+          "bytes": 80,
+          "verdict": "crash",
+          "driver_exit": "139",
+          "send": "{\"result\":\"server_gone\",\"errno\":3,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":39975}",
+          "probe": null,
+          "drvlog": [],
+          "trial_s": 0.75
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x40",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":114}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":149}",
+          "drvlog": [],
+          "trial_s": 0.7
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0xffffffff",
+          "bytes": 80,
+          "verdict": "crash",
+          "driver_exit": "139",
+          "send": "{\"result\":\"server_gone\",\"errno\":3,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":39935}",
+          "probe": null,
+          "drvlog": [],
+          "trial_s": 0.77
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x7fffffff",
+          "bytes": 80,
+          "verdict": "crash",
+          "driver_exit": "139",
+          "send": "{\"result\":\"server_gone\",\"errno\":3,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":45995}",
+          "probe": null,
+          "drvlog": [],
+          "trial_s": 0.94
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x10000",
+          "bytes": 80,
+          "verdict": "crash",
+          "driver_exit": "139",
+          "send": "{\"result\":\"server_gone\",\"errno\":3,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":40704}",
+          "probe": null,
+          "drvlog": [],
+          "trial_s": 0.7
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x0",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":406}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":140}",
+          "drvlog": [],
+          "trial_s": 0.69
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x1",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":59}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":81}",
+          "drvlog": [],
+          "trial_s": 0.76
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "zero(reserved)=0x1",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":75}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":81}",
+          "drvlog": [],
+          "trial_s": 0.8
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "zero(reserved)=0xffffffff",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":75}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":139}",
+          "drvlog": [],
+          "trial_s": 0.67
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_size(length)=0xffffffff",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":145}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":143}",
+          "drvlog": [],
+          "trial_s": 0.7
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_size(length)=0x7fffffff",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":76}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":245}",
+          "drvlog": [],
+          "trial_s": 0.7
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_size(length)=0x10000",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":84}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":156}",
+          "drvlog": [],
+          "trial_s": 0.73
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_size(length)=0x0",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":142}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":126}",
+          "drvlog": [],
+          "trial_s": 0.73
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_size(length)=0x1",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":110}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":167}",
+          "drvlog": [],
+          "trial_s": 0.75
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_offset(offset)=0xffffffff",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":75}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":136}",
+          "drvlog": [],
+          "trial_s": 0.69
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_offset(offset)=0x80000000",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":72}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":73}",
+          "drvlog": [],
+          "trial_s": 0.76
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_count(count)=0x0",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":133}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":132}",
+          "drvlog": [],
+          "trial_s": 0.75
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_count(count)=0xffffffff",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":177}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":147}",
+          "drvlog": [],
+          "trial_s": 0.81
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "reserved(reserved)=0x1",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":70}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":196}",
+          "drvlog": [],
+          "trial_s": 0.66
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "reserved(reserved)=0xffffffff",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":67}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":115}",
+          "drvlog": [],
+          "trial_s": 0.74
+        }
+      ],
+      "sensor_rm_noasan": [
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x41",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":116}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":186}",
+          "drvlog": [],
+          "trial_s": 0.77
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x80",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":168}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":82}",
+          "drvlog": [],
+          "trial_s": 0.66
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x40",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":145}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":76}",
+          "drvlog": [],
+          "trial_s": 0.71
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0xffffffff",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":72}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":80}",
+          "drvlog": [],
+          "trial_s": 0.7
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x7fffffff",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":190}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":338}",
+          "drvlog": [],
+          "trial_s": 0.81
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x10000",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":65}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":140}",
+          "drvlog": [],
+          "trial_s": 0.77
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x0",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":116}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":74}",
+          "drvlog": [],
+          "trial_s": 0.7
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "nbytes(length)=0x1",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":444}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":377}",
+          "drvlog": [],
+          "trial_s": 0.71
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "zero(reserved)=0x1",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":72}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":82}",
+          "drvlog": [],
+          "trial_s": 0.72
+        },
+        {
+          "format": "sensor_config",
+          "mutation": "zero(reserved)=0xffffffff",
+          "bytes": 80,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":80,\"elapsed_us\":55}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":102}",
+          "drvlog": [],
+          "trial_s": 0.69
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_size(length)=0xffffffff",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":56}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":68}",
+          "drvlog": [],
+          "trial_s": 0.68
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_size(length)=0x7fffffff",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":133}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":133}",
+          "drvlog": [],
+          "trial_s": 0.76
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_size(length)=0x10000",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":154}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":85}",
+          "drvlog": [],
+          "trial_s": 0.66
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_size(length)=0x0",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":68}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":84}",
+          "drvlog": [],
+          "trial_s": 0.72
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_size(length)=0x1",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":123}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":294}",
+          "drvlog": [],
+          "trial_s": 0.72
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_offset(offset)=0xffffffff",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":121}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":106}",
+          "drvlog": [],
+          "trial_s": 0.77
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_offset(offset)=0x80000000",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":69}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":94}",
+          "drvlog": [],
+          "trial_s": 0.8
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_count(count)=0x0",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":69}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":119}",
+          "drvlog": [],
+          "trial_s": 0.81
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "sample_count(count)=0xffffffff",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":68}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":118}",
+          "drvlog": [],
+          "trial_s": 0.72
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "reserved(reserved)=0x1",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":175}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":159}",
+          "drvlog": [],
+          "trial_s": 0.78
+        },
+        {
+          "format": "sensor_read",
+          "mutation": "reserved(reserved)=0xffffffff",
+          "bytes": 16,
+          "verdict": "ok",
+          "driver_exit": null,
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":55}",
+          "probe": "{\"result\":\"ok\",\"errno\":0,\"ret_val\":0,\"bytes\":16,\"elapsed_us\":168}",
+          "drvlog": [],
+          "trial_s": 0.69
+        }
+      ]
+    },
+    "campaign_counts": {
+      "findings": {
+        "sensor_rm_p1_noasan": 5,
+        "sensor_rm_noasan": 0
+      },
+      "harness_errors": {
+        "sensor_rm_p1_noasan": 0,
+        "sensor_rm_noasan": 0
+      },
+      "sent_per_build": 21
+    },
+    "finding": {
+      "message": {
+        "format": "sensor_config",
+        "mutation": "nbytes(length)=0x41",
+        "bytes": 80,
+        "hex": "4353010000000000410000000000000001020304000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "dcmd": "0x80500551"
+      },
+      "verdict": "crash",
+      "stability_replays": [
+        "crash",
+        "crash",
+        "crash"
+      ],
+      "minimised": {
+        "bytes": 16,
+        "hex": "43530100000000004100000000000000",
+        "steps": [
+          "len 40: reproduces",
+          "len 20: reproduces",
+          "len 10: does not reproduce",
+          "len 15: does not reproduce",
+          "len 18: reproduces",
+          "len 17: reproduces",
+          "len 16: reproduces"
+        ]
+      },
+      "reproducer_c": "runs/spike_20261111-145020Z/repro_1.c",
+      "replay_planted": [
+        {
+          "verdict": "crash",
+          "exit": "139",
+          "send": "{\"result\":\"server_gone\",\"errno\":3,\"bytes\":16}"
+        },
+        {
+          "verdict": "crash",
+          "exit": "139",
+          "send": "{\"result\":\"server_gone\",\"errno\":3,\"bytes\":16}"
+        },
+        {
+          "verdict": "crash",
+          "exit": "139",
+          "send": "{\"result\":\"server_gone\",\"errno\":3,\"bytes\":16}"
+        }
+      ],
+      "replay_twin": [
+        {
+          "verdict": "ok",
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"bytes\":16}"
+        },
+        {
+          "verdict": "ok",
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"bytes\":16}"
+        },
+        {
+          "verdict": "ok",
+          "send": "{\"result\":\"error_reply\",\"errno\":22,\"bytes\":16}"
+        }
+      ]
+    },
+    "rt_cost": {
+      "baseline_twin_no_message": [
+        {
+          "rt_client": {
+            "ticks": 3000,
+            "ok": 3000,
+            "failed": 0,
+            "missed_deadlines": 14,
+            "late_wakeups": 2637,
+            "max_block_us": 15975,
+            "mean_ok_latency_us": 154,
+            "outages": 0,
+            "max_outage_ms": 0.0,
+            "outage_open_at_end": false,
+            "first_fail_at_ms": -1.0,
+            "last_errno": 0,
+            "reopens": 0,
+            "elapsed_ms": 3007.636,
+            "period_us": 1000,
+            "deadline_us": 1000
+          },
+          "send": null,
+          "driver_exits": []
+        },
+        {
+          "rt_client": {
+            "ticks": 3000,
+            "ok": 3000,
+            "failed": 0,
+            "missed_deadlines": 7,
+            "late_wakeups": 2746,
+            "max_block_us": 4313,
+            "mean_ok_latency_us": 106,
+            "outages": 0,
+            "max_outage_ms": 0.0,
+            "outage_open_at_end": false,
+            "first_fail_at_ms": -1.0,
+            "last_errno": 0,
+            "reopens": 0,
+            "elapsed_ms": 3005.963,
+            "period_us": 1000,
+            "deadline_us": 1000
+          },
+          "send": null,
+          "driver_exits": []
+        },
+        {
+          "rt_client": {
+            "ticks": 3000,
+            "ok": 3000,
+            "failed": 0,
+            "missed_deadlines": 1,
+            "late_wakeups": 2686,
+            "max_block_us": 2024,
+            "mean_ok_latency_us": 128,
+            "outages": 0,
+            "max_outage_ms": 0.0,
+            "outage_open_at_end": false,
+            "first_fail_at_ms": -1.0,
+            "last_errno": 0,
+            "reopens": 0,
+            "elapsed_ms": 3014.112,
+            "period_us": 1000,
+            "deadline_us": 1000
+          },
+          "send": null,
+          "driver_exits": []
+        }
+      ],
+      "baseline_planted_no_message": [
+        {
+          "rt_client": {
+            "ticks": 3000,
+            "ok": 3000,
+            "failed": 0,
+            "missed_deadlines": 0,
+            "late_wakeups": 2681,
+            "max_block_us": 994,
+            "mean_ok_latency_us": 127,
+            "outages": 0,
+            "max_outage_ms": 0.0,
+            "outage_open_at_end": false,
+            "first_fail_at_ms": -1.0,
+            "last_errno": 0,
+            "reopens": 0,
+            "elapsed_ms": 3004.635,
+            "period_us": 1000,
+            "deadline_us": 1000
+          },
+          "send": null,
+          "driver_exits": []
+        },
+        {
+          "rt_client": {
+            "ticks": 3000,
+            "ok": 3000,
+            "failed": 0,
+            "missed_deadlines": 4,
+            "late_wakeups": 2628,
+            "max_block_us": 2290,
+            "mean_ok_latency_us": 119,
+            "outages": 0,
+            "max_outage_ms": 0.0,
+            "outage_open_at_end": false,
+            "first_fail_at_ms": -1.0,
+            "last_errno": 0,
+            "reopens": 0,
+            "elapsed_ms": 3002.234,
+            "period_us": 1000,
+            "deadline_us": 1000
+          },
+          "send": null,
+          "driver_exits": []
+        },
+        {
+          "rt_client": {
+            "ticks": 3000,
+            "ok": 3000,
+            "failed": 0,
+            "missed_deadlines": 2,
+            "late_wakeups": 2780,
+            "max_block_us": 1334,
+            "mean_ok_latency_us": 125,
+            "outages": 0,
+            "max_outage_ms": 0.0,
+            "outage_open_at_end": false,
+            "first_fail_at_ms": -1.0,
+            "last_errno": 0,
+            "reopens": 0,
+            "elapsed_ms": 3008.356,
+            "period_us": 1000,
+            "deadline_us": 1000
+          },
+          "send": null,
+          "driver_exits": []
+        }
+      ],
+      "twin_with_reproducer": [
+        {
+          "rt_client": {
+            "ticks": 3000,
+            "ok": 3000,
+            "failed": 0,
+            "missed_deadlines": 2,
+            "late_wakeups": 2683,
+            "max_block_us": 1533,
+            "mean_ok_latency_us": 109,
+            "outages": 0,
+            "max_outage_ms": 0.0,
+            "outage_open_at_end": false,
+            "first_fail_at_ms": -1.0,
+            "last_errno": 0,
+            "reopens": 0,
+            "elapsed_ms": 3004.275,
+            "period_us": 1000,
+            "deadline_us": 1000
+          },
+          "send": {
+            "result": "error_reply",
+            "errno": 22,
+            "ret_val": 0,
+            "bytes": 16,
+            "elapsed_us": 91
+          },
+          "driver_exits": []
+        },
+        {
+          "rt_client": {
+            "ticks": 3000,
+            "ok": 3000,
+            "failed": 0,
+            "missed_deadlines": 2,
+            "late_wakeups": 2683,
+            "max_block_us": 1776,
+            "mean_ok_latency_us": 118,
+            "outages": 0,
+            "max_outage_ms": 0.0,
+            "outage_open_at_end": false,
+            "first_fail_at_ms": -1.0,
+            "last_errno": 0,
+            "reopens": 0,
+            "elapsed_ms": 3005.741,
+            "period_us": 1000,
+            "deadline_us": 1000
+          },
+          "send": {
+            "result": "error_reply",
+            "errno": 22,
+            "ret_val": 0,
+            "bytes": 16,
+            "elapsed_us": 178
+          },
+          "driver_exits": []
+        },
+        {
+          "rt_client": {
+            "ticks": 3000,
+            "ok": 3000,
+            "failed": 0,
+            "missed_deadlines": 1,
+            "late_wakeups": 2653,
+            "max_block_us": 1088,
+            "mean_ok_latency_us": 137,
+            "outages": 0,
+            "max_outage_ms": 0.0,
+            "outage_open_at_end": false,
+            "first_fail_at_ms": -1.0,
+            "last_errno": 0,
+            "reopens": 0,
+            "elapsed_ms": 3000.992,
+            "period_us": 1000,
+            "deadline_us": 1000
+          },
+          "send": {
+            "result": "error_reply",
+            "errno": 22,
+            "ret_val": 0,
+            "bytes": 16,
+            "elapsed_us": 80
+          },
+          "driver_exits": []
+        }
+      ],
+      "planted_with_reproducer": [
+        {
+          "rt_client": {
+            "ticks": 3000,
+            "ok": 2949,
+            "failed": 51,
+            "missed_deadlines": 54,
+            "late_wakeups": 2730,
+            "max_block_us": 45142,
+            "mean_ok_latency_us": 127,
+            "outages": 1,
+            "max_outage_ms": 18.531,
+            "outage_open_at_end": false,
+            "first_fail_at_ms": 1067.514,
+            "last_errno": 2,
+            "reopens": 51,
+            "elapsed_ms": 3001.11,
+            "period_us": 1000,
+            "deadline_us": 1000
+          },
+          "send": {
+            "result": "server_gone",
+            "errno": 3,
+            "ret_val": 0,
+            "bytes": 16,
+            "elapsed_us": 45191
+          },
+          "driver_exits": [
+            "exit=139"
+          ]
+        },
+        {
+          "rt_client": {
+            "ticks": 3000,
+            "ok": 2943,
+            "failed": 57,
+            "missed_deadlines": 69,
+            "late_wakeups": 2715,
+            "max_block_us": 38419,
+            "mean_ok_latency_us": 135,
+            "outages": 1,
+            "max_outage_ms": 18.753,
+            "outage_open_at_end": false,
+            "first_fail_at_ms": 1066.152,
+            "last_errno": 2,
+            "reopens": 57,
+            "elapsed_ms": 3012.68,
+            "period_us": 1000,
+            "deadline_us": 1000
+          },
+          "send": {
+            "result": "server_gone",
+            "errno": 3,
+            "ret_val": 0,
+            "bytes": 16,
+            "elapsed_us": 40448
+          },
+          "driver_exits": [
+            "exit=139"
+          ]
+        },
+        {
+          "rt_client": {
+            "ticks": 3000,
+            "ok": 2943,
+            "failed": 57,
+            "missed_deadlines": 58,
+            "late_wakeups": 2661,
+            "max_block_us": 43788,
+            "mean_ok_latency_us": 138,
+            "outages": 1,
+            "max_outage_ms": 13.492,
+            "outage_open_at_end": false,
+            "first_fail_at_ms": 1081.809,
+            "last_errno": 2,
+            "reopens": 57,
+            "elapsed_ms": 3002.25,
+            "period_us": 1000,
+            "deadline_us": 1000
+          },
+          "send": {
+            "result": "server_gone",
+            "errno": 3,
+            "ret_val": 0,
+            "bytes": 16,
+            "elapsed_us": 46781
+          },
+          "driver_exits": [
+            "exit=139"
+          ]
+        }
+      ]
+    }
+  },
+  "versions": {
+    "qemu": "QEMU emulator version 11.1.3",
+    "qcc": "cc: targets available in /home/mini/qnx800/host/linux/x86_64/etc/qcc:\n\t12.2.0,gcc_ntox86_64\t(default)\n\t12.2.0,gcc_ntoaarch64le",
+    "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64",
+    "host": "Darwin 25.2.0 arm64"
+  },
+  "criteria": {
+    "qcc_builds_driver_and_clients": true,
+    "driver_answers_well_formed_messages": true,
+    "one_malformed_message_faults_planted_driver": true,
+    "reproducible_by_standalone_one_message_client": true,
+    "clean_twin_zero_findings": true,
+    "reproducer_harmless_on_twin": true,
+    "rt_client_impact_measured": true,
+    "whole_loop_scripted": true
+  },
+  "verdict": "GO",
+  "timings": {
+    "extract_s": 0.6,
+    "build_push_s": 2.0,
+    "seed_control_s": 23.5,
+    "campaign_s": 31.0,
+    "finding_to_reproducer_s": 12.6,
+    "rt_cost_s": 41.2
+  }
+}

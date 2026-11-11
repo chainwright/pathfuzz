@@ -1,0 +1,7 @@
+{
+  "_comment": "One valid message per format (the seed). The generator changes exactly one field of a seed per candidate. 'dcmd' names a pf_dcmd_<name> expression in build/extract_header.sh output.",
+  "sensor_config": {"dcmd": "config",
+                    "values": {"type": 21315, "version": 1, "dcmd": 0, "nbytes": 4, "zero": 0, "data": "01020304"}},
+  "sensor_read":   {"dcmd": "read", "probe": true,
+                    "values": {"sample_offset": 0, "sample_count": 1, "sample_size": 4, "reserved": 0}}
+}

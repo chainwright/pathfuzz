@@ -14,9 +14,11 @@ message costs a real-time client.
   software targeting QNX 8.0).
 - **Target platform:** QNX SDP 8.0 on QEMU (x86_64), built with `qcc` (GCC 12.2).
 - **Licence:** Apache-2.0 (see `LICENSE`).
-- **Status:** day-0 skeleton. The host-side format extractor runs today with no
-  QNX SDK. Everything that touches a live target is wired after the 16.11
-  go/no-go spike (see `docs/spike_go_no_go.md`).
+- **Status:** the go/no-go spike passed on 11.11 (`docs/SPIKE_RESULT_2026-11.md`):
+  on QNX 8.0 in QEMU, one header-derived malformed devctl message faults the
+  planted driver, a 16-byte `.c` reproducer replays it, the clean twin stays at
+  0, and the 1 kHz client loses 54–69 deadlines per message. `make spike` runs
+  the whole loop. Only planted case #1 and the devctl path exist so far.
 
 ## Honest scope and prior art
 
@@ -63,8 +65,11 @@ A finding is decided by **execution**, never by a field label or a model guess:
 ```
 src/pathfuzz/
   extractor.py   header -> message-format description + field-role labels  [works today]
-  campaign.py    generate malformed messages, run on target, collect verdicts [skeleton]
-  minimiser.py   shrink a finding to a one-message .c reproducer             [skeleton]
+  layout.py      byte layout + devctl codes from the header, checked by qcc    [works]
+  campaign.py    one-field mutations of a valid seed, by field role           [devctl path]
+  target.py      QEMU guest transport (ssh), fresh driver per message          [works]
+  minimiser.py   shrink a finding to a one-message .c reproducer             [works]
+  spike.py       the go/no-go loop end to end                                [works]
   report.py      the honest results table (per target)                       [works today]
   cli.py         `python3 -m pathfuzz.cli extract <preprocessed_header.h>`    [extract works]
 tests/           unit tests (stdlib unittest), green by exit code
@@ -85,12 +90,12 @@ The extractor expects a **preprocessed** header (the output of `qcc -E` with the
 SDP include paths). For a self-contained header it prepends a small prelude of
 fixed-width typedefs so pycparser can read it directly.
 
-## Build and run (target side) — planned
+## Build and run (target side)
 
-See `docs/build_plan.md`. Summary: `qcc -Vgcc_ntox86_64` builds the planted
-driver and the reproducers; a QEMU x86_64 QNX 8.0 image runs them; `mkqnximage`
-assembles the image. These steps are gated on the SDK being installed
-(`docs/spike_go_no_go.md`).
+`make image` assembles a QNX 8.0 x86_64 QEMU image with `mkqnximage`;
+`make spike` boots it headless, builds everything with `qcc` (GCC 12.2), runs the
+loop and stops QEMU. On a Mac the SDP host tools run in the `qnx-build` container.
+Commands, versions and timings: `docs/SPIKE_RESULT_2026-11.md`.
 
 ## Reporting
 

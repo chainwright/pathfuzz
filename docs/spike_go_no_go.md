@@ -32,15 +32,21 @@ installed so the bar is fixed in advance.
    guest. Write down the verdict either way; coverage is a "nice to have", not a
    gate condition.
 
+## Result (11.11.2026): GO
+
+All boxes below ticked in two runs; details, commands, timings and the open ASan
+item: `docs/SPIKE_RESULT_2026-11.md`. The crash came from the abnormal-exit branch
+(SIGSEGV), not from an ASan report: ASan builds of the resmgr do not run yet.
+
 ## Pass criteria (all required for GO)
 
-- [ ] `qcc` builds the planted driver and both clients for `gcc_ntox86_64`.
-- [ ] The driver runs in QEMU and answers a well-formed message.
-- [ ] One hand-built malformed message produces a **crash** (ASan report or
+- [x] `qcc` builds the planted driver and both clients for `gcc_ntox86_64`.
+- [x] The driver runs in QEMU and answers a well-formed message.
+- [x] One hand-built malformed message produces a **crash** (ASan report or
       abnormal exit) **or** a **hang** (client blocked past deadline).
-- [ ] The failure is **reproducible** by a standalone one-message client on a
+- [x] The failure is **reproducible** by a standalone one-message client on a
       fresh driver instance.
-- [ ] The whole loop (build -> boot -> send -> observe -> reproduce) runs from a
+- [x] The whole loop (build -> boot -> send -> observe -> reproduce) runs from a
       written script, start to finish, without manual poking between steps.
 
 Coverage retrieval is recorded but **not** required for GO.

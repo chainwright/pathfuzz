@@ -14,5 +14,10 @@ Third-party targets (QPP, epoll-mgr, eventfd-mgr, codelab/course resmgrs) are
 built from their own repositories with their own build files, per the contest
 rule on referencing upstream projects by URL. See `../docs/case_set_plan.md`.
 
-Status: skeletons. The concrete driver source lands during the 16.11 spike
-(`../docs/spike_go_no_go.md`), once `qcc` is available.
+- `common/pf_send.c` — delivers exactly one devctl message (hex bytes) with a
+  kernel timeout; the transport end of a campaign.
+
+Status (11.11): planted case #1 (length field trusted) and the clean twin are
+implemented and verified on QEMU; cases 2–10 are next. `sensor_rm/seeds.json`
+holds one valid message per format, which the generator mutates one field at a
+time.

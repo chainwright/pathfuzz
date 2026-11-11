@@ -1,0 +1,70 @@
+[    0.4s] versions {"qemu": "QEMU emulator version 11.1.3", "qcc": "cc: targets available in /home/mini/qnx800/host/linux/x86_64/etc/qcc:\n\t12.2.0,gcc_ntox86_64\t(default)\n\t12.2.0,gcc_ntoaarch64le", "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64", "host": "Darwin 25.2.0 arm64"}
+[    1.0s] extract ok: {'config': '0x80500551', 'read': '0xc0100552'} [('sensor_config', 80), ('sensor_read', 16)] layout matches qcc
+[    3.4s] built with qcc and pushed to guest
+[    4.0s] seed sensor_rm_noasan sensor_config -> ok {"result":"ok","errno":0,"ret_val":0,"bytes":80,"elapsed_us":166}
+[    4.9s] seed sensor_rm_noasan sensor_read -> ok {"result":"ok","errno":0,"ret_val":0,"bytes":16,"elapsed_us":95}
+[    5.6s] seed sensor_rm_p1_noasan sensor_config -> ok {"result":"ok","errno":0,"ret_val":0,"bytes":80,"elapsed_us":272}
+[    6.4s] seed sensor_rm_p1_noasan sensor_read -> ok {"result":"ok","errno":0,"ret_val":0,"bytes":16,"elapsed_us":71}
+[   16.7s] asan probe sensor_rm -> error driver_did_not_attach
+[   26.9s] asan probe sensor_rm_p1 -> error driver_did_not_attach
+[   26.9s] campaign: 21 candidate messages per build
+[   27.7s] sensor_rm_p1_noasan  nbytes(length)=0x41                      -> crash  139 
+[   28.5s] sensor_rm_p1_noasan  nbytes(length)=0x80                      -> crash  139 
+[   29.2s] sensor_rm_p1_noasan  nbytes(length)=0x40                      -> ok      
+[   30.0s] sensor_rm_p1_noasan  nbytes(length)=0xffffffff                -> crash  139 
+[   30.8s] sensor_rm_p1_noasan  nbytes(length)=0x7fffffff                -> crash  139 
+[   31.5s] sensor_rm_p1_noasan  nbytes(length)=0x10000                   -> crash  139 
+[   32.3s] sensor_rm_p1_noasan  nbytes(length)=0x0                       -> ok      
+[   33.0s] sensor_rm_p1_noasan  nbytes(length)=0x1                       -> ok      
+[   33.7s] sensor_rm_p1_noasan  zero(reserved)=0x1                       -> ok      
+[   34.5s] sensor_rm_p1_noasan  zero(reserved)=0xffffffff                -> ok      
+[   35.2s] sensor_rm_p1_noasan  sample_size(length)=0xffffffff           -> ok      
+[   35.9s] sensor_rm_p1_noasan  sample_size(length)=0x7fffffff           -> ok      
+[   36.6s] sensor_rm_p1_noasan  sample_size(length)=0x10000              -> ok      
+[   37.4s] sensor_rm_p1_noasan  sample_size(length)=0x0                  -> ok      
+[   38.0s] sensor_rm_p1_noasan  sample_size(length)=0x1                  -> ok      
+[   38.8s] sensor_rm_p1_noasan  sample_offset(offset)=0xffffffff         -> ok      
+[   39.4s] sensor_rm_p1_noasan  sample_offset(offset)=0x80000000         -> ok      
+[   40.2s] sensor_rm_p1_noasan  sample_count(count)=0x0                  -> ok      
+[   40.9s] sensor_rm_p1_noasan  sample_count(count)=0xffffffff           -> ok      
+[   41.6s] sensor_rm_p1_noasan  reserved(reserved)=0x1                   -> ok      
+[   42.3s] sensor_rm_p1_noasan  reserved(reserved)=0xffffffff            -> ok      
+[   42.9s] sensor_rm_noasan     nbytes(length)=0x41                      -> ok      
+[   43.6s] sensor_rm_noasan     nbytes(length)=0x80                      -> ok      
+[   44.4s] sensor_rm_noasan     nbytes(length)=0x40                      -> ok      
+[   45.0s] sensor_rm_noasan     nbytes(length)=0xffffffff                -> ok      
+[   45.8s] sensor_rm_noasan     nbytes(length)=0x7fffffff                -> ok      
+[   46.5s] sensor_rm_noasan     nbytes(length)=0x10000                   -> ok      
+[   47.2s] sensor_rm_noasan     nbytes(length)=0x0                       -> ok      
+[   47.9s] sensor_rm_noasan     nbytes(length)=0x1                       -> ok      
+[   48.7s] sensor_rm_noasan     zero(reserved)=0x1                       -> ok      
+[   49.4s] sensor_rm_noasan     zero(reserved)=0xffffffff                -> ok      
+[   50.2s] sensor_rm_noasan     sample_size(length)=0xffffffff           -> ok      
+[   50.8s] sensor_rm_noasan     sample_size(length)=0x7fffffff           -> ok      
+[   51.5s] sensor_rm_noasan     sample_size(length)=0x10000              -> ok      
+[   52.2s] sensor_rm_noasan     sample_size(length)=0x0                  -> ok      
+[   52.9s] sensor_rm_noasan     sample_size(length)=0x1                  -> ok      
+[   53.6s] sensor_rm_noasan     sample_offset(offset)=0xffffffff         -> ok      
+[   54.6s] sensor_rm_noasan     sample_offset(offset)=0x80000000         -> ok      
+[   55.4s] sensor_rm_noasan     sample_count(count)=0x0                  -> ok      
+[   56.1s] sensor_rm_noasan     sample_count(count)=0xffffffff           -> ok      
+[   56.7s] sensor_rm_noasan     reserved(reserved)=0x1                   -> ok      
+[   57.5s] sensor_rm_noasan     reserved(reserved)=0xffffffff            -> ok      
+[   57.5s] findings per build: {'sensor_rm_p1_noasan': 5, 'sensor_rm_noasan': 0} harness errors: {'sensor_rm_p1_noasan': 0, 'sensor_rm_noasan': 0}
+[   59.7s] stability replays of nbytes(length)=0x41 -> ['crash', 'crash', 'crash']
+[   64.8s] minimised: nbytes(length)=0x41 (truncated 80->16 bytes) 16 bytes 43530100000000004100000000000000
+[   70.5s] reproducer replays planted: ['crash', 'crash', 'crash'] twin: ['ok', 'ok', 'ok']
+[   73.9s] cost baseline_twin_no_message {"ticks": 3000, "ok": 3000, "failed": 0, "missed_deadlines": 4, "late_wakeups": 2733, "max_block_us": 2274, "mean_ok_latency_us": 134, "outages": 0, "max_outage_ms": 0.0, "outage_open_at_end": false, "first_fail_at_ms": -1.0, "last_errno": 0, "reopens": 0, "elapsed_ms": 3007.613, "period_us": 1000, "deadline_us": 1000} exits: []
+[   77.3s] cost baseline_twin_no_message {"ticks": 3000, "ok": 3000, "failed": 0, "missed_deadlines": 0, "late_wakeups": 2706, "max_block_us": 954, "mean_ok_latency_us": 141, "outages": 0, "max_outage_ms": 0.0, "outage_open_at_end": false, "first_fail_at_ms": -1.0, "last_errno": 0, "reopens": 0, "elapsed_ms": 3013.779, "period_us": 1000, "deadline_us": 1000} exits: []
+[   80.7s] cost baseline_twin_no_message {"ticks": 3000, "ok": 3000, "failed": 0, "missed_deadlines": 0, "late_wakeups": 2763, "max_block_us": 910, "mean_ok_latency_us": 130, "outages": 0, "max_outage_ms": 0.0, "outage_open_at_end": false, "first_fail_at_ms": -1.0, "last_errno": 0, "reopens": 0, "elapsed_ms": 3009.857, "period_us": 1000, "deadline_us": 1000} exits: []
+[   84.0s] cost baseline_planted_no_message {"ticks": 3000, "ok": 3000, "failed": 0, "missed_deadlines": 1, "late_wakeups": 2617, "max_block_us": 1492, "mean_ok_latency_us": 137, "outages": 0, "max_outage_ms": 0.0, "outage_open_at_end": false, "first_fail_at_ms": -1.0, "last_errno": 0, "reopens": 0, "elapsed_ms": 3001.306, "period_us": 1000, "deadline_us": 1000} exits: []
+[   87.4s] cost baseline_planted_no_message {"ticks": 3000, "ok": 3000, "failed": 0, "missed_deadlines": 1, "late_wakeups": 2692, "max_block_us": 1519, "mean_ok_latency_us": 127, "outages": 0, "max_outage_ms": 0.0, "outage_open_at_end": false, "first_fail_at_ms": -1.0, "last_errno": 0, "reopens": 0, "elapsed_ms": 3000.923, "period_us": 1000, "deadline_us": 1000} exits: []
+[   90.8s] cost baseline_planted_no_message {"ticks": 3000, "ok": 3000, "failed": 0, "missed_deadlines": 0, "late_wakeups": 2759, "max_block_us": 670, "mean_ok_latency_us": 132, "outages": 0, "max_outage_ms": 0.0, "outage_open_at_end": false, "first_fail_at_ms": -1.0, "last_errno": 0, "reopens": 0, "elapsed_ms": 3021.331, "period_us": 1000, "deadline_us": 1000} exits: []
+[   94.2s] cost twin_with_reproducer {"ticks": 3000, "ok": 3000, "failed": 0, "missed_deadlines": 0, "late_wakeups": 2695, "max_block_us": 762, "mean_ok_latency_us": 135, "outages": 0, "max_outage_ms": 0.0, "outage_open_at_end": false, "first_fail_at_ms": -1.0, "last_errno": 0, "reopens": 0, "elapsed_ms": 3011.671, "period_us": 1000, "deadline_us": 1000} exits: []
+[   97.6s] cost twin_with_reproducer {"ticks": 3000, "ok": 3000, "failed": 0, "missed_deadlines": 0, "late_wakeups": 2656, "max_block_us": 731, "mean_ok_latency_us": 136, "outages": 0, "max_outage_ms": 0.0, "outage_open_at_end": false, "first_fail_at_ms": -1.0, "last_errno": 0, "reopens": 0, "elapsed_ms": 3003.474, "period_us": 1000, "deadline_us": 1000} exits: []
+[  101.0s] cost twin_with_reproducer {"ticks": 3000, "ok": 3000, "failed": 0, "missed_deadlines": 0, "late_wakeups": 2763, "max_block_us": 700, "mean_ok_latency_us": 136, "outages": 0, "max_outage_ms": 0.0, "outage_open_at_end": false, "first_fail_at_ms": -1.0, "last_errno": 0, "reopens": 0, "elapsed_ms": 3003.497, "period_us": 1000, "deadline_us": 1000} exits: []
+[  104.3s] cost planted_with_reproducer {"ticks": 3000, "ok": 2934, "failed": 66, "missed_deadlines": 67, "late_wakeups": 2659, "max_block_us": 44993, "mean_ok_latency_us": 129, "outages": 1, "max_outage_ms": 19.333, "outage_open_at_end": false, "first_fail_at_ms": 1099.223, "last_errno": 2, "reopens": 66, "elapsed_ms": 3001.693, "period_us": 1000, "deadline_us": 1000} exits: ['exit=139']
+[  107.7s] cost planted_with_reproducer {"ticks": 3000, "ok": 2945, "failed": 55, "missed_deadlines": 56, "late_wakeups": 2674, "max_block_us": 37543, "mean_ok_latency_us": 133, "outages": 1, "max_outage_ms": 18.311, "outage_open_at_end": false, "first_fail_at_ms": 1072.909, "last_errno": 2, "reopens": 55, "elapsed_ms": 3014.137, "period_us": 1000, "deadline_us": 1000} exits: ['exit=139']
+[  111.1s] cost planted_with_reproducer {"ticks": 3000, "ok": 2941, "failed": 59, "missed_deadlines": 60, "late_wakeups": 2743, "max_block_us": 44337, "mean_ok_latency_us": 128, "outages": 1, "max_outage_ms": 12.986, "outage_open_at_end": false, "first_fail_at_ms": 1069.398, "last_errno": 2, "reopens": 59, "elapsed_ms": 3004.335, "period_us": 1000, "deadline_us": 1000} exits: ['exit=139']
+[  111.1s] VERDICT: GO criteria: {"qcc_builds_driver_and_clients": true, "driver_answers_well_formed_messages": true, "one_malformed_message_faults_planted_driver": true, "reproducible_by_standalone_one_message_client": true, "clean_twin_zero_findings": true, "reproducer_harmless_on_twin": true, "rt_client_impact_measured": true, "whole_loop_scripted": true}
+[  111.1s] results: runs/spike_20261111-145317Z/results.json

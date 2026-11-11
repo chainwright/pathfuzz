@@ -16,9 +16,8 @@ Strategy (delta-debugging style, verdict-preserving):
        it once, report what happened. This is the artefact a judge or a vendor
        can run.
 
-Day 0 status: interface + the verdict-preserving shrink loop shape. The actual
-"run one message on a fresh target" step depends on the transport from
-`campaign` and is wired after the spike.
+Status (spike, 11.11): truncation shrink and the .c emitter are implemented;
+`replay` is supplied by the caller (target.QemuTarget.single on a fresh driver).
 """
 
 from __future__ import annotations
@@ -41,23 +40,64 @@ class Minimiser:
     def _reproduces(self, msg: Message) -> bool:
         return self.replay(msg) == self.target_verdict
 
-    def minimise(self, msg: Message) -> Message:  # pragma: no cover - skeleton
-        """Shrink `msg` to the smallest message with the same verdict.
+    def minimise(self, msg: Message, min_len: int = 0) -> tuple[Message, list[str]]:
+        """Shrink `msg` to the shortest prefix that keeps the same verdict.
 
-        TODO (post-spike): implement the halving + byte-trim loop over `raw`,
-        then the field-reset pass. Each step calls `_reproduces` on a fresh
-        target. Guarded so an unstable (flaky) case is reported, not silently
-        shrunk to something unrelated.
+        Truncation from the end (halving, then single steps), each step replayed
+        on a fresh target. Returns the shortest message and a log of the steps.
+        Field-reset is unnecessary for generator output: a candidate already
+        differs from a valid seed in exactly one field.
         """
-        raise NotImplementedError(
-            "minimise(): wired after the spike; needs campaign.Transport"
-        )
+        log: list[str] = []
+        best = msg.raw
+        lo = min_len
+        # binary search for the shortest prefix length that still reproduces
+        hi = len(best)
+        while lo < hi:
+            mid = (lo + hi) // 2
+            cand = Message(msg.format_name, msg.dcmd, best[:mid], msg.mutation)
+            ok = self._reproduces(cand)
+            log.append(f"len {mid}: {'reproduces' if ok else 'does not reproduce'}")
+            if ok:
+                hi = mid
+            else:
+                lo = mid + 1
+        out = Message(msg.format_name, msg.dcmd, best[:hi],
+                      msg.mutation + f" (truncated {len(best)}->{hi} bytes)")
+        return out, log
 
-    def emit_reproducer_c(self, msg: Message) -> str:  # pragma: no cover
-        """Render a standalone qcc-buildable reproducer for one message.
+    def emit_reproducer_c(self, msg: Message, title: str = "") -> str:
+        """Render a standalone qcc-buildable reproducer for one devctl message."""
+        body = ", ".join(f"0x{b:02x}" for b in msg.raw) or "0"
+        return f"""/*
+ * Pathfuzz one-message reproducer{(': ' + title) if title else ''}
+ * format: {msg.format_name}   mutation: {msg.mutation}
+ * Sends exactly ONE devctl message ({len(msg.raw)} bytes) to the given path.
+ * build: qcc -Vgcc_ntox86_64 -o repro repro.c      run: ./repro /dev/sensor
+ * exit:  0 reply EOK, 10 error reply, 20 timeout, 30 server gone, 40 open failed
+ */
+#include <errno.h>
+#include <fcntl.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <unistd.h>
+#include <devctl.h>
+#include <sys/neutrino.h>
 
-        TODO (post-spike): template the open()/devctl()/MsgSend() call with the
-        exact bytes of `msg.raw`. Kept out of day-0 scope because the exact call
-        shape depends on whether the path is devctl or io_*.
-        """
-        raise NotImplementedError
+static unsigned char msg[] = {{ {body} }};
+#define MSG_LEN {len(msg.raw)}u
+#define DCMD    0x{(msg.dcmd or 0):08x}u
+
+int main(int argc, char **argv) {{
+    const char *path = argc > 1 ? argv[1] : "/dev/sensor";
+    int fd = open(path, O_RDWR);
+    if (fd < 0) {{ printf("{{\\"result\\":\\"open_failed\\",\\"errno\\":%d}}\\n", errno); return 40; }}
+    uint64_t timeout = 500000000ull;
+    TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &timeout, NULL);
+    int rc = devctl(fd, (int)DCMD, msg, MSG_LEN, NULL);
+    const char *r = rc == EOK ? "ok" : rc == ETIMEDOUT ? "timeout" :
+        (rc == ESRCH || rc == EBADF || rc == ENOTCONN || rc == EINTR || rc == EFAULT) ? "server_gone" : "error_reply";
+    printf("{{\\"result\\":\\"%s\\",\\"errno\\":%d,\\"bytes\\":%u}}\\n", r, rc, MSG_LEN);
+    return rc == EOK ? 0 : rc == ETIMEDOUT ? 20 : r[0] == 's' ? 30 : 10;
+}}
+"""

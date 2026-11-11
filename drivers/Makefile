@@ -1,9 +1,39 @@
-# Recurse into each target-side component. Needs the QNX SDK (see ../Makefile).
-SUBDIRS = sensor_rm
+# Target-side build with qcc (QNX SDP 8.0, GCC 12.2). Needs the SDK environment
+# (source ~/qnx800/qnxsdp-env.sh); on a macOS host run it inside the qnx-build
+# container (see ../build/build_in_container.sh).
+#
+# Outputs go to ../build/out/<variant>/ (gitignored).
+VARIANT ?= gcc_ntox86_64
+OUT     ?= ../build/out/$(VARIANT)
+CC       = qcc
+CFLAGS   = -V$(VARIANT) -Wall -Wextra -O1 -g -fno-omit-frame-pointer
+ASAN     = -fsanitize=address -lasan
 
-.PHONY: all clean $(SUBDIRS)
-all: $(SUBDIRS)
-$(SUBDIRS):
-	$(MAKE) -C $@
+.PHONY: all clean
+all: $(OUT)/sensor_rm $(OUT)/sensor_rm_noasan $(OUT)/sensor_rm_p1 $(OUT)/sensor_rm_p1_noasan $(OUT)/pf_send $(OUT)/rt_client
+
+$(OUT):
+	mkdir -p $(OUT)
+
+# clean twin: no planted defects -> must yield zero findings
+$(OUT)/sensor_rm: sensor_rm/sensor_rm.c sensor_rm/sensor_msg.h | $(OUT)
+	$(CC) $(CFLAGS) $(ASAN) -o $@ sensor_rm/sensor_rm.c
+
+$(OUT)/sensor_rm_noasan: sensor_rm/sensor_rm.c sensor_rm/sensor_msg.h | $(OUT)
+	$(CC) $(CFLAGS) -o $@ sensor_rm/sensor_rm.c
+
+# planted case #1 (length field trusted), with and without ASan
+$(OUT)/sensor_rm_p1: sensor_rm/sensor_rm.c sensor_rm/sensor_msg.h | $(OUT)
+	$(CC) $(CFLAGS) $(ASAN) -DPLANT_1 -o $@ sensor_rm/sensor_rm.c
+
+$(OUT)/sensor_rm_p1_noasan: sensor_rm/sensor_rm.c sensor_rm/sensor_msg.h | $(OUT)
+	$(CC) $(CFLAGS) -DPLANT_1 -o $@ sensor_rm/sensor_rm.c
+
+$(OUT)/pf_send: common/pf_send.c | $(OUT)
+	$(CC) $(CFLAGS) -o $@ common/pf_send.c
+
+$(OUT)/rt_client: common/rt_client.c sensor_rm/sensor_msg.h | $(OUT)
+	$(CC) $(CFLAGS) -o $@ common/rt_client.c
+
 clean:
-	@for d in $(SUBDIRS); do $(MAKE) -C $$d clean; done
+	rm -f $(OUT)/sensor_rm $(OUT)/sensor_rm_noasan $(OUT)/sensor_rm_p1 $(OUT)/sensor_rm_p1_noasan $(OUT)/pf_send $(OUT)/rt_client

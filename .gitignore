@@ -4,9 +4,12 @@ __pycache__/
 *.obj
 out/
 build/out/
-# QNX build artefacts
-drivers/**/sensor_rm
-drivers/**/sensor_rm_p*
+# QNX build artefacts (binaries are built into build/out/; these catch in-tree builds)
+drivers/**/sensor_rm/sensor_rm
+drivers/**/sensor_rm/sensor_rm_p*
 drivers/**/*.gcno
 drivers/**/*.gcda
 *.img
+# core dumps (e.g. from the emulated host toolchain)
+core
+core.*

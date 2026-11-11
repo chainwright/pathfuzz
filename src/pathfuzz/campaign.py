@@ -14,18 +14,22 @@ What counts as a finding (see docs/case_set_plan.md):
 A verdict is decided by EXECUTION, never by any field label or model guess.
 A finding is only a finding once it has a one-message reproducer (see minimiser).
 
-Day 0 status: interfaces only. The generator strategy is defined; the target
-transport (how a message is delivered to the guest and how the verdict is read
-back) is wired after the 16.11 spike confirms the loop works on QEMU.
+Status (spike, 11.11): the generator emits one-field mutations of a valid seed
+using the header-derived layout (layout.py). The transport for the QNX QEMU
+guest lives in target.py; the spike loop in spike.py. Only the devctl path is
+wired so far; io_write/io_read builders come next (PLAN 16-19.11).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field as dc_field
 from enum import Enum
-from typing import Iterable, Optional
+from typing import TYPE_CHECKING, Iterable, Optional
 
 from .extractor import MessageFormat, Role
+
+if TYPE_CHECKING:  # pragma: no cover
+    from .layout import Layout
 
 
 class Verdict(str, Enum):
@@ -60,7 +64,7 @@ class CaseResult:
 class GeneratorConfig:
     """Which mutations to try, ordered by how often they expose length/offset
     mishandling in practice. Values are placeholders tuned after the spike."""
-    length_values: tuple[int, ...] = (0, 1, 0x7FFFFFFF, 0xFFFFFFFF)
+    length_values: tuple[int, ...] = (0xFFFFFFFF, 0x7FFFFFFF, 0x10000, 0, 1)
     offset_values: tuple[int, ...] = (0xFFFFFFFF, 0x80000000)
     count_values: tuple[int, ...] = (0, 0xFFFFFFFF)
     payload_sizes: tuple[int, ...] = (0, 1, 4096, 65536)
@@ -78,17 +82,45 @@ class Generator:
     def __init__(self, config: Optional[GeneratorConfig] = None) -> None:
         self.config = config or GeneratorConfig()
 
-    def candidates(self, fmt: MessageFormat) -> Iterable[Message]:
-        """Yield candidate messages for one format.
+    def candidates(self, layout: "Layout", seed: dict,
+                   dcmd: Optional[int] = None) -> Iterable[Message]:
+        """Yield malformed-but-well-formed messages for one format.
 
-        TODO (post-spike): pack real field layouts from `fmt` into bytes, apply
-        the mutation table to LENGTH/OFFSET/COUNT/RESERVED/PAYLOAD fields, and
-        emit the exact wire bytes. Needs the per-field byte widths from the SDP
-        headers (qcc -E), which arrive once the toolchain is installed.
+        "Well-formed": every message is exactly the struct size, packed with
+        the header-derived layout, and starts from a valid `seed` (field values
+        of one message the driver accepts). "Malformed": exactly ONE field,
+        chosen by its role label (length/offset/count first), is set to a
+        boundary value. So every candidate is already a one-field change from a
+        known-good message, which keeps reproducers small and attributable.
         """
-        raise NotImplementedError(
-            "candidates(): wired after the 16.11 QEMU spike; see PLAN.md 16-19.11"
-        )
+        c = self.config
+        by_role = {
+            Role.LENGTH: c.length_values,
+            Role.OFFSET: c.offset_values,
+            Role.COUNT: c.count_values,
+        }
+        for fl in self._targets(layout.fmt):
+            fld = layout.field(fl.name)
+            if fl.role in by_role:
+                vals = list(by_role[fl.role])
+                # boundary values derived from the governed region's size
+                if fl.describes_index is not None:
+                    gov = layout.fields[fl.describes_index]
+                    vals = [gov.size + 1, gov.size * 2, gov.size] + vals
+                seen: set[int] = set()
+                for v in vals:
+                    v &= fld.max_value
+                    if v in seen or v == seed.get(fl.name):
+                        continue
+                    seen.add(v)
+                    vals_msg = dict(seed, **{fl.name: v})
+                    yield Message(layout.fmt.name, dcmd, layout.pack(vals_msg),
+                                  mutation=f"{fl.name}({fl.role.value})={v:#x}")
+            elif fl.role is Role.RESERVED and c.flip_reserved:
+                for v in (1, fld.max_value):
+                    yield Message(layout.fmt.name, dcmd,
+                                  layout.pack(dict(seed, **{fl.name: v})),
+                                  mutation=f"{fl.name}({fl.role.value})={v:#x}")
 
     def _targets(self, fmt: MessageFormat):
         """The fields worth varying first, in priority order."""

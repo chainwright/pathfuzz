@@ -1,0 +1,99 @@
+"""Transport to a QNX 8.0 QEMU guest over ssh (build/guest.sh).
+
+Every `single` trial starts a FRESH driver instance in the guest, delivers one
+message with `pf_send`, and decides the verdict by execution (guest script
+build/guest/pf_trial.sh): the driver exited -> crash; a well-formed probe gets
+no timely reply -> hang; otherwise ok. `cost` runs the driver under a restart
+supervisor with the 1 kHz `rt_client` attached and returns its timing.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import time
+from dataclasses import dataclass, field as dc_field
+from typing import Optional
+
+from .campaign import CaseResult, Message, Verdict
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+GUEST_SH = os.path.join(REPO, "build", "guest.sh")
+GUEST_DIR = "/data/pf"
+
+
+@dataclass
+class TrialOutput:
+    verdict: Verdict
+    kv: dict = dc_field(default_factory=dict)
+    drvlog: list = dc_field(default_factory=list)
+    raw: str = ""
+    seconds: float = 0.0
+
+
+def _parse(out: str) -> tuple[dict, list]:
+    kv, drv = {}, []
+    for line in out.splitlines():
+        if "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        if k == "DRVLOG":
+            drv.append(v.strip())
+        elif k.isupper():
+            kv[k] = v.strip()
+    return kv, drv
+
+
+class QemuTarget:
+    def __init__(self, timeout_s: float = 60.0) -> None:
+        self.timeout_s = timeout_s
+
+    def run(self, cmd: str, timeout: Optional[float] = None) -> str:
+        p = subprocess.run([GUEST_SH, "run", cmd], capture_output=True, text=True,
+                           timeout=timeout or self.timeout_s)
+        return p.stdout + (("\n[stderr] " + p.stderr) if p.stderr.strip() else "")
+
+    def put(self, files: list[str], dest: str = GUEST_DIR) -> None:
+        subprocess.run([GUEST_SH, "put", *files, dest], check=True,
+                       timeout=self.timeout_s)
+
+    def single(self, driver: str, dcmd: Optional[int], raw: Optional[bytes]) -> TrialOutput:
+        hexs = raw.hex() if raw is not None else "-"
+        dc = f"{dcmd:08x}" if dcmd is not None else "0"
+        t0 = time.monotonic()
+        out = self.run(f"sh {GUEST_DIR}/pf_trial.sh single {driver} {dc} {hexs}")
+        kv, drv = _parse(out)
+        v = kv.get("VERDICT", "error")
+        verdict = Verdict(v) if v in Verdict._value2member_map_ else Verdict.ERROR
+        return TrialOutput(verdict, kv, drv, out, time.monotonic() - t0)
+
+    def replay_bin(self, driver: str, repro_bin: str) -> TrialOutput:
+        t0 = time.monotonic()
+        out = self.run(f"sh {GUEST_DIR}/pf_trial.sh replay {driver} {repro_bin} x")
+        kv, drv = _parse(out)
+        v = kv.get("VERDICT", "error")
+        verdict = Verdict(v) if v in Verdict._value2member_map_ else Verdict.ERROR
+        return TrialOutput(verdict, kv, drv, out, time.monotonic() - t0)
+
+    def cost(self, driver: str, dcmd: Optional[int], raw: Optional[bytes],
+             secs: float = 3.0, send_at: float = 1.0) -> dict:
+        hexs = raw.hex() if raw is not None else "-"
+        dc = f"{dcmd:08x}" if dcmd is not None else "0"
+        out = self.run(f"sh {GUEST_DIR}/pf_trial.sh cost {driver} {dc} {hexs} {secs} {send_at}",
+                       timeout=secs + 60)
+        kv, drv = _parse(out)
+        rt = json.loads(kv["RT"]) if kv.get("RT", "").startswith("{") else None
+        send = json.loads(kv["SEND"]) if kv.get("SEND", "").startswith("{") else None
+        exits = kv.get("DRIVER_EXITS_DURING_RUN", "").split()
+        return {"rt_client": rt, "send": send, "driver_exits": exits,
+                "drvlog": drv, "raw": out}
+
+    def as_case(self, msg: Message, t: TrialOutput) -> CaseResult:
+        detail = []
+        if "DRIVER_EXIT" in t.kv:
+            detail.append(f"driver exit status {t.kv['DRIVER_EXIT']}")
+        if "SEND" in t.kv:
+            detail.append(f"send {t.kv['SEND']}")
+        detail += t.drvlog[:2]
+        return CaseResult(msg, t.verdict, "; ".join(detail))
