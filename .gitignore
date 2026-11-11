@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.o
+*.obj
+out/
+build/out/
+# QNX build artefacts
+drivers/**/sensor_rm
+drivers/**/sensor_rm_p*
+drivers/**/*.gcno
+drivers/**/*.gcda
+*.img

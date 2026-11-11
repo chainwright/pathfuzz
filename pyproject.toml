@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pathfuzz"
+version = "0.0.0.dev0"
+description = "Robustness testing of QNX 8.0 resource managers by message path (host-side tooling)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Elite Product LLC" }]
+dependencies = [
+    "pycparser>=2.21",
+]
+
+[project.optional-dependencies]
+# libclang is an optional extractor backend for messier real headers; pycparser
+# is the default and needs nothing beyond the pure-Python wheel above.
+clang = ["libclang>=16.0"]
+
+[project.scripts]
+pathfuzz = "pathfuzz.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# Tests use the stdlib unittest runner (no pytest dependency):
+#   make test      or      PYTHONPATH=src python3 -m unittest discover -s tests
