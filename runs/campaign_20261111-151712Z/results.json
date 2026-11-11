@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "started_utc": "20261111-151712Z",
+    "target": "sensor_rm",
+    "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64",
+    "messages_per_build": 21
+  },
+  "targets": {
+    "sensor_rm_p1_noasan": {
+      "sent": 21,
+      "findings": 5,
+      "crash": 5,
+      "hang": 0,
+      "timeout": 0,
+      "with_reproducer": 1
+    },
+    "sensor_rm_noasan": {
+      "sent": 21,
+      "findings": 0,
+      "crash": 0,
+      "hang": 0,
+      "timeout": 0,
+      "with_reproducer": 0
+    }
+  },
+  "negative_controls": {
+    "valid seeds reply OK (buggy + twin)": true,
+    "clean twin: 0 findings, 0 harness errors": true
+  },
+  "findings": [
+    {
+      "target": "sensor_rm_p1_noasan",
+      "format_name": "sensor_config",
+      "mutation": "nbytes(length)=0x41",
+      "verdict": "crash",
+      "orig_bytes": 80,
+      "min_bytes": 16,
+      "min_hex": "43530100000000004100000000000000",
+      "dcmd": "0x80500551",
+      "reproducer": "runs/campaign_20261111-151712Z/repro_1.c",
+      "replay_target": [
+        "crash",
+        "crash",
+        "crash"
+      ],
+      "replay_twin": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "rt_cost": {
+        "runs": 3,
+        "missed_deadlines": "125-148",
+        "failed_requests": "124-139",
+        "max_block_us": "51643-52931",
+        "max_outage_ms": "60.369-104.716",
+        "driver_exits": [
+          "exit=139"
+        ],
+        "baseline_missed_deadlines": "0-1"
+      }
+    }
+  ]
+}

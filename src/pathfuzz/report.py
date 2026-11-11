@@ -63,10 +63,13 @@ def summarise(target: str, licence: str, results: list[CaseResult],
 
 
 def summarise_run(target: str, licence: str, run: TargetRun) -> TargetSummary:
-    """Build a `TargetSummary` from a live `TargetRun` (campaign.run_target)."""
-    s = summarise(target, licence, run.case_results,
-                  reproduced_ids=set(run.finding_indices()))
-    return s
+    """Build a `TargetSummary` from a live `TargetRun` (campaign.run_target).
+
+    `with_reproducer` is left at 0 here: a finding counts as reproduced only
+    once a standalone one-message reproducer has actually been built for it. The
+    caller sets the honest count after it emits the reproducers.
+    """
+    return summarise(target, licence, run.case_results)
 
 
 def render_text(summaries: list[TargetSummary]) -> str:

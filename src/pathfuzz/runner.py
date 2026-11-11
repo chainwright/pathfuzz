@@ -180,6 +180,11 @@ class Runner:
         idxs = buggy_run.finding_indices()
         if idxs:
             findings.append(self._first_finding(camp, buggy_run, idxs[0], run_dir))
+        # Honest reproducer count: only findings with a standalone reproducer
+        # actually built in this run (the tool minimises the first finding).
+        for s in summaries:
+            s.with_reproducer = sum(1 for f in findings
+                                    if f.target == s.target and f.has_reproducer)
 
         meta = {
             "started_utc": stamp,
