@@ -1,4 +1,4 @@
-"""Reproducer minimiser (skeleton).
+"""Reproducer minimiser.
 
 A finding starts as whatever message the campaign happened to be sending when
 the target faulted or hung. The minimiser shrinks that to the smallest single
@@ -16,8 +16,11 @@ Strategy (delta-debugging style, verdict-preserving):
        it once, report what happened. This is the artefact a judge or a vendor
        can run.
 
-Status (spike, 11.11): truncation shrink and the .c emitter are implemented;
-`replay` is supplied by the caller (target.QemuTarget.single on a fresh driver).
+Truncation shrink (verdict-preserving binary search, each step on a fresh
+target) and the standalone `.c` emitter are implemented and used by both the
+go/no-go spike (spike.py) and the productized tool (runner.py). `replay` is
+supplied by the caller (target.QemuTarget.single on a fresh driver); the
+orchestration-level logic is unit-tested on a stub replay (tests/test_campaign.py).
 """
 
 from __future__ import annotations

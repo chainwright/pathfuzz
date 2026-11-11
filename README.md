@@ -64,14 +64,15 @@ A finding is decided by **execution**, never by a field label or a model guess:
 
 ```
 src/pathfuzz/
-  extractor.py   header -> message-format description + field-role labels  [works today]
+  extractor.py   header -> message-format description + field-role labels  [works]
   layout.py      byte layout + devctl codes from the header, checked by qcc    [works]
-  campaign.py    one-field mutations of a valid seed, by field role           [devctl path]
-  target.py      QEMU guest transport (ssh), fresh driver per message          [works]
+  campaign.py    Generator (one-field mutations) + Campaign/Transport runner   [devctl path]
+  target.py      QEMU guest transport (ssh), fresh driver per message; QemuTransport [works]
   minimiser.py   shrink a finding to a one-message .c reproducer             [works]
-  spike.py       the go/no-go loop end to end                                [works]
-  report.py      the honest results table (per target)                       [works today]
-  cli.py         `python3 -m pathfuzz.cli extract <preprocessed_header.h>`    [extract works]
+  runner.py      the tool end to end: header -> campaign -> reproducer -> cost -> report [works]
+  spike.py       the frozen 11.11 go/no-go loop end to end                   [works]
+  report.py      the honest results report (targets + controls + findings + cost) [works]
+  cli.py         extract / campaign (--dry-run | --run) / report             [works]
 tests/           unit tests (stdlib unittest), green by exit code
 drivers/         planted-bug test driver (built with qcc; see drivers/README.md)
 build/           qcc / CMake build plan for the target-side pieces
@@ -84,7 +85,12 @@ JUDGES.md EVIDENCE.md CLAIMS.md
 ```sh
 make test                                   # unit tests (stdlib unittest)
 python3 -m pathfuzz.cli extract tests/fixtures/sensor_msg.h
+python3 -m pathfuzz.cli campaign --dry-run tests/fixtures/sensor_msg.h  # list the variants
+python3 -m pathfuzz.cli report runs/spike_*/results.json               # render a past run
 ```
+
+The live campaign (`python3 -m pathfuzz.cli campaign --run`, or `runner.py`)
+needs the SDK and a running guest; it writes `runs/campaign_<ts>/results.{json,md}`.
 
 The extractor expects a **preprocessed** header (the output of `qcc -E` with the
 SDP include paths). For a self-contained header it prepends a small prelude of

@@ -1,24 +1,34 @@
 """Report generator.
 
-Turns a list of campaign results into the honest results table that the repo
-publishes: one row per target, how many messages were sent, how many findings
-(crash / hang / timeout), whether each finding has a one-message reproducer, and
-the real-time cost numbers where they were measured.
+Turns a campaign run into the honest results report the repo publishes: one row
+per target, how many messages were sent, how many findings (crash / hang /
+timeout), whether each finding has a one-message reproducer, the negative
+controls (valid seeds OK, clean twin at zero), and the real-time cost per
+finding where it was measured.
 
 The report is published even when the result is zero findings on a target
-(PLAN §2: "the table is published even when the result is 0"). Every number is
-tagged reproducible / live / not-claimed to match CLAIMS.md.
+(PLAN §2: "the table is published even when the result is 0"). Nothing here
+decides a finding: it only renders verdicts that execution produced.
 
-Day 0 status: the summary shape and a plain-text renderer are implemented so the
-format is fixed; the HTML renderer (PLAN §03-05.12) comes later. This module has
-no SDK dependency and is unit-testable on synthetic CaseResults.
+Two entry points:
+    - `summarise` / `render_text`        per-target counts (unit-tested);
+    - `render_report` / `write_report`   the full honest report (targets +
+      negative controls + findings + real-time cost), used by runner.py;
+    - `load_results_json`                build summaries + findings from a
+      spike/campaign results.json so `python3 -m pathfuzz.cli report` renders
+      a real run with no SDK.
+
+The HTML renderer (PLAN §03-05.12) comes later. This module has no SDK
+dependency and is unit-testable on synthetic results.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field as dc_field
+from typing import Optional
 
-from .campaign import CaseResult, Verdict
+from .campaign import CaseResult, TargetRun, Verdict
 
 
 @dataclass
@@ -52,6 +62,13 @@ def summarise(target: str, licence: str, results: list[CaseResult],
     return s
 
 
+def summarise_run(target: str, licence: str, run: TargetRun) -> TargetSummary:
+    """Build a `TargetSummary` from a live `TargetRun` (campaign.run_target)."""
+    s = summarise(target, licence, run.case_results,
+                  reproduced_ids=set(run.finding_indices()))
+    return s
+
+
 def render_text(summaries: list[TargetSummary]) -> str:
     lines = [
         "Pathfuzz results (robustness testing of resource managers by message path)",
@@ -66,3 +83,208 @@ def render_text(summaries: list[TargetSummary]) -> str:
             f"{s.crashes:>6} {s.hangs:>5} {s.timeouts:>4} {s.with_reproducer:>6}"
         )
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Full honest report: targets + negative controls + findings + real-time cost.
+# ---------------------------------------------------------------------------
+
+@dataclass
+class Finding:
+    """One reported finding: a verdict reached by execution, with a minimised
+    one-message reproducer and (optionally) its real-time cost."""
+    target: str
+    format_name: str
+    mutation: str
+    verdict: str
+    orig_bytes: int
+    min_bytes: int
+    min_hex: str
+    dcmd: Optional[str] = None
+    reproducer: Optional[str] = None       # path to the standalone .c
+    replay_target: Optional[list] = None   # verdicts replaying on the buggy target
+    replay_twin: Optional[list] = None     # verdicts replaying on the clean twin
+    rt_cost: Optional[dict] = None         # compact summary, see rt_cost_summary
+
+    @property
+    def has_reproducer(self) -> bool:
+        return bool(self.reproducer)
+
+
+def _rng(vals: list) -> str:
+    vals = [v for v in vals if v is not None]
+    if not vals:
+        return "-"
+    lo, hi = min(vals), max(vals)
+    return str(lo) if lo == hi else f"{lo}-{hi}"
+
+
+def rt_cost_summary(finding_runs: list, baseline_runs: Optional[list] = None) -> dict:
+    """Compact per-finding real-time cost from the raw `cost` runs.
+
+    `finding_runs` / `baseline_runs` are lists of per-run dicts, each with an
+    `rt_client` dict (target.QemuTarget.cost output). Ranges are reported across
+    the runs; nothing is averaged away.
+    """
+    def pick(runs, key):
+        return [((r.get("rt_client") or {}).get(key)) for r in (runs or [])]
+
+    out = {
+        "runs": len(finding_runs or []),
+        "missed_deadlines": _rng(pick(finding_runs, "missed_deadlines")),
+        "failed_requests": _rng(pick(finding_runs, "failed")),
+        "max_block_us": _rng(pick(finding_runs, "max_block_us")),
+        "max_outage_ms": _rng(pick(finding_runs, "max_outage_ms")),
+        "driver_exits": sorted({e for r in (finding_runs or [])
+                                for e in (r.get("driver_exits") or [])}),
+    }
+    if baseline_runs is not None:
+        out["baseline_missed_deadlines"] = _rng(pick(baseline_runs, "missed_deadlines"))
+    return out
+
+
+def render_report(summaries: list[TargetSummary], findings: list[Finding],
+                  meta: Optional[dict] = None,
+                  negative_controls: Optional[dict] = None) -> str:
+    """The honest Markdown report: header, per-target table, negative controls,
+    then one block per finding with its reproducer and real-time cost."""
+    meta = meta or {}
+    lines = [
+        "# Pathfuzz results",
+        "",
+        "Robustness testing of QNX 8.0 resource managers by message path. "
+        "Every verdict below was decided by executing the target, not by a "
+        "field label. A finding is only listed once it has a one-message "
+        "reproducer.",
+        "",
+    ]
+    if meta:
+        lines.append("| key | value |")
+        lines.append("|---|---|")
+        for k, v in meta.items():
+            lines.append(f"| {k} | {v} |")
+        lines.append("")
+
+    lines += [
+        "## Targets",
+        "",
+        "| target | licence | sent | findings | crash | hang | timeout | with reproducer |",
+        "|---|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for s in summaries:
+        lines.append(
+            f"| {s.target} | {s.licence} | {s.sent} | {s.findings} | "
+            f"{s.crashes} | {s.hangs} | {s.timeouts} | {s.with_reproducer} |")
+    lines.append("")
+
+    if negative_controls:
+        lines += ["## Negative controls", ""]
+        for k, v in negative_controls.items():
+            mark = "PASS" if v is True else ("FAIL" if v is False else v)
+            lines.append(f"- {k}: {mark}")
+        lines.append("")
+
+    lines += ["## Findings", ""]
+    if not findings:
+        lines.append("None reported (no candidate produced a reproducible "
+                     "finding on a target under test).")
+        return "\n".join(lines) + "\n"
+
+    for i, f in enumerate(findings, 1):
+        lines.append(f"### {i}. {f.target}: {f.format_name} / {f.mutation}")
+        lines.append("")
+        lines.append(f"- verdict: {f.verdict}")
+        if f.dcmd:
+            lines.append(f"- devctl: {f.dcmd}")
+        lines.append(f"- minimised: {f.orig_bytes} -> {f.min_bytes} bytes "
+                     f"(`{f.min_hex}`)")
+        if f.reproducer:
+            lines.append(f"- reproducer: `{f.reproducer}` (one message, builds with qcc)")
+        if f.replay_target:
+            lines.append(f"- replays on the target: {f.replay_target}")
+        if f.replay_twin:
+            lines.append(f"- same message on the clean twin: {f.replay_twin}")
+        if f.rt_cost:
+            c = f.rt_cost
+            base = c.get("baseline_missed_deadlines")
+            cost = (f"{c.get('missed_deadlines')} missed 1 ms deadlines over "
+                    f"{c.get('runs')} runs")
+            if base is not None:
+                cost += f" (baseline {base})"
+            lines.append(f"- real-time cost of one message: {cost}; "
+                         f"max block {c.get('max_block_us')} us, "
+                         f"max outage {c.get('max_outage_ms')} ms; "
+                         f"driver exits {c.get('driver_exits')}")
+        lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+def write_report(path: str, text: str) -> str:
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    return path
+
+
+def load_results_json(path: str) -> tuple[list[TargetSummary], list[Finding], dict]:
+    """Rebuild summaries, findings and meta from a spike/campaign results.json.
+
+    Lets `pathfuzz.cli report <results.json>` render a real run with no SDK.
+    Licences come from a small map; unknown targets are tagged "unknown".
+    """
+    with open(path, encoding="utf-8") as fh:
+        d = json.load(fh)
+    licences = {"sensor_rm_p1_noasan": "Apache-2.0 (planted)",
+                "sensor_rm_p1": "Apache-2.0 (planted)",
+                "sensor_rm_noasan": "Apache-2.0 (clean twin)",
+                "sensor_rm": "Apache-2.0 (clean twin)"}
+    camp = d.get("steps", {}).get("campaign", {})
+    counts = d.get("steps", {}).get("campaign_counts", {})
+    summaries = []
+    for drv, rows in camp.items():
+        s = TargetSummary(target=drv, licence=licences.get(drv, "unknown"),
+                          sent=len(rows))
+        for r in rows:
+            v = r.get("verdict")
+            if v == "crash":
+                s.crashes += 1
+            elif v == "hang":
+                s.hangs += 1
+            elif v == "timeout":
+                s.timeouts += 1
+        summaries.append(s)
+
+    findings: list[Finding] = []
+    fjson = d.get("steps", {}).get("finding")
+    planted = next((drv for drv in camp if "p1" in drv), None)
+    if fjson:
+        mini = fjson.get("minimised", {})
+        msg = fjson.get("message", {})
+        cost = d.get("steps", {}).get("rt_cost", {})
+        rc = None
+        if cost.get("planted_with_reproducer"):
+            rc = rt_cost_summary(cost["planted_with_reproducer"],
+                                 cost.get("baseline_planted_no_message"))
+        findings.append(Finding(
+            target=planted, format_name=msg.get("format", "?"),
+            mutation=msg.get("mutation", "?"), verdict=fjson.get("verdict", "?"),
+            orig_bytes=msg.get("bytes", 0), min_bytes=mini.get("bytes", 0),
+            min_hex=mini.get("hex", ""), dcmd=msg.get("dcmd"),
+            reproducer=fjson.get("reproducer_c"),
+            replay_target=[o.get("verdict") for o in fjson.get("replay_planted", [])],
+            replay_twin=[o.get("verdict") for o in fjson.get("replay_twin", [])],
+            rt_cost=rc))
+
+    # Honest reproducer count: only findings that actually have a standalone
+    # reproducer in this run (the spike minimises its first finding).
+    for s in summaries:
+        s.with_reproducer = sum(1 for f in findings
+                                if f.target == s.target and f.has_reproducer)
+
+    meta = {}
+    for k in ("started_utc", "verdict"):
+        if k in d:
+            meta[k] = d[k]
+    if "versions" in d:
+        meta["guest"] = d["versions"].get("guest", "")
+    meta["findings_per_build"] = counts.get("findings", {})
+    return summaries, findings, meta

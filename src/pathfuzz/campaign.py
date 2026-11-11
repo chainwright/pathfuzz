@@ -1,4 +1,4 @@
-"""Campaign runner (skeleton).
+"""Campaign runner.
 
 Takes the message formats from `extractor`, generates candidate messages that
 vary the fields the extractor flagged (lengths, offsets, counts, subtype,
@@ -14,17 +14,28 @@ What counts as a finding (see docs/case_set_plan.md):
 A verdict is decided by EXECUTION, never by any field label or model guess.
 A finding is only a finding once it has a one-message reproducer (see minimiser).
 
-Status (spike, 11.11): the generator emits one-field mutations of a valid seed
-using the header-derived layout (layout.py). The transport for the QNX QEMU
-guest lives in target.py; the spike loop in spike.py. Only the devctl path is
-wired so far; io_write/io_read builders come next (PLAN 16-19.11).
+Layering:
+    - `Generator`  turns one header-derived format + a valid seed into one-field
+      mutations (pure host maths; no SDK; unit-tested in tests/test_layout.py).
+    - `Transport`  delivers one message to one driver instance and returns a
+      verdict. It is abstract so the campaign is testable on a stub; the live
+      QNX/QEMU transport is `target.QemuTransport`.
+    - `Campaign`   drives the generator over every format, runs the valid seeds
+      (the negative control) and every candidate through a transport for each
+      target driver, and returns a `TargetRun` per driver. It decides nothing by
+      field label; a `TargetRun` only counts verdicts that execution produced.
+
+`runner.Runner` wires `Campaign` to the live target, minimises each finding to a
+one-message reproducer (`minimiser`), measures its real-time cost (`target`),
+and writes the honest report (`report`). The devctl path is wired; io_write /
+io_read builders come next (PLAN 16-19.11).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field as dc_field
 from enum import Enum
-from typing import TYPE_CHECKING, Iterable, Optional
+from typing import TYPE_CHECKING, Iterable, Iterator, Optional
 
 from .extractor import MessageFormat, Role
 
@@ -129,29 +140,107 @@ class Generator:
         return [f for role in priority for f in fmt.fields if f.role is role]
 
 
-class Transport:
-    """Delivers a message to the target in the guest and reads the verdict.
+BAD_VERDICTS = (Verdict.CRASH, Verdict.HANG, Verdict.TIMEOUT)
 
-    Concrete transport (ssh to the guest, or a tiny control channel for the
-    stock image that has no sshd, as the field's capture scripts do) is chosen
-    after the spike. Kept abstract so the campaign logic is testable on a stub.
+
+class Transport:
+    """Delivers one message to one driver instance and reads the verdict.
+
+    Abstract on purpose: the campaign orchestration is testable on a stub
+    (tests/test_campaign.py), while the live QNX 8.0 / QEMU transport
+    (`target.QemuTransport`) starts a fresh driver per message over ssh.
+
+    `run_message` MUST deliver `msg` to a *fresh* instance of `driver` and
+    return a `CaseResult` whose verdict was decided by execution (the target
+    exited / stopped answering / replied), never by a field label.
     """
 
-    def send(self, msg: Message) -> CaseResult:  # pragma: no cover - skeleton
+    def run_message(self, driver: str, msg: Message) -> CaseResult:  # pragma: no cover
         raise NotImplementedError
 
 
 @dataclass
+class SeedSpec:
+    """A valid message (the negative-control seed) for one format."""
+    format_name: str
+    dcmd: Optional[int]
+    values: dict  # field name -> int, or bytes for array fields
+
+
+@dataclass
+class TargetRun:
+    """Everything one target driver produced in a campaign pass."""
+    driver: str
+    seed_results: list[CaseResult] = dc_field(default_factory=list)
+    case_results: list[CaseResult] = dc_field(default_factory=list)
+
+    @property
+    def seeds_ok(self) -> bool:
+        """Negative control #2: every valid seed must reply OK."""
+        return bool(self.seed_results) and all(
+            r.verdict is Verdict.OK for r in self.seed_results)
+
+    @property
+    def crashes(self) -> int:
+        return sum(r.verdict is Verdict.CRASH for r in self.case_results)
+
+    @property
+    def hangs(self) -> int:
+        return sum(r.verdict is Verdict.HANG for r in self.case_results)
+
+    @property
+    def timeouts(self) -> int:
+        return sum(r.verdict is Verdict.TIMEOUT for r in self.case_results)
+
+    @property
+    def harness_errors(self) -> int:
+        return sum(r.verdict is Verdict.ERROR for r in self.case_results)
+
+    @property
+    def findings(self) -> int:
+        return self.crashes + self.hangs + self.timeouts
+
+    def finding_indices(self) -> list[int]:
+        return [i for i, r in enumerate(self.case_results)
+                if r.verdict in BAD_VERDICTS]
+
+
+@dataclass
 class Campaign:
-    formats: list[MessageFormat]
+    """Host-side campaign: header-derived formats + valid seeds -> candidates
+    -> execution verdicts per target, through a `Transport`.
+
+    `layouts` maps a format name to its byte `Layout` (layout.compute_layout);
+    `seeds` maps a format name to a `SeedSpec`. The generator (and config)
+    control which one-field mutations are tried first.
+    """
+    layouts: dict
+    seeds: dict          # format name -> SeedSpec
     generator: Generator = dc_field(default_factory=Generator)
-    results: list[CaseResult] = dc_field(default_factory=list)
 
-    def run(self, transport: Transport) -> list[CaseResult]:  # pragma: no cover
-        raise NotImplementedError(
-            "run(): executes candidates on the QEMU target; wired post-spike"
-        )
+    def seed_messages(self) -> list[Message]:
+        """One valid message per format (negative control #2)."""
+        out = []
+        for name, spec in self.seeds.items():
+            out.append(Message(name, spec.dcmd,
+                               self.layouts[name].pack(spec.values), "seed (valid)"))
+        return out
 
-    def findings(self) -> list[CaseResult]:
-        bad = (Verdict.CRASH, Verdict.HANG, Verdict.TIMEOUT)
-        return [r for r in self.results if r.verdict in bad]
+    def candidates(self) -> Iterator[Message]:
+        """Every one-field mutation of every seed, in generator order."""
+        for name, spec in self.seeds.items():
+            yield from self.generator.candidates(
+                self.layouts[name], spec.values, spec.dcmd)
+
+    def run_target(self, transport: Transport, driver: str) -> TargetRun:
+        """Run the valid seeds then every candidate against one target driver.
+
+        Each message goes to a fresh instance (the transport's contract). The
+        result counts only verdicts that execution produced.
+        """
+        run = TargetRun(driver=driver)
+        for m in self.seed_messages():
+            run.seed_results.append(transport.run_message(driver, m))
+        for m in self.candidates():
+            run.case_results.append(transport.run_message(driver, m))
+        return run

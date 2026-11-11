@@ -141,6 +141,13 @@ mkqnximage: `--type=qemu --arch=x86_64 --ssh-ident=<key>.pub --noprompt --cpu=2 
    builds; the ASan probe is kept in the spike and recorded each run. Next: try
    on aarch64, try `-cpu` without the newest x86 features, read the SDP's ASan
    notes; ASLR-off also has to be part of any ASan run.
+   **Investigated 11.11 (`docs/ASAN_OPEN_ITEM.md`):** with `handle_segv=0` the
+   instrumented twin dies with a plain `Memory fault` (status 139) at the
+   receive-loop entry, before any client message — a genuine SIGSEGV, not an
+   ASan false alarm; ASan's reporter then nests, so no backtrace is obtainable.
+   The same runtime reports a trivial global overflow correctly. Conclusion:
+   ASan cannot be the oracle in this setup; the crash oracle is the abnormal
+   exit on non-sanitizer builds, and no sanitizer report is claimed.
 4. **Transient compiler faults in the emulated container.** `cc1` (and once
    `mkifs`) died with SIGSEGV under amd64 user-mode emulation; a rerun succeeds.
    `build/build_in_container.sh` retries up to 3 times and logs every retry to

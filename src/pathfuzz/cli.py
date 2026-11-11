@@ -1,12 +1,13 @@
 """Command-line entry point.
 
-Day 0 only exposes the extractor, which needs no SDK:
+    python3 -m pathfuzz.cli extract  <preprocessed_header.h>   [--json]
+    python3 -m pathfuzz.cli campaign --dry-run <preprocessed_header.h> [--seeds s.json]
+    python3 -m pathfuzz.cli campaign --run     (live: needs SDK + a running guest)
+    python3 -m pathfuzz.cli report   <results.json>
 
-    python3 -m pathfuzz.cli extract path/to/preprocessed_header.h
-
-It prints the message formats and the role label guessed for each field. The
-`campaign` and `report` subcommands are registered but report that they need the
-QNX toolchain and a QEMU target (see docs/spike_go_no_go.md).
+`extract` and `campaign --dry-run` and `report` need only Python 3 + pycparser.
+`campaign --run` needs the QNX SDP toolchain (build/build_in_container.sh) and a
+QEMU target up (build/qemu_run.sh start).
 """
 
 from __future__ import annotations
@@ -36,10 +37,56 @@ def _cmd_extract(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_needs_sdk(args: argparse.Namespace) -> int:
-    print(f"'{args._name}' needs the QNX SDP toolchain and a QEMU target; "
-          "see docs/spike_go_no_go.md and PLAN.md.", file=sys.stderr)
-    return 2
+def _dry_run_candidates(header: str, seeds_path: str | None) -> int:
+    """List the one-field variants the generator would send. No SDK, no target.
+
+    With --seeds, every variant is packed from the layout and shown with its
+    bytes; without seeds, each format is packed from an all-zero seed so the
+    field roles and mutation order are still visible.
+    """
+    from .campaign import Generator
+    from .layout import compute_layout
+
+    formats = extract_from_file(header)
+    seeds = {}
+    if seeds_path:
+        raw = {k: v for k, v in json.load(open(seeds_path)).items()
+               if not k.startswith("_")}
+        for name, spec in raw.items():
+            seeds[name] = {k: (bytes.fromhex(v) if isinstance(v, str) else v)
+                           for k, v in spec["values"].items()}
+    gen = Generator()
+    total = 0
+    for fmt in formats:
+        layout = compute_layout(fmt)
+        seed = seeds.get(fmt.name, {})
+        cands = list(gen.candidates(layout, seed, None))
+        print(f"message {fmt.name} ({layout.size} bytes): "
+              f"{len(cands)} candidate messages")
+        for m in cands:
+            print(f"    {m.mutation:<40} {len(m.raw):>4}B  {m.raw.hex()}")
+        total += len(cands)
+    print(f"total: {total} candidate messages (each a one-field change from a "
+          f"valid seed; every one would be decided by execution on the target)")
+    return 0
+
+
+def _cmd_campaign(args: argparse.Namespace) -> int:
+    if args.run:
+        from .runner import main as runner_main
+        return runner_main()
+    if not args.header:
+        print("campaign --dry-run needs a preprocessed header "
+              "(or use --run for a live campaign).", file=sys.stderr)
+        return 2
+    return _dry_run_candidates(args.header, args.seeds)
+
+
+def _cmd_report(args: argparse.Namespace) -> int:
+    from .report import load_results_json, render_report
+    summaries, findings, meta = load_results_json(args.results)
+    print(render_report(summaries, findings, meta))
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -53,9 +100,18 @@ def build_parser() -> argparse.ArgumentParser:
                    help="do not prepend the fixed-width typedef prelude")
     e.set_defaults(func=_cmd_extract)
 
-    for name in ("campaign", "report"):
-        s = sub.add_parser(name, help=f"{name} (needs SDK + QEMU target)")
-        s.set_defaults(func=_cmd_needs_sdk, _name=name)
+    c = sub.add_parser("campaign", help="generate variants (--dry-run) or run live (--run)")
+    c.add_argument("header", nargs="?", help="preprocessed header (for --dry-run)")
+    c.add_argument("--dry-run", action="store_true",
+                   help="list the variants without a target (no SDK)")
+    c.add_argument("--run", action="store_true",
+                   help="run the live campaign (needs SDK + a running guest)")
+    c.add_argument("--seeds", help="seeds.json (valid messages) for --dry-run")
+    c.set_defaults(func=_cmd_campaign)
+
+    r = sub.add_parser("report", help="render the honest report from a results.json")
+    r.add_argument("results", help="a results.json from a spike or campaign run")
+    r.set_defaults(func=_cmd_report)
 
     return p
 

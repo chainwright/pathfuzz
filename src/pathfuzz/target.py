@@ -16,7 +16,7 @@ import time
 from dataclasses import dataclass, field as dc_field
 from typing import Optional
 
-from .campaign import CaseResult, Message, Verdict
+from .campaign import CaseResult, Message, Transport, Verdict
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 GUEST_SH = os.path.join(REPO, "build", "guest.sh")
@@ -97,3 +97,20 @@ class QemuTarget:
             detail.append(f"send {t.kv['SEND']}")
         detail += t.drvlog[:2]
         return CaseResult(msg, t.verdict, "; ".join(detail))
+
+
+class QemuTransport(Transport):
+    """Live transport: delivers one message to a FRESH driver instance in the
+    QNX 8.0 QEMU guest and returns an execution verdict (campaign.Transport).
+
+    The drivers and clients must already be built and pushed to the guest
+    (runner.Runner.prepare, or build/spike.sh). `verdict` comes from
+    build/guest/pf_trial.sh, never from a field label.
+    """
+
+    def __init__(self, target: Optional["QemuTarget"] = None) -> None:
+        self.target = target or QemuTarget()
+
+    def run_message(self, driver: str, msg: Message) -> CaseResult:
+        t = self.target.single(driver, msg.dcmd, msg.raw)
+        return self.target.as_case(msg, t)
