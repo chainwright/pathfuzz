@@ -4,8 +4,8 @@ The 16.11 go/no-go loop (`docs/spike_go_no_go.md`) passed on 11.11, five days
 early, in two independent runs. One header-derived, malformed-but-well-formed
 devctl message faults the planted driver every time; a 16-byte standalone `.c`
 reproducer built with `qcc` replays it on a fresh driver instance; the clean twin
-gives 0 findings on the same 21 messages; and a healthy 1 kHz client loses about
-55–65 requests per message.
+gives 0 findings on the same 21 messages; and a healthy 1 kHz client loses 51–66 requests
+(54–69 missed 1 ms deadlines) per message.
 
 Evidence: `runs/spike_20261111-145020Z/` and `runs/spike_20261111-145317Z/`
 (`results.json`, `spike.log`, `repro_1.c`). The second run was started from a
@@ -67,7 +67,7 @@ deadlines**, against 0–14 in the baselines.
 ### Timing caveat (QEMU/TCG on Apple silicon)
 
 The guest is x86_64 under TCG (no hardware acceleration). Its timer wakes the
-client late on ~88–93 % of ticks (`late_wakeups` in `results.json`), so wake-up
+client late on ~87–93 % of ticks (`late_wakeups` in `results.json`), so wake-up
 jitter is reported separately and not charged to the target; a miss is a failed
 request or a request whose own service time exceeds 1 ms. Baseline misses (0–14
 per 3000) and the one 16 ms baseline block are emulator noise. Absolute
@@ -87,7 +87,7 @@ build/guest.sh run '<cmd>' / put <files> <dir>   # ssh/scp to the guest
 build/build_in_container.sh make -C drivers      # qcc build -> build/out/gcc_ntox86_64/
 build/extract_header.sh drivers/sensor_rm/sensor_msg.h build/out/extract \
     config=DCMD_SENSOR_CONFIG read=DCMD_SENSOR_READ
-make test                                        # 18 host unit tests, no SDK
+make test                                        # 25 host unit tests, no SDK
 ```
 
 QEMU command (from `build/qemu_run.sh`):

@@ -1,51 +1,62 @@
 # For judges
 
-A map from each judging criterion to where the evidence lives. (Skeleton; file
-paths fill in as the build lands. Numbers are tagged in `CLAIMS.md`.)
+A map from each judging criterion to where the evidence lives. Numbers are
+tagged in `CLAIMS.md`; what is built vs planned is listed in the README
+("Built today" / "Planned, not built") and must match this file.
 
 ## Category
 
 Developer Tooling & Host Tools — a host tool (macOS/Linux) that tests software
 targeting QNX 8.0. Also entered for the bonus **Best use of QNX-specific
-Technologies** (resource managers, native message passing, `secpol`).
+Technologies** (resource managers, native message passing). A `secpol`-based
+harden step is planned but not built, so it is not claimed here.
 
 ## Technological Implementation
 *How well is it built; how effectively does it use QNX 8.0?*
 
-- Reads real QNX resource-manager message structs from headers and drives
-  `io_*` / `devctl` message paths — QNX-specific surfaces, not generic sockets.
+- Reads resource-manager message structs from a driver's C header (so far: our
+  planted driver) and drives the `devctl` message path — a QNX-specific surface,
+  not a generic socket (`io_*` paths planned).
+- Computes the byte layout and `devctl` command codes from the header and
+  **checks them against `qcc`** with a generated `_Static_assert` file.
 - Builds with `qcc` (GCC 12.2) for QNX 8.0; runs the target in QEMU.
-- Uses ASan/UBSan on 8.0 as crash oracles; `secpol` as a harden step.
+- Crash oracle: abnormal exit on non-sanitizer builds (ASan builds of the
+  resource manager fault at start-up; see `docs/ASAN_OPEN_ITEM.md`).
 - `-> src/pathfuzz/`, `drivers/`, `build/`, `EVIDENCE.md`.
 
 ## Design
 *A complete, coherent product experience.*
 
-- One command extracts formats; one runs a campaign; one emits the report.
+- One command extracts formats; one runs a campaign; one emits the report
+  (`pathfuzz extract | campaign | report`), each working from a fresh clone.
 - Honest results table published per target, including zero-finding targets.
-- One-message `.c` reproducers a judge or vendor can run unchanged.
+- One-message `.c` reproducers a judge or vendor can run unchanged on a QNX 8.0
+  target.
 - `-> README.md`, `src/pathfuzz/report.py`, `docs/`.
 
 ## Potential Impact
 *A real problem in a market QNX serves; why a real-time foundation matters.*
 
 - QNX's own security guide names length/permission checking as the main
-  resource-manager risk; QNX ships in 275M+ vehicles plus medical, rail,
-  industrial (vendor figure; see `CLAIMS.md`).
-- The real-time-cost metric (missed deadlines, blocked time, restart time)
+  resource-manager risk; CVE-2026-54436 (QNX SDP 8.0, io-char `devctl`, published
+  10 Nov 2026) is exactly this bug class. QNX ships in 275M+ vehicles plus
+  medical, rail, industrial (vendor figure; see `CLAIMS.md`).
+- The real-time-cost metric (missed deadlines, blocked time, restart outage)
   states the consequence specifically for a real-time client.
 - `-> EVIDENCE.md`, `docs/case_set_plan.md`.
 
 ## Innovation & AI Creativity
 *Creative, non-obvious use of QNX; genuine understanding.*
 
-- Prior art acknowledged (QNXSecurity, 2016). The four new parts: formats from
-  headers, one-message reproducers, real-time cost per finding, harden-and-prove.
-- AI role is bounded: a model may label struct fields (length/offset/count) from
-  the header to steer generation. A finding is always decided by execution, not
-  by the label. See `docs/format_extractor_design.md` §AI role.
+- Prior art acknowledged (QNXSecurity). What differs: a compiler-proved layout
+  from the header, a one-message standalone reproducer, and the real-time cost
+  of one message to a healthy neighbour process.
+- No AI model is used today; field roles come from a deterministic name
+  heuristic (what the unit tests pin). A model-assisted labeller is planned
+  (`docs/format_extractor_design.md` §AI role).
 
 ## Reproduce it yourself
 
-- No SDK: `make test` and the `extract` command (see README).
+- No SDK: `make test`, the `extract` / `campaign --dry-run` / `report` commands
+  (see README), and `build/check_quickstart.sh`.
 - With the SDK: `docs/build_plan.md` and `docs/spike_go_no_go.md`.
