@@ -228,18 +228,67 @@ def write_report(path: str, text: str) -> str:
     return path
 
 
+_LICENCES = {"sensor_rm_p1_noasan": "Apache-2.0 (planted)",
+             "sensor_rm_p1": "Apache-2.0 (planted)",
+             "sensor_rm_noasan": "Apache-2.0 (clean twin)",
+             "sensor_rm": "Apache-2.0 (clean twin)"}
+
+
 def load_results_json(path: str) -> tuple[list[TargetSummary], list[Finding], dict]:
     """Rebuild summaries, findings and meta from a spike/campaign results.json.
 
-    Lets `pathfuzz.cli report <results.json>` render a real run with no SDK.
-    Licences come from a small map; unknown targets are tagged "unknown".
+    Two on-disk schemas are read:
+
+    - the **spike** schema (`src/pathfuzz/spike.py`), with everything under
+      `steps.*` (`steps.campaign` is a target -> per-message-row map);
+    - the **campaign** schema (`src/pathfuzz/runner.py`), with top-level
+      `targets` (a target -> counts map), `negative_controls` and `findings`.
+
+    `pathfuzz.cli report <results.json>` renders either with no SDK. The
+    campaign schema is detected first (it is what the live tool writes);
+    otherwise the spike loader runs. Licences come from a small map; unknown
+    targets are tagged "unknown".
     """
     with open(path, encoding="utf-8") as fh:
         d = json.load(fh)
-    licences = {"sensor_rm_p1_noasan": "Apache-2.0 (planted)",
-                "sensor_rm_p1": "Apache-2.0 (planted)",
-                "sensor_rm_noasan": "Apache-2.0 (clean twin)",
-                "sensor_rm": "Apache-2.0 (clean twin)"}
+    if "targets" in d and "steps" not in d:
+        return _load_campaign_schema(d)
+    return _load_spike_schema(d)
+
+
+def _load_campaign_schema(d: dict) -> tuple[list[TargetSummary], list[Finding], dict]:
+    """Loader for the runner.py (live campaign) results.json schema."""
+    summaries = []
+    for drv, c in d.get("targets", {}).items():
+        summaries.append(TargetSummary(
+            target=drv, licence=_LICENCES.get(drv, "unknown"),
+            sent=c.get("sent", 0), crashes=c.get("crash", 0),
+            hangs=c.get("hang", 0), timeouts=c.get("timeout", 0),
+            with_reproducer=c.get("with_reproducer", 0)))
+
+    findings: list[Finding] = []
+    for f in d.get("findings", []):
+        rc = f.get("rt_cost")
+        findings.append(Finding(
+            target=f.get("target", "?"), format_name=f.get("format_name", "?"),
+            mutation=f.get("mutation", "?"), verdict=f.get("verdict", "?"),
+            orig_bytes=f.get("orig_bytes", 0), min_bytes=f.get("min_bytes", 0),
+            min_hex=f.get("min_hex", ""), dcmd=f.get("dcmd"),
+            reproducer=f.get("reproducer"),
+            replay_target=f.get("replay_target"),
+            replay_twin=f.get("replay_twin"), rt_cost=rc))
+
+    meta = {}
+    m = d.get("meta", {})
+    for k in ("started_utc", "target", "guest", "messages_per_build"):
+        if k in m:
+            meta[k] = m[k]
+    return summaries, findings, meta
+
+
+def _load_spike_schema(d: dict) -> tuple[list[TargetSummary], list[Finding], dict]:
+    """Loader for the spike.py results.json schema (everything under steps.*)."""
+    licences = _LICENCES
     camp = d.get("steps", {}).get("campaign", {})
     counts = d.get("steps", {}).get("campaign_counts", {})
     summaries = []
