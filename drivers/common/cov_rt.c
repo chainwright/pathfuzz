@@ -36,20 +36,25 @@
 #define PF_COV_SIZE (1u << PF_COV_BITS)
 #define PF_COV_MASK (PF_COV_SIZE - 1u)
 
-/* Hit counters (one byte per bucket, saturating). Until the shared object is
- * mapped we count into this static fallback so edges during early constructors
- * are never lost. */
-static uint8_t pf_fallback[PF_COV_SIZE];
-static uint8_t *pf_map = pf_fallback;
+/* Hit counters (one byte per bucket, saturating), in a POSIX shared object so a
+ * reader process can snapshot them. Deliberately NOT a large static array: a
+ * 64 KiB static here would land in the instrumented target's .bss next to its
+ * own buffers and could absorb an out-of-bounds write under test, masking the
+ * very defect we are looking for. So the map is mmap'd (off the target's .bss),
+ * and the few edges executed before the constructor maps it are simply not
+ * counted (negligible: only early C-runtime constructor edges). */
+static uint8_t *pf_map;
 
 /* Previous location, AFL-style. Thread-local so concurrent dispatch threads do
  * not corrupt each other's edge chain (they still share the hit map). */
 static __thread uint32_t pf_prev;
 
 void __sanitizer_cov_trace_pc(void) {
+    uint8_t *map = pf_map;
+    if (!map) return;                      /* shm not mapped yet (pre-constructor) */
     uintptr_t pc = (uintptr_t)__builtin_return_address(0);
     uint32_t cur = (uint32_t)((pc >> 4) ^ (pc << 8)) & PF_COV_MASK;
-    uint8_t *cell = &pf_map[(cur ^ pf_prev) & PF_COV_MASK];
+    uint8_t *cell = &map[(cur ^ pf_prev) & PF_COV_MASK];
     if (*cell != 0xff) (*cell)++;          /* saturate, so a hot loop != new edge */
     pf_prev = cur >> 1;
 }
@@ -75,12 +80,7 @@ static void pf_cov_init(void) {
     if (fd < 0) return;                    /* keep the fallback map */
     if (ftruncate(fd, PF_COV_SIZE) == 0) {
         void *p = mmap(NULL, PF_COV_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-        if (p != MAP_FAILED) {
-            /* carry anything counted into the fallback so far */
-            for (uint32_t i = 0; i < PF_COV_SIZE; i++)
-                if (pf_fallback[i]) ((uint8_t *)p)[i] = pf_fallback[i];
-            pf_map = (uint8_t *)p;
-        }
+        if (p != MAP_FAILED) pf_map = (uint8_t *)p;
     }
     close(fd);
 }

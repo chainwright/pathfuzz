@@ -21,7 +21,13 @@
  * any field label. Build: qcc ... -o pf_agent pf_agent.c   (NOT instrumented;
  * only the driver is instrumented and writes the shared map).
  *
- * usage: pf_agent <driver-binary> <device-path> <batch-file> [probe-dcmd-hex probe-hex]
+ * usage: pf_agent <driver> <path> <batch|-> [probe-dcmd-hex probe-hex [respawn_every]]
+ *
+ * respawn_every: force a fresh driver every N sequences (default 1). A planted
+ * length/offset defect corrupts process state without always faulting at once,
+ * so accumulated state across many messages can mask it; a fresh instance per
+ * sequence makes the verdict deterministic (as a vendor would reproduce it).
+ * Set it higher to trade determinism for throughput on pure coverage sweeps.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -212,12 +218,16 @@ int main(int argc, char **argv) {
     g_driver = argv[1]; g_path = argv[2];
     const char *batch = argv[3];
     if (argc >= 6) { g_probe_dcmd_hex = argv[4]; g_probe_hex = argv[5]; }
+    int respawn_every = (argc >= 7) ? atoi(argv[6]) : 1;
     for (int i = 0; i < MAX_SLOTS; i++) g_fd[i] = -1;
 
     if (spawn_driver() != 0) { printf("AGENT_ERROR spawn/attach failed\n"); return 1; }
     if (map_cov() != 0) { printf("AGENT_ERROR no coverage map\n"); return 1; }
 
-    FILE *f = fopen(batch, "r");
+    /* "-" streams sequences from stdin so one long-lived agent serves a whole
+     * coverage-guided run with a persistent cumulative map; a path reads a
+     * fixed batch file (used by the quick on-target checks). */
+    FILE *f = strcmp(batch, "-") == 0 ? stdin : fopen(batch, "r");
     if (!f) { printf("AGENT_ERROR no batch file\n"); return 1; }
 
     char line[MAX_LINE];
@@ -241,8 +251,13 @@ int main(int argc, char **argv) {
                 printf("R %d verdict=%s new=%u total=%u raw=%u\n", idx, verdict, neu, total, raw);
             fflush(stdout);
             close_slots();                         /* fresh connections per sequence */
-            if (!strcmp(verdict, "crash")) { if (spawn_driver() != 0) { printf("AGENT_ERROR respawn failed\n"); break; } }
             idx++;
+            int need_fresh = !strcmp(verdict, "crash")
+                || (respawn_every > 0 && idx % respawn_every == 0);
+            if (need_fresh) {
+                if (g_pid > 0) { kill(g_pid, SIGKILL); waitpid(g_pid, NULL, 0); g_pid = -1; }
+                if (spawn_driver() != 0) { printf("AGENT_ERROR respawn failed\n"); break; }
+            }
             cov_reset();
             continue;
         }
