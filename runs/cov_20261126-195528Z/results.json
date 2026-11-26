@@ -1,0 +1,153 @@
+{
+  "meta": {
+    "started_utc": "20261126-195528Z",
+    "label": "QEMU TCG, emulated",
+    "target": "sensor_rm",
+    "mode": "coverage-guided",
+    "execs": 300,
+    "elapsed_s": 18.9,
+    "execs_per_s": 15.9,
+    "edges_covered": 42,
+    "corpus": 9,
+    "rt_cost_runs": 12,
+    "raw_findings": 12,
+    "reproduced_findings": 11,
+    "distinct_defects": 2
+  },
+  "coverage": {
+    "curve_exec_edges": [
+      [
+        1,
+        23
+      ],
+      [
+        5,
+        24
+      ],
+      [
+        9,
+        25
+      ],
+      [
+        15,
+        31
+      ],
+      [
+        24,
+        32
+      ],
+      [
+        38,
+        33
+      ],
+      [
+        40,
+        34
+      ],
+      [
+        44,
+        39
+      ],
+      [
+        45,
+        42
+      ]
+    ]
+  },
+  "targets": {
+    "sensor_rm_p1_noasan": {
+      "sent": 300,
+      "findings": 2,
+      "crash": 1,
+      "hang": 1,
+      "timeout": 0,
+      "with_reproducer": 2
+    },
+    "sensor_rm_noasan": {
+      "sent": 300,
+      "findings": 0,
+      "crash": 0,
+      "hang": 0,
+      "timeout": 0,
+      "with_reproducer": 0
+    }
+  },
+  "negative_controls": {
+    "clean twin: 0 findings in confirm": true
+  },
+  "findings": [
+    {
+      "target": "sensor_rm_p1_noasan",
+      "format_name": "sensor_config",
+      "mutation": "coverage-guided finding (truncated 80->16 bytes)",
+      "verdict": "hang",
+      "orig_bytes": 80,
+      "min_bytes": 16,
+      "min_hex": "43530100ffffffff0404000081000000",
+      "dcmd": "0x80500551",
+      "reproducer": "runs/cov_20261126-195528Z/repro_1.c",
+      "replay_target": [
+        "hang",
+        "hang",
+        "hang"
+      ],
+      "replay_twin": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "rt_cost": {
+        "runs": 12,
+        "missed_deadlines": "1965-1980",
+        "failed_requests": "1965-1979",
+        "max_block_us": "1515-4797",
+        "max_outage_ms": "1962.988-1977.168",
+        "driver_exits": [],
+        "baseline_missed_deadlines": "2-10"
+      },
+      "backtrace": null
+    },
+    {
+      "target": "sensor_rm_p1_noasan",
+      "format_name": "sensor_config",
+      "mutation": "coverage-guided finding (truncated 80->16 bytes)  (+9 more inputs, same site)",
+      "verdict": "crash",
+      "orig_bytes": 80,
+      "min_bytes": 16,
+      "min_hex": "4353010000000000ffffff7f00000000",
+      "dcmd": "0x80500551",
+      "reproducer": "runs/cov_20261126-195528Z/repro_2.c",
+      "replay_target": [
+        "crash",
+        "crash",
+        "crash"
+      ],
+      "replay_twin": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "rt_cost": {
+        "runs": 12,
+        "missed_deadlines": "18-32",
+        "failed_requests": "15-28",
+        "max_block_us": "1897-4565",
+        "max_outage_ms": "17.216-32.578",
+        "driver_exits": [
+          "exit=139"
+        ],
+        "baseline_missed_deadlines": "2-11"
+      },
+      "backtrace": [
+        "#0 memcpy () at libc/public/private/x86_64/memcpy.si:95",
+        "#1 0x0000004d8008ce1d in do_config (msg=0x52a3a829e8 <__main_arena+2664>, ctp=0x52a3a82940 <__main_arena+2496>) at sensor_rm/sensor_rm.c:75",
+        "#2 sensor_devctl (ctp=0x52a3a82940 <__main_arena+2496>, msg=0x52a3a829e8 <__main_arena+2664>, ocb=<optimized out>) at sensor_rm/sensor_rm.c:163",
+        "#3 0x00000052a3a33217 in _resmgr_invoke_handler (ctp=ctp@entry=0x52a3a82940 <__main_arena+2496>, msg=msg@entry=0x52a3a829e8 <__main_arena+2664>, bindp=bindp@entry=0x52a3a832d0 <__main_arena+4944>, func=0x4d8008cda0 <sensor_devctl>, locked=locked@entry=0x17f6379b54) at libc/resmgr/_resmgr_io_handler.c:68",
+        "#4 0x00000052a3a3346c in _resmgr_io_handler (ctp=ctp@entry=0x52a3a82940 <__main_arena+2496>, msg=msg@entry=0x52a3a829e8 <__main_arena+2664>, bindp=bindp@entry=0x52a3a832d0 <__main_arena+4944>) at libc/resmgr/_resmgr_io_handler.c:308",
+        "#5 0x00000052a3a33008 in _resmgr_handler (ctp=0x52a3a82940 <__main_arena+2496>) at libc/resmgr/_resmgr_handler.c:198",
+        "#6 0x00000052a3a1b489 in _resmgr_msg_handler (ctp=<optimized out>, code=<optimized out>, flags=<optimized out>, handle=<optimized out>) at libc/dispatch/resmgr.c:311",
+        "#7 0x0000004d8008d055 in main (argc=<optimized out>, argv=<optimized out>) at sensor_rm/sensor_rm.c:201"
+      ]
+    }
+  ]
+}

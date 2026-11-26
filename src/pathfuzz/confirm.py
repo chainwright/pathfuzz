@@ -44,11 +44,14 @@ def confirm_and_minimise(target, buggy: str, m0: Message, log=print):
     return m1, v0
 
 
-def reproduce_and_cost(target, buggy: str, twin: str, m1: Message, v0: Verdict,
-                       orig_bytes: int, run_dir: str, idx: int, out_bin: str,
-                       in_container: str, repo: str, rt_runs: int = 3, log=print):
+def reproduce(target, buggy: str, twin: str, m1: Message, v0: Verdict,
+              orig_bytes: int, run_dir: str, idx: int, out_bin: str,
+              in_container: str, repo: str, with_backtrace: bool = True, log=print):
     """Emit a standalone .c for the minimised message, build it with qcc, replay
-    on the buggy driver and the clean twin, and price it against the bystander."""
+    on the buggy driver and the clean twin, and (for a crash) capture a
+    backtrace. Does NOT price it — call `price()` for that. Returns a Finding
+    with rt_cost=None; its `backtrace` top frame is the crash signature used to
+    dedup findings that are really the same defect before the expensive pricing."""
     mini = Minimiser(replay=lambda m: v0, target_verdict=v0)  # emitter only
     c_src = mini.emit_reproducer_c(m1, title=f"{buggy} {m1.mutation}")
     c_path = os.path.join(run_dir, f"repro_{idx}.c")
@@ -59,17 +62,12 @@ def reproduce_and_cost(target, buggy: str, twin: str, m1: Message, v0: Verdict,
     target.put([rbin])
     rep_buggy = [target.replay_bin(buggy, f"repro_{idx}").verdict.value for _ in range(3)]
     rep_twin = [target.replay_bin(twin, f"repro_{idx}").verdict.value for _ in range(3)]
-    baseline = [target.cost(buggy, None, None, secs=3.0, send_at=1.0) for _ in range(rt_runs)]
-    finding = [target.cost(buggy, m1.dcmd, m1.raw, secs=3.0, send_at=1.0) for _ in range(rt_runs)]
-    rc = report.rt_cost_summary(finding, baseline)
-
     bt = None
-    if v0 is Verdict.CRASH:                 # attribute the crash to a source line
+    if v0 is Verdict.CRASH and with_backtrace:
         from . import backtrace
         driver_bin = os.path.join(out_bin, buggy)
         bt = backtrace.capture(target, buggy, f"repro_{idx}", driver_bin,
                                os.path.join(run_dir, "cores"), in_container, log=log)
-
     log(f"finding {idx}: {v0.value}; {orig_bytes}->{len(m1.raw)}B; "
         f"replay buggy {rep_buggy} twin {rep_twin}"
         + (f"; top frame {bt[1] if bt and len(bt) > 1 else (bt[0] if bt else '-')}" if v0 is Verdict.CRASH else ""))
@@ -78,4 +76,21 @@ def reproduce_and_cost(target, buggy: str, twin: str, m1: Message, v0: Verdict,
         verdict=v0.value, orig_bytes=orig_bytes, min_bytes=len(m1.raw),
         min_hex=m1.raw.hex(), dcmd=f"0x{(m1.dcmd or 0):08x}",
         reproducer=os.path.relpath(c_path, repo),
-        replay_target=rep_buggy, replay_twin=rep_twin, rt_cost=rc, backtrace=bt)
+        replay_target=rep_buggy, replay_twin=rep_twin, rt_cost=None, backtrace=bt)
+
+
+def crash_signature(f) -> str:
+    """Group key: findings sharing a verdict and crash site are the same defect."""
+    if f.backtrace:
+        for fr in f.backtrace:                 # first frame in our own source file
+            if "sensor_rm.c:" in fr or ".c:" in fr and "libc/" not in fr:
+                return f.verdict + "@" + fr.split(" at ")[-1]
+    return f.verdict + "@" + (f.min_hex[:8] if f.verdict != "hang" else "hang")
+
+
+def price(target, buggy: str, m1_dcmd, m1_raw, rt_runs: int = 10):
+    """Measure the bystander real-time cost of one message over `rt_runs` repeats
+    (>=10 for a measurement), against a no-message baseline. Returns rt_cost."""
+    baseline = [target.cost(buggy, None, None, secs=3.0, send_at=1.0) for _ in range(rt_runs)]
+    finding = [target.cost(buggy, m1_dcmd, m1_raw, secs=3.0, send_at=1.0) for _ in range(rt_runs)]
+    return report.rt_cost_summary(finding, baseline)

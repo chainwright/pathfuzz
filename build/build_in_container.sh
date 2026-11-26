@@ -17,7 +17,11 @@ while :; do
   out=$(docker exec -w "$HERE" qnx-build bash -lc ". ~/qnx800/qnxsdp-env.sh >/dev/null && $*" 2>&1)
   rc=$?
   if [ $rc -eq 0 ]; then printf '%s\n' "$out"; exit 0; fi
-  if [ $n -ge 3 ] || ! printf '%s' "$out" | grep -qE "caught signal|Segmentation fault|qemu: uncaught target signal"; then
+  # Retry a transient amd64-emulation fault: either a recognisable message, or a
+  # bare fatal-signal exit (128+N, e.g. 139 = SIGSEGV) with no output, which the
+  # emulated cc1/mkifs produce intermittently under colima on Apple silicon.
+  sig_exit=0; [ $rc -ge 132 ] && [ $rc -le 143 ] && sig_exit=1
+  if [ $n -ge 3 ] || { [ $sig_exit -eq 0 ] && ! printf '%s' "$out" | grep -qE "caught signal|Segmentation fault|qemu: uncaught target signal"; }; then
     printf '%s\n' "$out"; exit $rc
   fi
   echo "build_in_container: transient emulator fault on attempt $n, retrying: $*" >&2

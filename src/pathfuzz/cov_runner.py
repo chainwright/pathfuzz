@@ -244,12 +244,28 @@ def main(argv=None) -> int:
             continue
         byhex.add(m1.raw.hex())
         minimised.append((m1, v0, len(m0.raw)))
-    # phase 2 (expensive): reproduce + price each UNIQUE minimised finding.
-    uniq = []
+    # phase 2 (reproduce + attribute): build a .c, replay, and backtrace each
+    # minimised finding. The crash site then groups findings that are really the
+    # same defect (e.g. many over-length values hitting one line).
+    reproduced, m1s = [], {}
     for i, (m1, v0, orig) in enumerate(minimised, 1):
-        uniq.append(confirm.reproduce_and_cost(
-            tgt, cfg.confirm_buggy, cfg.confirm_twin or cfg.confirm_buggy, m1, v0,
-            orig, run_dir, i, OUT_BIN, IN_CONTAINER, REPO, rt_runs=args.rt_runs))
+        f = confirm.reproduce(tgt, cfg.confirm_buggy, cfg.confirm_twin or cfg.confirm_buggy,
+                              m1, v0, orig, run_dir, i, OUT_BIN, IN_CONTAINER, REPO)
+        reproduced.append(f)
+        m1s[id(f)] = m1
+    # phase 3 (expensive): price ONE representative per distinct defect over
+    # args.rt_runs repeats; the rest keep their reproducer but share the price.
+    by_sig = {}
+    for f in reproduced:
+        by_sig.setdefault(confirm.crash_signature(f), []).append(f)
+    uniq = []
+    for sig, group in by_sig.items():
+        rep = group[0]
+        m1 = m1s[id(rep)]
+        rep.rt_cost = confirm.price(tgt, cfg.confirm_buggy, m1.dcmd, m1.raw,
+                                    rt_runs=args.rt_runs)
+        rep.mutation += f"  (+{len(group) - 1} more inputs, same site)" if len(group) > 1 else ""
+        uniq.append(rep)
 
     summaries = [
         report.TargetSummary(cfg.confirm_buggy, cfg.name_label,
@@ -269,7 +285,9 @@ def main(argv=None) -> int:
         "execs_per_s": round(loop.tracker.execs / elapsed, 1) if elapsed else None,
         "edges_covered": loop.tracker.total_edges, "corpus": len(loop.corpus),
         "rt_cost_runs": args.rt_runs,
-        "raw_findings": len(loop.findings), "distinct_findings": len(uniq),
+        "raw_findings": len(loop.findings),
+        "reproduced_findings": len(reproduced),
+        "distinct_defects": len(uniq),
     }
     if cfg.private_findings:
         meta["note"] = "vendor target: counts only; findings disclosed privately"
