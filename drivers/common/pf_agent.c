@@ -1,0 +1,256 @@
+/*
+ * pf_agent — on-target execution engine for the coverage-guided loop (QNX 8.0).
+ *
+ * The host (Python) owns the corpus, the mutation and the coverage bookkeeping
+ * (clean-room, unit-tested). This agent owns execution and raw edge counting on
+ * the target, so the per-input cost is a message round-trip plus a shared-memory
+ * scan rather than an ssh hop. It:
+ *
+ *   1. spawns a FRESH instance of the instrumented driver (ASLR off, via `on
+ *      -ad`, so the cov_rt.c PC hash is stable) and waits for its device path;
+ *   2. reads a batch of input "sequences" (the wire form of src/pathfuzz/
+ *      sequence.py) from a file, and for each sequence: zeroes the edge map,
+ *      runs the ops against the driver, then reads the map back — reporting the
+ *      verdict (ok/crash/hang) and how many edge buckets were new vs the agent's
+ *      cumulative map;
+ *   3. respawns the driver after a crash so the batch continues.
+ *
+ * Output: one "R <idx> verdict=<v> new=<n> total=<t> [exit=<s>]" line per
+ * sequence, then "DONE total=<t>". A verdict is decided purely by execution
+ * (did the driver exit; does a valid probe still get a timely reply), never by
+ * any field label. Build: qcc ... -o pf_agent pf_agent.c   (NOT instrumented;
+ * only the driver is instrumented and writes the shared map).
+ *
+ * usage: pf_agent <driver-binary> <device-path> <batch-file> [probe-dcmd-hex probe-hex]
+ */
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <time.h>
+#include <unistd.h>
+#include <devctl.h>
+#include <sys/neutrino.h>
+
+#ifndef PF_COV_BITS
+#define PF_COV_BITS 16
+#endif
+#define PF_COV_SIZE (1u << PF_COV_BITS)
+#define MAX_SLOTS 4
+#define MAX_LINE  (16 * 1024)
+
+extern char **environ;
+
+static uint8_t *cov_map;             /* shared with the driver's cov_rt.c */
+static uint8_t cov_cumulative[PF_COV_SIZE];
+
+static const char *g_driver, *g_path;
+static pid_t g_pid = -1;
+static int g_fd[MAX_SLOTS];
+
+static uint64_t now_ns(void) {
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + ts.tv_nsec;
+}
+
+static int map_cov(void) {
+    const char *name = getenv("PF_COV_SHM"); if (!name) name = "/pf_cov";
+    for (int i = 0; i < 200 && cov_map == NULL; i++) {   /* wait for the driver to create it */
+        int fd = shm_open(name, O_RDWR, 0600);
+        if (fd >= 0) {
+            void *p = mmap(NULL, PF_COV_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+            close(fd);
+            if (p != MAP_FAILED) { cov_map = p; break; }
+        }
+        usleep(20000);
+    }
+    return cov_map ? 0 : -1;
+}
+
+static void cov_reset(void) { if (cov_map) memset(cov_map, 0, PF_COV_SIZE); }
+
+/* fold this input's hit map into the cumulative map; return newly-set buckets.
+ * *raw_out = buckets this input hit; *total_out = cumulative distinct buckets. */
+static unsigned cov_harvest(unsigned *total_out, unsigned *raw_out) {
+    unsigned neu = 0, total = 0, raw = 0;
+    for (uint32_t i = 0; i < PF_COV_SIZE; i++) {
+        if (cov_map && cov_map[i]) {
+            raw++;
+            if (!cov_cumulative[i]) { cov_cumulative[i] = 1; neu++; }
+        }
+        if (cov_cumulative[i]) total++;
+    }
+    *total_out = total;
+    *raw_out = raw;
+    return neu;
+}
+
+static int dev_open_wait(const char *path, int tries) {
+    for (int i = 0; i < tries; i++) {
+        int fd = open(path, O_RDWR);
+        if (fd >= 0) return fd;
+        usleep(50000);
+    }
+    return -1;
+}
+
+static void close_slots(void) {
+    for (int i = 0; i < MAX_SLOTS; i++) { if (g_fd[i] >= 0) close(g_fd[i]); g_fd[i] = -1; }
+}
+
+static int spawn_driver(void) {
+    close_slots();
+    /* Redirect the driver's stdout/stderr to a log file so it never holds the
+     * agent's ssh channel open (which would stall the host after DONE). */
+    posix_spawn_file_actions_t fa;
+    posix_spawn_file_actions_init(&fa);
+    posix_spawn_file_actions_addopen(&fa, 1, "drv.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
+    posix_spawn_file_actions_adddup2(&fa, 1, 2);
+    char *argv[] = { "on", "-ad", (char *)g_driver, (char *)g_path, NULL };
+    int rc = posix_spawnp(&g_pid, "on", &fa, NULL, argv, environ);
+    posix_spawn_file_actions_destroy(&fa);
+    if (rc != 0) { g_pid = -1; return -1; }
+    int fd = dev_open_wait(g_path, 200);     /* up to ~10 s */
+    if (fd < 0) return -1;
+    close(fd);
+    return 0;
+}
+
+/* true if the driver process is still alive; fills *sig with the term signal */
+static int driver_alive(int *sig) {
+    if (g_pid <= 0) return 0;
+    int st; pid_t r = waitpid(g_pid, &st, WNOHANG);
+    if (r == 0) return 1;
+    if (r == g_pid) { *sig = WIFSIGNALED(st) ? WTERMSIG(st) : 0; g_pid = -1; return 0; }
+    return 0;
+}
+
+static int from_hex(const char *s, unsigned char *out, int cap) {
+    if (!strcmp(s, "-")) return 0;
+    int n = strlen(s); if (n % 2 || n / 2 > cap) return -1;
+    for (int i = 0; i < n / 2; i++) { unsigned v; if (sscanf(s + 2 * i, "%2x", &v) != 1) return -1; out[i] = v; }
+    return n / 2;
+}
+
+/* run one op line; return 0 ok, negative on a transport error we ignore */
+static void run_op(char *line) {
+    static unsigned char buf[MAX_LINE];
+    char k; int slot = 0;
+    if (sscanf(line, " %c %d", &k, &slot) < 1) return;
+    if (slot < 0 || slot >= MAX_SLOTS) slot = 0;
+    uint64_t to = 500000000ull;
+    if (k == 'O') {
+        char path[256] = {0};
+        if (sscanf(line, " O %d %255s", &slot, path) == 2) {
+            if (g_fd[slot] >= 0) close(g_fd[slot]);
+            g_fd[slot] = open(path[0] ? path : g_path, O_RDWR);
+        }
+    } else if (k == 'C') {
+        if (g_fd[slot] >= 0) { close(g_fd[slot]); g_fd[slot] = -1; }
+    } else if (k == 'D') {
+        unsigned dcmd; char hex[MAX_LINE];
+        if (sscanf(line, " D %d %x %s", &slot, &dcmd, hex) == 3) {
+            int len = from_hex(hex, buf, sizeof(buf)); if (len < 0) return;
+            if (g_fd[slot] < 0) g_fd[slot] = open(g_path, O_RDWR);
+            if (g_fd[slot] >= 0) {
+                TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &to, NULL);
+                devctl(g_fd[slot], (int)dcmd, buf, len, NULL);
+            }
+        }
+    } else if (k == 'W') {
+        unsigned off; char hex[MAX_LINE];
+        if (sscanf(line, " W %d %u %s", &slot, &off, hex) == 3) {
+            int len = from_hex(hex, buf, sizeof(buf)); if (len < 0) return;
+            if (g_fd[slot] < 0) g_fd[slot] = open(g_path, O_RDWR);
+            if (g_fd[slot] >= 0) { lseek(g_fd[slot], off, SEEK_SET); if (write(g_fd[slot], buf, len) < 0) {} }
+        }
+    } else if (k == 'R') {
+        unsigned nb, off;
+        if (sscanf(line, " R %d %u %u", &slot, &nb, &off) == 3) {
+            if (nb > sizeof(buf)) nb = sizeof(buf);
+            if (g_fd[slot] < 0) g_fd[slot] = open(g_path, O_RDWR);
+            if (g_fd[slot] >= 0) { lseek(g_fd[slot], off, SEEK_SET); if (read(g_fd[slot], buf, nb) < 0) {} }
+        }
+    }
+}
+
+static const char *g_probe_dcmd_hex = NULL, *g_probe_hex = NULL;
+
+/* ok / hang: a valid probe message must still get a timely reply */
+static const char *probe_verdict(void) {
+    if (!g_probe_dcmd_hex) return "ok";
+    static unsigned char buf[MAX_LINE];
+    int len = from_hex(g_probe_hex, buf, sizeof(buf));
+    unsigned dcmd = (unsigned)strtoul(g_probe_dcmd_hex, NULL, 16);
+    int fd = open(g_path, O_RDWR);
+    if (fd < 0) return "crash";          /* device gone: server died servicing the path */
+    uint64_t to = 500000000ull;
+    TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &to, NULL);
+    int rc = devctl(fd, (int)dcmd, buf, len < 0 ? 0 : len, NULL);
+    close(fd);
+    if (rc == EOK) return "ok";
+    if (rc == ETIMEDOUT) return "hang";
+    /* ESRCH/EBADF/ENOTCONN/EFAULT: the server died while replying (e.g. a
+     * corrupted-state fault that only triggers on the next use). */
+    if (rc == ESRCH || rc == EBADF || rc == ENOTCONN || rc == EFAULT)
+        return "crash";
+    return "ok";                         /* an ordinary error reply (EINVAL etc.) */
+}
+
+int main(int argc, char **argv) {
+    if (argc < 4) {
+        fprintf(stderr, "usage: %s <driver> <path> <batch> [probe-dcmd-hex probe-hex]\n", argv[0]);
+        return 2;
+    }
+    g_driver = argv[1]; g_path = argv[2];
+    const char *batch = argv[3];
+    if (argc >= 6) { g_probe_dcmd_hex = argv[4]; g_probe_hex = argv[5]; }
+    for (int i = 0; i < MAX_SLOTS; i++) g_fd[i] = -1;
+
+    if (spawn_driver() != 0) { printf("AGENT_ERROR spawn/attach failed\n"); return 1; }
+    if (map_cov() != 0) { printf("AGENT_ERROR no coverage map\n"); return 1; }
+
+    FILE *f = fopen(batch, "r");
+    if (!f) { printf("AGENT_ERROR no batch file\n"); return 1; }
+
+    char line[MAX_LINE];
+    int idx = 0;
+    unsigned total = 0;
+    cov_reset();
+    while (fgets(line, sizeof(line), f)) {
+        if (line[0] == '.' ) {                 /* end of one sequence */
+            int sig = 0;
+            const char *verdict;
+            if (!driver_alive(&sig)) verdict = "crash";
+            else {
+                verdict = probe_verdict();         /* may trip a deferred fault */
+                if (!driver_alive(&sig) && strcmp(verdict, "hang") != 0) verdict = "crash";
+            }
+            unsigned raw = 0;
+            unsigned neu = cov_harvest(&total, &raw);
+            if (!strcmp(verdict, "crash"))
+                printf("R %d verdict=crash new=%u total=%u raw=%u exit=%d\n", idx, neu, total, raw, sig);
+            else
+                printf("R %d verdict=%s new=%u total=%u raw=%u\n", idx, verdict, neu, total, raw);
+            fflush(stdout);
+            close_slots();                         /* fresh connections per sequence */
+            if (!strcmp(verdict, "crash")) { if (spawn_driver() != 0) { printf("AGENT_ERROR respawn failed\n"); break; } }
+            idx++;
+            cov_reset();
+            continue;
+        }
+        run_op(line);
+    }
+    fclose(f);
+    close_slots();
+    if (g_pid > 0) { kill(g_pid, SIGKILL); waitpid(g_pid, NULL, 0); }
+    printf("DONE total=%u\n", total);
+    return 0;
+}

@@ -8,9 +8,29 @@ OUT     ?= ../build/out/$(VARIANT)
 CC       = qcc
 CFLAGS   = -V$(VARIANT) -Wall -Wextra -O1 -g -fno-omit-frame-pointer
 ASAN     = -fsanitize=address -lasan
+COV      = -fsanitize-coverage=trace-pc   # GCC edge callback (qcc has no trace-pc-guard)
 
-.PHONY: all clean
+.PHONY: all cov clean
 all: $(OUT)/sensor_rm $(OUT)/sensor_rm_noasan $(OUT)/sensor_rm_p1 $(OUT)/sensor_rm_p1_noasan $(OUT)/pf_send $(OUT)/rt_client
+
+# coverage-guided loop pieces: instrumented driver + twin (linked with our
+# edge runtime cov_rt.o) and the on-target execution agent + map reader.
+cov: $(OUT)/sensor_rm_cov $(OUT)/sensor_rm_p1_cov $(OUT)/pf_agent $(OUT)/cov_read
+
+$(OUT)/cov_rt.o: common/cov_rt.c | $(OUT)
+	$(CC) $(CFLAGS) -c -o $@ common/cov_rt.c
+
+$(OUT)/sensor_rm_cov: sensor_rm/sensor_rm.c sensor_rm/sensor_msg.h $(OUT)/cov_rt.o | $(OUT)
+	$(CC) $(CFLAGS) $(COV) -o $@ sensor_rm/sensor_rm.c $(OUT)/cov_rt.o
+
+$(OUT)/sensor_rm_p1_cov: sensor_rm/sensor_rm.c sensor_rm/sensor_msg.h $(OUT)/cov_rt.o | $(OUT)
+	$(CC) $(CFLAGS) $(COV) -DPLANT_1 -o $@ sensor_rm/sensor_rm.c $(OUT)/cov_rt.o
+
+$(OUT)/pf_agent: common/pf_agent.c | $(OUT)
+	$(CC) $(CFLAGS) -o $@ common/pf_agent.c
+
+$(OUT)/cov_read: common/cov_read.c | $(OUT)
+	$(CC) $(CFLAGS) -o $@ common/cov_read.c
 
 $(OUT):
 	mkdir -p $(OUT)
@@ -37,3 +57,4 @@ $(OUT)/rt_client: common/rt_client.c sensor_rm/sensor_msg.h | $(OUT)
 
 clean:
 	rm -f $(OUT)/sensor_rm $(OUT)/sensor_rm_noasan $(OUT)/sensor_rm_p1 $(OUT)/sensor_rm_p1_noasan $(OUT)/pf_send $(OUT)/rt_client
+	rm -f $(OUT)/sensor_rm_cov $(OUT)/sensor_rm_p1_cov $(OUT)/pf_agent $(OUT)/cov_read $(OUT)/cov_rt.o
