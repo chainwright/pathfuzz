@@ -22,15 +22,19 @@ README "Built today" / "Planned, not built" lists; this file must match them.
 | One malformed message faults the planted driver; clean twin 0/21 | `runs/spike_20261111-1450*Z/results.json` | `make spike` |
 | 16-byte one-message `.c` reproducer, replays 3/3 on a fresh driver | `runs/spike_*/repro_1.c` | `make spike` step 5 |
 | Real-time cost of that message: 54–69 missed 1 ms deadlines in two spike runs, 125–148 in the tool run (baselines 0–14) | `runs/spike_*/results.json`, `runs/campaign_*/results.json` `rt_cost` | caveat in `docs/SPIKE_RESULT_2026-11.md` |
+| Edge coverage on-target (`trace-pc` + `cov_rt.c`), stable across runs | `drivers/common/cov_rt.c`, `cov_read.c` | `docs/COVERAGE_NOTE_2026-11-26.md` |
+| Coverage-guided loop finds the planted defect (crash + hang), edges-over-time, execs/s | `src/pathfuzz/{engine,cov_runner,corpus,coverage,mutator,sequence}.py`, `drivers/common/pf_agent.c` | `python3 -m pathfuzz.cov_runner`; `runs/cov_*/results.json` |
+| Every distinct finding minimised to a one-message `.c`, replayed (buggy same / twin ok), priced | `src/pathfuzz/confirm.py`, `runs/cov_*/repro_*.c` | `runs/cov_*/results.md` |
+| Crash backtrace: `dumper` core → `ntox86_64-gdb` top frames to a source line | `src/pathfuzz/backtrace.py` | `backtrace` field in `runs/cov_*/results.json` |
+| `io_write`/`io_read` functional paths (write then read round-trips) | `drivers/sensor_rm/sensor_rm.c` | sequence `O/W/R` via `pf_agent` |
 
 ## Planned (gated on further work; not built)
 
 | Evidence | Done when |
 |---|---|
 | Full planted case set (10 defect classes), 0 false on the clean twin | the labelled case set (`docs/case_set_plan.md`) runs green |
-| One-message `.c` reproducer per finding (all, not just the first) | each reproducer builds with `qcc` and replays the verdict |
-| `io_write` / `io_read` message paths | builders exist and produce verdicts |
 | Unmodified-SDP / third-party target table | honest table: repo/commit/licence + result, published even at 0 |
+| `trace-cmp` / cmplog to learn magic values | the runtime uses the compare callbacks to steer generation |
 | Harden-and-prove (secpol rule or guard patch -> re-run green) | reproducer rejected after the fix; real-time cost back inside budget |
 
 ## Negative / honesty notes

@@ -41,6 +41,7 @@ static struct {
     uint32_t cfg_len;
     uint32_t ring[SENSOR_RING_SAMPLES];
     uint32_t seq;
+    uint32_t io_len;     /* bytes currently held in io_store (io_write/io_read) */
 } dev;
 
 /* Bytes of devctl payload the client actually sent (beyond the io_devctl_t
@@ -97,6 +98,62 @@ static int do_read(resmgr_context_t *ctp, io_devctl_t *msg) {
     return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + sizeof(*rd));
 }
 
+/* A small store written by io_write and read back by io_read, so the io_*
+ * message paths carry a client length (nbytes) and a client offset (the file
+ * position from lseek). Separate object so a sanitizer/guard page sees an
+ * overrun. */
+static uint8_t io_store[64];
+
+/* io_write: copy the client's payload into io_store at the client's offset.
+ * Offset and length are both bounds-checked against io_store, so a sequence can
+ * write then read bytes back (see sensor_read_io) and exercise the io_* paths;
+ * this is a functional, safe handler, not a planted-defect path. (The
+ * demonstrated length/offset/count defects live on the devctl path, which maps
+ * cleanly to a client-supplied size; io_write on a char device is streaming and
+ * its offset does not carry through lseek, so it is not a planted target here.) */
+static int sensor_write(resmgr_context_t *ctp, io_write_t *msg,
+                        RESMGR_OCB_T *ocb) {
+    int status = iofunc_write_verify(ctp, msg, ocb, NULL);
+    if (status != EOK)
+        return status;
+    if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE)
+        return ENOSYS;
+    size_t nbytes = msg->i.nbytes;
+    off_t off = ocb->offset;
+    uint8_t wbuf[sizeof(io_store)];
+    if (off < 0 || (size_t)off > sizeof(io_store) ||
+        (size_t)off + nbytes > sizeof(io_store))
+        return EINVAL;
+    resmgr_msgread(ctp, wbuf, nbytes, sizeof(msg->i));
+    memcpy(io_store + off, wbuf, nbytes);
+    dev.io_len = (uint32_t)(off + nbytes);
+    _IO_SET_WRITE_NBYTES(ctp, (int)nbytes);
+    return EOK;
+}
+
+/* io_read: return bytes previously written, from the client's offset. The clean
+ * twin clamps to what was stored; the read path is the reply-side counterpart. */
+static int sensor_read_io(resmgr_context_t *ctp, io_read_t *msg,
+                          RESMGR_OCB_T *ocb) {
+    int status = iofunc_read_verify(ctp, msg, ocb, NULL);
+    if (status != EOK)
+        return status;
+    if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE)
+        return ENOSYS;
+    size_t nbytes = msg->i.nbytes;
+    off_t off = ocb->offset;
+    size_t have = (size_t)off >= dev.io_len ? 0 : dev.io_len - (size_t)off;
+    if (nbytes > have)
+        nbytes = have;
+    _IO_SET_READ_NBYTES(ctp, (int)nbytes);
+    if (nbytes)
+        SETIOV(ctp->iov, io_store + off, nbytes);
+    else
+        SETIOV(ctp->iov, io_store, 0);
+    ocb->offset += nbytes;
+    return _RESMGR_NPARTS(1);
+}
+
 static int sensor_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
                          RESMGR_OCB_T *ocb) {
     int status = iofunc_devctl_default(ctp, msg, ocb);
@@ -122,6 +179,8 @@ int main(int argc, char **argv) {
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect_funcs,
                      _RESMGR_IO_NFUNCS, &io_funcs);
     io_funcs.devctl = sensor_devctl;
+    io_funcs.write = sensor_write;
+    io_funcs.read = sensor_read_io;
     iofunc_attr_init(&attr, S_IFCHR | 0666, NULL, NULL);
 
     if (resmgr_attach(dpp, &rattr, path, _FTYPE_ANY, 0,

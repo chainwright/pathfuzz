@@ -1,0 +1,13 @@
+{
+  "name": "sensor_rm",
+  "header": "drivers/sensor_rm/sensor_msg.h",
+  "device_path": "/dev/sensor",
+  "seeds": "drivers/sensor_rm/seeds.json",
+  "dcmd_macros": {"config": "DCMD_SENSOR_CONFIG", "read": "DCMD_SENSOR_READ"},
+  "build": "make -C drivers cov && make -C drivers all",
+  "instrument": true,
+  "driver_instrumented": "sensor_rm_p1_cov",
+  "confirm_buggy": "sensor_rm_p1_noasan",
+  "confirm_twin": "sensor_rm_noasan",
+  "budget": {"period_us": 1000, "max_missed_per_message": 50}
+}

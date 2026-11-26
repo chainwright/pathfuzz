@@ -72,6 +72,14 @@ def _dry_run_candidates(header: str, seeds_path: str | None) -> int:
 
 
 def _cmd_campaign(args: argparse.Namespace) -> int:
+    if args.target:
+        from .cov_runner import main as cov_main
+        argv = ["--target", args.target]
+        if args.execs is not None:
+            argv += ["--execs", str(args.execs)]
+        if args.rt_runs is not None:
+            argv += ["--rt-runs", str(args.rt_runs)]
+        return cov_main(argv)
     if args.run:
         from .runner import main as runner_main
         return runner_main()
@@ -105,7 +113,10 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--dry-run", action="store_true",
                    help="list the variants without a target (no SDK)")
     c.add_argument("--run", action="store_true",
-                   help="run the live campaign (needs SDK + a running guest)")
+                   help="run the live one-field campaign (needs SDK + a running guest)")
+    c.add_argument("--target", help="a target.json: run the coverage-guided loop against it")
+    c.add_argument("--execs", type=int, help="coverage-guided: execution budget (with --target)")
+    c.add_argument("--rt-runs", type=int, help="coverage-guided: bystander cost repeats (with --target)")
     c.add_argument("--seeds", help="seeds.json (valid messages) for --dry-run")
     c.set_defaults(func=_cmd_campaign)
 

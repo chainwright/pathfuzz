@@ -15,13 +15,17 @@ harden step is planned but not built, so it is not claimed here.
 *How well is it built; how effectively does it use QNX 8.0?*
 
 - Reads resource-manager message structs from a driver's C header (so far: our
-  planted driver) and drives the `devctl` message path — a QNX-specific surface,
-  not a generic socket (`io_*` paths planned).
+  planted driver) and drives the `devctl`, `io_write` and `io_read` message
+  paths over several connections — QNX-specific surfaces, not a generic socket.
 - Computes the byte layout and `devctl` command codes from the header and
   **checks them against `qcc`** with a generated `_Static_assert` file.
+- Coverage-guided: `qcc -fsanitize-coverage=trace-pc` + our own edge runtime
+  (`drivers/common/cov_rt.c`), favoured corpus, field-aware havoc, stateful
+  sequences, run by an on-target agent (`drivers/common/pf_agent.c`).
+- Oracles by execution: crash (abnormal exit; `dumper` core → `ntox86_64-gdb`
+  backtrace to a source line) and hang (probe timeout). ASan builds of the
+  resource manager fault at start-up and are not used (`docs/ASAN_OPEN_ITEM.md`).
 - Builds with `qcc` (GCC 12.2) for QNX 8.0; runs the target in QEMU.
-- Crash oracle: abnormal exit on non-sanitizer builds (ASan builds of the
-  resource manager fault at start-up; see `docs/ASAN_OPEN_ITEM.md`).
 - `-> src/pathfuzz/`, `drivers/`, `build/`, `EVIDENCE.md`.
 
 ## Design

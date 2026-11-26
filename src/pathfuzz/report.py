@@ -108,6 +108,7 @@ class Finding:
     replay_target: Optional[list] = None   # verdicts replaying on the buggy target
     replay_twin: Optional[list] = None     # verdicts replaying on the clean twin
     rt_cost: Optional[dict] = None         # compact summary, see rt_cost_summary
+    backtrace: Optional[list] = None       # top gdb frames (core via QNX dumper)
 
     @property
     def has_reproducer(self) -> bool:
@@ -207,6 +208,10 @@ def render_report(summaries: list[TargetSummary], findings: list[Finding],
             lines.append(f"- replays on the target: {f.replay_target}")
         if f.replay_twin:
             lines.append(f"- same message on the clean twin: {f.replay_twin}")
+        if f.backtrace:
+            lines.append("- backtrace (core via QNX dumper, ntox86_64-gdb):")
+            for fr in f.backtrace:
+                lines.append(f"    {fr}")
         if f.rt_cost:
             c = f.rt_cost
             base = c.get("baseline_missed_deadlines")
@@ -276,7 +281,8 @@ def _load_campaign_schema(d: dict) -> tuple[list[TargetSummary], list[Finding], 
             min_hex=f.get("min_hex", ""), dcmd=f.get("dcmd"),
             reproducer=f.get("reproducer"),
             replay_target=f.get("replay_target"),
-            replay_twin=f.get("replay_twin"), rt_cost=rc))
+            replay_twin=f.get("replay_twin"), rt_cost=rc,
+            backtrace=f.get("backtrace")))
 
     meta = {}
     m = d.get("meta", {})

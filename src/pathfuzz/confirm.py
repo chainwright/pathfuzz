@@ -62,11 +62,20 @@ def reproduce_and_cost(target, buggy: str, twin: str, m1: Message, v0: Verdict,
     baseline = [target.cost(buggy, None, None, secs=3.0, send_at=1.0) for _ in range(rt_runs)]
     finding = [target.cost(buggy, m1.dcmd, m1.raw, secs=3.0, send_at=1.0) for _ in range(rt_runs)]
     rc = report.rt_cost_summary(finding, baseline)
+
+    bt = None
+    if v0 is Verdict.CRASH:                 # attribute the crash to a source line
+        from . import backtrace
+        driver_bin = os.path.join(out_bin, buggy)
+        bt = backtrace.capture(target, buggy, f"repro_{idx}", driver_bin,
+                               os.path.join(run_dir, "cores"), in_container, log=log)
+
     log(f"finding {idx}: {v0.value}; {orig_bytes}->{len(m1.raw)}B; "
-        f"replay buggy {rep_buggy} twin {rep_twin}")
+        f"replay buggy {rep_buggy} twin {rep_twin}"
+        + (f"; top frame {bt[1] if bt and len(bt) > 1 else (bt[0] if bt else '-')}" if v0 is Verdict.CRASH else ""))
     return report.Finding(
         target=buggy, format_name=m1.format_name, mutation=m1.mutation,
         verdict=v0.value, orig_bytes=orig_bytes, min_bytes=len(m1.raw),
         min_hex=m1.raw.hex(), dcmd=f"0x{(m1.dcmd or 0):08x}",
         reproducer=os.path.relpath(c_path, repo),
-        replay_target=rep_buggy, replay_twin=rep_twin, rt_cost=rc)
+        replay_target=rep_buggy, replay_twin=rep_twin, rt_cost=rc, backtrace=bt)

@@ -99,12 +99,29 @@ class GuestAgent(AgentTransport):
 
 @dataclass
 class CovConfig:
-    driver: str = "sensor_rm_p1_cov"
-    twin: str = "sensor_rm_cov"
+    name: str = "sensor_rm"
+    driver: str = "sensor_rm_p1_cov"       # instrumented driver to fuzz
     path: str = "/dev/sensor"
     header: str = os.path.join(REPO, "drivers", "sensor_rm", "sensor_msg.h")
     seeds: str = os.path.join(REPO, "drivers", "sensor_rm", "seeds.json")
     dcmd_macros: tuple = (("config", "DCMD_SENSOR_CONFIG"), ("read", "DCMD_SENSOR_READ"))
+    build: str = "make -C drivers cov && make -C drivers all"
+    confirm_buggy: str = "sensor_rm_p1_noasan"
+    confirm_twin: str = "sensor_rm_noasan"
+    name_label: str = "Apache-2.0 (planted)"
+    private_findings: bool = False
+
+    @classmethod
+    def from_spec(cls, spec) -> "CovConfig":
+        return cls(
+            name=spec.name, driver=spec.driver_instrumented, path=spec.device_path,
+            header=spec.header, seeds=spec.seeds,
+            dcmd_macros=tuple(spec.dcmd_macros.items()),
+            build=spec.build or "true",
+            confirm_buggy=spec.confirm_buggy or spec.driver_instrumented,
+            confirm_twin=spec.confirm_twin,
+            name_label=("unknown (vendor)" if spec.private_findings else "Apache-2.0"),
+            private_findings=spec.private_findings)
 
 
 def _prepare(cfg: CovConfig, log=print):
@@ -115,8 +132,7 @@ def _prepare(cfg: CovConfig, log=print):
     layouts = {f.name: compute_layout(f) for f in extract_from_file(os.path.join(ext_dir, "structs.i"))}
     defs = parse_dcmd_defs(open(os.path.join(ext_dir, "dcmd.i")).read())
     dcmds = {n: eval_dcmd(e, layouts) for n, e in defs.items()}
-    _sh([IN_CONTAINER, "make -C drivers cov"])
-    _sh([IN_CONTAINER, "make -C drivers all"])   # non-instrumented set for deterministic confirm
+    _sh([IN_CONTAINER, cfg.build])               # build instrumented (+ confirm) binaries
     # a valid probe (the seed flagged probe=true) for pf_trial.sh's hang oracle
     raw = {k: v for k, v in json.load(open(cfg.seeds)).items() if not k.startswith("_")}
     pname = next(k for k, v in raw.items() if v.get("probe"))
@@ -126,20 +142,17 @@ def _prepare(cfg: CovConfig, log=print):
         fh.write(layouts[pname].pack(pvals).hex())
     with open(os.path.join(ext_dir, "probe.dcmd"), "w") as fh:
         fh.write(f"{dcmds[raw[pname]['dcmd']]:08x}")
+    bins = {cfg.driver, cfg.confirm_buggy, "pf_agent", "cov_read", "pf_send", "rt_client"}
+    if cfg.confirm_twin:
+        bins.add(cfg.confirm_twin)
     tgt = QemuTarget()
     tgt.run(f"mkdir -p {GUEST_DIR}")
-    tgt.put([os.path.join(OUT_BIN, b) for b in
-             (cfg.driver, cfg.twin, "pf_agent", "cov_read",
-              CONFIRM_BUGGY, CONFIRM_TWIN, "pf_send", "rt_client")]
+    tgt.put([os.path.join(OUT_BIN, b) for b in sorted(bins)]
             + [os.path.join(REPO, "build", "guest", "pf_trial.sh"),
                os.path.join(ext_dir, "probe.hex"),
                os.path.join(ext_dir, "probe.dcmd")])
-    log("prepare: built cov + non-instrumented set, pushed agent/drivers/probe")
+    log(f"prepare: built + pushed for target '{cfg.name}' (agent/drivers/probe)")
     return layouts, dcmds
-
-
-CONFIRM_BUGGY = "sensor_rm_p1_noasan"
-CONFIRM_TWIN = "sensor_rm_noasan"
 
 
 def _seed_sequences_and_mutators(cfg, layouts, dcmds):
@@ -169,9 +182,16 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--respawn-every", type=int, default=1,
                     help="fresh driver every N sequences (1 = deterministic per-input)")
+    ap.add_argument("--target", help="a target.json (see targetspec.py); default: the planted driver")
+    ap.add_argument("--rt-runs", type=int, default=3,
+                    help="repeats for the bystander real-time cost (>=10 for a measurement)")
     args = ap.parse_args(argv)
 
-    cfg = CovConfig()
+    if args.target:
+        from .targetspec import load_target
+        cfg = CovConfig.from_spec(load_target(args.target, REPO))
+    else:
+        cfg = CovConfig()
     layouts, dcmds = _prepare(cfg)
     seeds, fmuts, (probe_dcmd, probe_hex) = _seed_sequences_and_mutators(cfg, layouts, dcmds)
 
@@ -216,7 +236,7 @@ def main(argv=None) -> int:
     # minimised bytes so the many crashes that collapse to one bug cost one price.
     minimised, byhex = [], set()
     for m0 in distinct:
-        res = confirm.confirm_and_minimise(tgt, CONFIRM_BUGGY, m0)
+        res = confirm.confirm_and_minimise(tgt, cfg.confirm_buggy, m0)
         if not res:
             continue
         m1, v0 = res
@@ -228,27 +248,31 @@ def main(argv=None) -> int:
     uniq = []
     for i, (m1, v0, orig) in enumerate(minimised, 1):
         uniq.append(confirm.reproduce_and_cost(
-            tgt, CONFIRM_BUGGY, CONFIRM_TWIN, m1, v0, orig, run_dir, i,
-            OUT_BIN, IN_CONTAINER, REPO))
+            tgt, cfg.confirm_buggy, cfg.confirm_twin or cfg.confirm_buggy, m1, v0,
+            orig, run_dir, i, OUT_BIN, IN_CONTAINER, REPO, rt_runs=args.rt_runs))
 
     summaries = [
-        report.TargetSummary(CONFIRM_BUGGY, "Apache-2.0 (planted)",
+        report.TargetSummary(cfg.confirm_buggy, cfg.name_label,
                              sent=loop.tracker.execs,
                              crashes=sum(f.verdict == "crash" for f in uniq),
                              hangs=sum(f.verdict == "hang" for f in uniq),
                              timeouts=sum(f.verdict == "timeout" for f in uniq),
                              with_reproducer=sum(1 for f in uniq if f.has_reproducer)),
-        report.TargetSummary(CONFIRM_TWIN, "Apache-2.0 (clean twin)",
-                             sent=loop.tracker.execs),
     ]
+    if cfg.confirm_twin:
+        summaries.append(report.TargetSummary(cfg.confirm_twin,
+                         "Apache-2.0 (clean twin)", sent=loop.tracker.execs))
     meta = {
-        "started_utc": stamp, "label": "QEMU TCG, emulated",
+        "started_utc": stamp, "label": "QEMU TCG, emulated", "target": cfg.name,
         "mode": "coverage-guided", "execs": loop.tracker.execs,
         "elapsed_s": round(elapsed, 1),
         "execs_per_s": round(loop.tracker.execs / elapsed, 1) if elapsed else None,
         "edges_covered": loop.tracker.total_edges, "corpus": len(loop.corpus),
+        "rt_cost_runs": args.rt_runs,
         "raw_findings": len(loop.findings), "distinct_findings": len(uniq),
     }
+    if cfg.private_findings:
+        meta["note"] = "vendor target: counts only; findings disclosed privately"
     coverage = {"curve_exec_edges": loop.tracker.as_dict()["curve"]}
     negatives = {"clean twin: 0 findings in confirm":
                  all(v == "ok" for f in uniq for v in (f.replay_twin or ["ok"]))}

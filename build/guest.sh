@@ -2,6 +2,7 @@
 # ssh / scp helpers for the QEMU guest started by build/qemu_run.sh.
 #   build/guest.sh run '<shell command on the guest>'
 #   build/guest.sh put <local files...> <guest dir>
+#   build/guest.sh get <guest files...> <local dir>
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 KEY=${PF_SSH_KEY:-${PF_TARGET_DIR:-$HERE/../qemu-target}/keys/id_ed25519}
@@ -15,5 +16,10 @@ put)
   i=1; files=""
   while [ $i -lt $n ]; do files="$files $(eval echo "\${$i}")"; i=$((i+1)); done
   exec scp -q $OPTS -P "$PORT" $files "root@127.0.0.1:$dest" ;;
-*) echo "usage: $0 run|put ..."; exit 2 ;;
+get)
+  n=$#; dest=$(eval echo "\${$n}")
+  i=1; srcs=""
+  while [ $i -lt $n ]; do srcs="$srcs root@127.0.0.1:$(eval echo "\${$i}")"; i=$((i+1)); done
+  exec scp -q $OPTS -P "$PORT" $srcs "$dest" ;;
+*) echo "usage: $0 run|put|get ..."; exit 2 ;;
 esac

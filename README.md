@@ -5,9 +5,9 @@ malformed message costs the real-time loop next to it — and hands you a
 one-file reproducer you can run without the tool.**
 
 Point it at a resource manager and its message header. It derives the message
-layout from the header (checked against `qcc`), sends malformed-but-well-formed
-messages down the `devctl` path, and for anything that makes the server crash
-or stop answering it:
+layout from the header (checked against `qcc`) and runs a coverage-guided loop
+of malformed messages and multi-step sequences against the driver, and for
+anything that makes the server crash or stop answering it:
 
 1. shrinks the message to the smallest single message that still reproduces it,
    and emits a standalone `.c` you (or a vendor) can build with `qcc` and run;
@@ -58,9 +58,9 @@ A finding is decided by **execution**, never by a field label or a model guess:
 - **hang** — a valid probe message gets no reply within 500 ms (implemented;
   not yet triggered by any test case).
 
-…and a finding is only reported once it has a **one-message reproducer**. Of the
-findings in a run, the first is minimised today; the rest are counted but not
-yet minimised (see "Planned, not built").
+…and a finding is only reported once it has a **one-message reproducer**. Every
+distinct finding in a run is minimised and reproduced; duplicates that minimise
+to the same message are collapsed so each is priced once.
 
 ## Honest scope and prior art
 
@@ -81,15 +81,31 @@ What is built here, and what is not, is listed plainly below rather than implied
    `devctl` command codes are computed and then **checked against `qcc`** with a
    generated `_Static_assert` file, so the layout is proven, not trusted
    (`src/pathfuzz/layout.py`, `extractor.py`).
-2. **One-field malformed-message generation** down the `devctl` path: each
-   candidate is a one-field change from a valid seed, varying the length, offset,
-   count and reserved fields the header exposes (`src/pathfuzz/campaign.py`).
-3. **Execution verdict on a fresh driver per message**, over ssh to the guest,
-   with a clean-twin negative control at zero (`src/pathfuzz/target.py`).
-4. **One-message `.c` reproducer** for the first finding, built with `qcc` and
-   replayed on a fresh driver (same verdict) and on the clean twin (harmless).
-5. **Real-time cost** of that one message to a healthy 1 kHz SCHED_FIFO client,
-   with emulator wake-up jitter separated and labelled (`drivers/common/rt_client.c`).
+2. **Coverage-guided loop.** The target under test is instrumented with
+   `qcc -fsanitize-coverage=trace-pc` and our own edge runtime
+   (`drivers/common/cov_rt.c`, an AFL-style caller-PC hit map in shared memory;
+   `trace-pc-guard` is Clang-only and absent from this GCC — see
+   `docs/COVERAGE_NOTE_2026-11-26.md`). An on-target agent
+   (`drivers/common/pf_agent.c`) executes inputs and reports new/total edges; the
+   host keeps a favoured corpus (`corpus.py`) and the edges-over-time curve
+   (`coverage.py`), and drives the loop (`engine.py`, `cov_runner.py`).
+3. **Two generators.** A deterministic one-field generator (every candidate is
+   one field off a valid seed — explainable; `campaign.py`) and a field-aware
+   havoc mutator over the compiler-proved layout (`mutator.py`).
+4. **Stateful multi-connection sequences.** `open`/`close`/`devctl`/`io_write`/
+   `io_read` over up to four connection slots (`sequence.py`, executed by
+   `pf_agent`); `io_write`/`io_read` are real, bounds-checked handlers
+   (`drivers/sensor_rm/sensor_rm.c`).
+5. **Oracles, by execution.** Crash (abnormal exit / server-gone, with a
+   `dumper` core → `ntox86_64-gdb` backtrace attributing the fault to a source
+   line, `backtrace.py`) and hang (a valid probe gets no timely reply). ASan is
+   not used (see `docs/ASAN_OPEN_ITEM.md`).
+6. **Every distinct finding minimised** to a one-message `.c` reproducer, built
+   with `qcc`, replayed on a fresh driver (same verdict) and the clean twin
+   (harmless), then **priced**: the real-time cost of that one message to a
+   healthy 1 kHz SCHED_FIFO client, median+range over repeated runs, with
+   emulator wake-up jitter separated and labelled (`confirm.py`,
+   `drivers/common/rt_client.c`).
 
 ### Planned, not built
 
@@ -101,17 +117,17 @@ they are not part of any claim above.
   real-time cost is back inside budget. No `secpol` code exists yet.
 - **ASan / UBSan oracle.** Unusable in this setup (see `docs/ASAN_OPEN_ITEM.md`);
   the crash oracle is the abnormal-exit signal on non-sanitizer builds.
-- **`io_write` / `io_read` message paths.** Only the `devctl` path is live.
-- **Minimising every finding.** Only the first finding of a run is minimised.
-- **A `timeout` verdict** distinct from `hang`.
+- **`trace-cmp` / cmplog** to learn magic values: the runtime accepts the
+  callbacks but does not yet use them to guide generation.
 - **AI header labeller.** No model is used today; field roles come from a
   deterministic name heuristic (that is what the unit tests pin). A
   model-assisted labeller is planned (`docs/format_extractor_design.md` §AI role).
-- **Coverage feedback and stateful multi-message sequences.** Not attempted;
-  Pathfuzz is not a coverage-guided fuzzer. It prices and proves findings,
-  including ones another fuzzer found.
 - **Targets beyond the planted driver.** One planted defect class plus its clean
   twin exist; unmodified SDP targets are next.
+- **Planted `io_write`/`io_read` defects.** The `io_*` paths are exercised as
+  functional, bounds-checked handlers; the demonstrated defects are on the
+  `devctl` path (a char device's `io_write` is streaming, so its offset does not
+  carry a client index the way a `devctl` message does).
 
 ## Why it matters
 

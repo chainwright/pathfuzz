@@ -68,7 +68,7 @@ static uint64_t now_ns(void) {
 
 static int map_cov(void) {
     const char *name = getenv("PF_COV_SHM"); if (!name) name = "/pf_cov";
-    for (int i = 0; i < 200 && cov_map == NULL; i++) {   /* wait for the driver to create it */
+    for (int i = 0; i < 50 && cov_map == NULL; i++) {   /* wait for the driver to create it */
         int fd = shm_open(name, O_RDWR, 0600);
         if (fd >= 0) {
             void *p = mmap(NULL, PF_COV_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
@@ -222,7 +222,10 @@ int main(int argc, char **argv) {
     for (int i = 0; i < MAX_SLOTS; i++) g_fd[i] = -1;
 
     if (spawn_driver() != 0) { printf("AGENT_ERROR spawn/attach failed\n"); return 1; }
-    if (map_cov() != 0) { printf("AGENT_ERROR no coverage map\n"); return 1; }
+    /* Coverage map is optional: an instrumented driver creates it and we report
+     * new/total edges; a non-instrumented driver has none, so we run without
+     * coverage feedback (new=total=0) and still deliver verdicts. */
+    if (map_cov() != 0) fprintf(stderr, "pf_agent: no coverage map (uninstrumented driver)\n");
 
     /* "-" streams sequences from stdin so one long-lived agent serves a whole
      * coverage-guided run with a persistent cumulative map; a path reads a
