@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
+from .campaign import Message
 from .engine import AgentResult, AgentTransport, CovLoop
 from .extractor import extract_from_file
 from .layout import compute_layout, eval_dcmd, parse_dcmd_defs
@@ -115,12 +116,30 @@ def _prepare(cfg: CovConfig, log=print):
     defs = parse_dcmd_defs(open(os.path.join(ext_dir, "dcmd.i")).read())
     dcmds = {n: eval_dcmd(e, layouts) for n, e in defs.items()}
     _sh([IN_CONTAINER, "make -C drivers cov"])
+    _sh([IN_CONTAINER, "make -C drivers all"])   # non-instrumented set for deterministic confirm
+    # a valid probe (the seed flagged probe=true) for pf_trial.sh's hang oracle
+    raw = {k: v for k, v in json.load(open(cfg.seeds)).items() if not k.startswith("_")}
+    pname = next(k for k, v in raw.items() if v.get("probe"))
+    pvals = {k: (bytes.fromhex(v) if isinstance(v, str) else v)
+             for k, v in raw[pname]["values"].items()}
+    with open(os.path.join(ext_dir, "probe.hex"), "w") as fh:
+        fh.write(layouts[pname].pack(pvals).hex())
+    with open(os.path.join(ext_dir, "probe.dcmd"), "w") as fh:
+        fh.write(f"{dcmds[raw[pname]['dcmd']]:08x}")
     tgt = QemuTarget()
     tgt.run(f"mkdir -p {GUEST_DIR}")
-    tgt.put([os.path.join(OUT_BIN, b) for b in (cfg.driver, cfg.twin, "pf_agent", "cov_read")]
-            + [os.path.join(REPO, "build", "guest", "pf_trial.sh")])
-    log("prepare: built `make cov`, pushed agent + instrumented driver/twin")
+    tgt.put([os.path.join(OUT_BIN, b) for b in
+             (cfg.driver, cfg.twin, "pf_agent", "cov_read",
+              CONFIRM_BUGGY, CONFIRM_TWIN, "pf_send", "rt_client")]
+            + [os.path.join(REPO, "build", "guest", "pf_trial.sh"),
+               os.path.join(ext_dir, "probe.hex"),
+               os.path.join(ext_dir, "probe.dcmd")])
+    log("prepare: built cov + non-instrumented set, pushed agent/drivers/probe")
     return layouts, dcmds
+
+
+CONFIRM_BUGGY = "sensor_rm_p1_noasan"
+CONFIRM_TWIN = "sensor_rm_noasan"
 
 
 def _seed_sequences_and_mutators(cfg, layouts, dcmds):
@@ -178,22 +197,75 @@ def main(argv=None) -> int:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%SZ")
     run_dir = os.path.join(REPO, "runs", f"cov_{stamp}")
     os.makedirs(run_dir, exist_ok=True)
-    summary = {
-        "started_utc": stamp,
-        "label": "QEMU TCG, emulated",
-        "execs": loop.tracker.execs,
+
+    # Minimise EVERY distinct finding and reproduce it on the non-instrumented
+    # driver (deterministic). Dedup single-message findings by (dcmd, bytes).
+    from . import confirm, report
+    tgt = QemuTarget()
+    seen, distinct = set(), []
+    for f in loop.findings:
+        if len(f.sequence.ops) == 1 and f.sequence.ops[0].kind == "D":
+            op = f.sequence.ops[0]
+            key = (op.dcmd, bytes(op.data))
+            if key in seen:
+                continue
+            seen.add(key)
+            distinct.append(Message("sensor_config", op.dcmd, bytes(op.data),
+                                    "coverage-guided finding"))
+    # phase 1 (cheap): confirm + minimise each distinct raw finding, dedup by the
+    # minimised bytes so the many crashes that collapse to one bug cost one price.
+    minimised, byhex = [], set()
+    for m0 in distinct:
+        res = confirm.confirm_and_minimise(tgt, CONFIRM_BUGGY, m0)
+        if not res:
+            continue
+        m1, v0 = res
+        if m1.raw.hex() in byhex:
+            continue
+        byhex.add(m1.raw.hex())
+        minimised.append((m1, v0, len(m0.raw)))
+    # phase 2 (expensive): reproduce + price each UNIQUE minimised finding.
+    uniq = []
+    for i, (m1, v0, orig) in enumerate(minimised, 1):
+        uniq.append(confirm.reproduce_and_cost(
+            tgt, CONFIRM_BUGGY, CONFIRM_TWIN, m1, v0, orig, run_dir, i,
+            OUT_BIN, IN_CONTAINER, REPO))
+
+    summaries = [
+        report.TargetSummary(CONFIRM_BUGGY, "Apache-2.0 (planted)",
+                             sent=loop.tracker.execs,
+                             crashes=sum(f.verdict == "crash" for f in uniq),
+                             hangs=sum(f.verdict == "hang" for f in uniq),
+                             timeouts=sum(f.verdict == "timeout" for f in uniq),
+                             with_reproducer=sum(1 for f in uniq if f.has_reproducer)),
+        report.TargetSummary(CONFIRM_TWIN, "Apache-2.0 (clean twin)",
+                             sent=loop.tracker.execs),
+    ]
+    meta = {
+        "started_utc": stamp, "label": "QEMU TCG, emulated",
+        "mode": "coverage-guided", "execs": loop.tracker.execs,
         "elapsed_s": round(elapsed, 1),
         "execs_per_s": round(loop.tracker.execs / elapsed, 1) if elapsed else None,
-        "edges": loop.tracker.total_edges,
-        "corpus": len(loop.corpus),
-        "findings": len(loop.findings),
-        "coverage_curve": loop.tracker.as_dict()["curve"],
-        "finding_verdicts": [f.verdict for f in loop.findings],
+        "edges_covered": loop.tracker.total_edges, "corpus": len(loop.corpus),
+        "raw_findings": len(loop.findings), "distinct_findings": len(uniq),
     }
-    with open(os.path.join(run_dir, "cov_summary.json"), "w") as fh:
-        json.dump(summary, fh, indent=2)
-    print(json.dumps(summary, indent=2))
-    print("written to", os.path.relpath(run_dir, REPO))
+    coverage = {"curve_exec_edges": loop.tracker.as_dict()["curve"]}
+    negatives = {"clean twin: 0 findings in confirm":
+                 all(v == "ok" for f in uniq for v in (f.replay_twin or ["ok"]))}
+    text = report.render_report(summaries, uniq, meta, negatives)
+    report.write_report(os.path.join(run_dir, "results.md"), text)
+    result = {"meta": meta, "coverage": coverage,
+              "targets": {s.target: {"sent": s.sent, "findings": s.findings,
+                                     "crash": s.crashes, "hang": s.hangs,
+                                     "timeout": s.timeouts,
+                                     "with_reproducer": s.with_reproducer}
+                          for s in summaries},
+              "negative_controls": negatives,
+              "findings": [f.__dict__ for f in uniq]}
+    with open(os.path.join(run_dir, "results.json"), "w") as fh:
+        json.dump(result, fh, indent=2)
+    print(json.dumps(meta, indent=2))
+    print(f"distinct findings: {len(uniq)}; report -> {os.path.relpath(run_dir, REPO)}")
     return 0
 
 

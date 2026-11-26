@@ -1,0 +1,255 @@
+{
+  "meta": {
+    "started_utc": "20261126-192916Z",
+    "label": "QEMU TCG, emulated",
+    "mode": "coverage-guided",
+    "execs": 200,
+    "elapsed_s": 12.9,
+    "execs_per_s": 15.5,
+    "edges_covered": 28,
+    "corpus": 6,
+    "raw_findings": 7,
+    "distinct_findings": 6
+  },
+  "coverage": {
+    "curve_exec_edges": [
+      [
+        1,
+        23
+      ],
+      [
+        5,
+        24
+      ],
+      [
+        9,
+        25
+      ],
+      [
+        24,
+        26
+      ],
+      [
+        38,
+        27
+      ],
+      [
+        40,
+        28
+      ]
+    ]
+  },
+  "targets": {
+    "sensor_rm_p1_noasan": {
+      "sent": 200,
+      "findings": 6,
+      "crash": 5,
+      "hang": 1,
+      "timeout": 0,
+      "with_reproducer": 6
+    },
+    "sensor_rm_noasan": {
+      "sent": 200,
+      "findings": 0,
+      "crash": 0,
+      "hang": 0,
+      "timeout": 0,
+      "with_reproducer": 0
+    }
+  },
+  "negative_controls": {
+    "clean twin: 0 findings in confirm": true
+  },
+  "findings": [
+    {
+      "target": "sensor_rm_p1_noasan",
+      "format_name": "finding",
+      "mutation": "coverage-guided (crash) (truncated 80->16 bytes)",
+      "verdict": "hang",
+      "orig_bytes": 80,
+      "min_bytes": 16,
+      "min_hex": "43530100ffffffff0404000081000000",
+      "dcmd": "0x80500551",
+      "reproducer": "runs/cov_20261126-192916Z/repro_1.c",
+      "replay_target": [
+        "hang",
+        "hang",
+        "hang"
+      ],
+      "replay_twin": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "rt_cost": {
+        "runs": 3,
+        "missed_deadlines": "1973-1984",
+        "failed_requests": "1973-1983",
+        "max_block_us": "1560-1742",
+        "max_outage_ms": "1972.103-1981.226",
+        "driver_exits": [],
+        "baseline_missed_deadlines": "2-12"
+      }
+    },
+    {
+      "target": "sensor_rm_p1_noasan",
+      "format_name": "finding",
+      "mutation": "coverage-guided (crash) (truncated 80->16 bytes)",
+      "verdict": "crash",
+      "orig_bytes": 80,
+      "min_bytes": 16,
+      "min_hex": "4353010000000000ffffff7f00000000",
+      "dcmd": "0x80500551",
+      "reproducer": "runs/cov_20261126-192916Z/repro_2.c",
+      "replay_target": [
+        "crash",
+        "crash",
+        "crash"
+      ],
+      "replay_twin": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "rt_cost": {
+        "runs": 3,
+        "missed_deadlines": "54-76",
+        "failed_requests": "50-71",
+        "max_block_us": "32958-51703",
+        "max_outage_ms": "14.681-18.24",
+        "driver_exits": [
+          "exit=139"
+        ],
+        "baseline_missed_deadlines": "2-5"
+      }
+    },
+    {
+      "target": "sensor_rm_p1_noasan",
+      "format_name": "finding",
+      "mutation": "coverage-guided (crash) (truncated 80->16 bytes)",
+      "verdict": "crash",
+      "orig_bytes": 80,
+      "min_bytes": 16,
+      "min_hex": "4353010000000010ffffff7f00000000",
+      "dcmd": "0x80500551",
+      "reproducer": "runs/cov_20261126-192916Z/repro_3.c",
+      "replay_target": [
+        "crash",
+        "crash",
+        "crash"
+      ],
+      "replay_twin": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "rt_cost": {
+        "runs": 3,
+        "missed_deadlines": "64-69",
+        "failed_requests": "60-66",
+        "max_block_us": "45497-50461",
+        "max_outage_ms": "15.454-17.537",
+        "driver_exits": [
+          "exit=139"
+        ],
+        "baseline_missed_deadlines": "4-10"
+      }
+    },
+    {
+      "target": "sensor_rm_p1_noasan",
+      "format_name": "finding",
+      "mutation": "coverage-guided (crash) (truncated 80->16 bytes)",
+      "verdict": "crash",
+      "orig_bytes": 80,
+      "min_bytes": 16,
+      "min_hex": "43530100000000000000010001000000",
+      "dcmd": "0x80500551",
+      "reproducer": "runs/cov_20261126-192916Z/repro_4.c",
+      "replay_target": [
+        "crash",
+        "crash",
+        "crash"
+      ],
+      "replay_twin": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "rt_cost": {
+        "runs": 3,
+        "missed_deadlines": "58-68",
+        "failed_requests": "57-63",
+        "max_block_us": "40752-44638",
+        "max_outage_ms": "17.023-18.207",
+        "driver_exits": [
+          "exit=139"
+        ],
+        "baseline_missed_deadlines": "4-8"
+      }
+    },
+    {
+      "target": "sensor_rm_p1_noasan",
+      "format_name": "finding",
+      "mutation": "coverage-guided (crash) (truncated 80->16 bytes)",
+      "verdict": "crash",
+      "orig_bytes": 80,
+      "min_bytes": 16,
+      "min_hex": "43530100000000000400020000000000",
+      "dcmd": "0x80500551",
+      "reproducer": "runs/cov_20261126-192916Z/repro_5.c",
+      "replay_target": [
+        "crash",
+        "crash",
+        "crash"
+      ],
+      "replay_twin": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "rt_cost": {
+        "runs": 3,
+        "missed_deadlines": "59-87",
+        "failed_requests": "54-80",
+        "max_block_us": "41930-50554",
+        "max_outage_ms": "14.645-30.488",
+        "driver_exits": [
+          "exit=139"
+        ],
+        "baseline_missed_deadlines": "3-7"
+      }
+    },
+    {
+      "target": "sensor_rm_p1_noasan",
+      "format_name": "finding",
+      "mutation": "coverage-guided (crash) (truncated 80->16 bytes)",
+      "verdict": "crash",
+      "orig_bytes": 80,
+      "min_bytes": 16,
+      "min_hex": "43530100000000000400000800000000",
+      "dcmd": "0x80500551",
+      "reproducer": "runs/cov_20261126-192916Z/repro_6.c",
+      "replay_target": [
+        "crash",
+        "crash",
+        "crash"
+      ],
+      "replay_twin": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "rt_cost": {
+        "runs": 3,
+        "missed_deadlines": "58-61",
+        "failed_requests": "55-58",
+        "max_block_us": "39822-44710",
+        "max_outage_ms": "14.284-15.34",
+        "driver_exits": [
+          "exit=139"
+        ],
+        "baseline_missed_deadlines": "0-3"
+      }
+    }
+  ]
+}
