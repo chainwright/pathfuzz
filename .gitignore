@@ -10,6 +10,13 @@ drivers/**/sensor_rm/sensor_rm_p*
 drivers/**/*.gcno
 drivers/**/*.gcda
 *.img
+# the QEMU guest image is a multi-GB build artefact (mkqnximage output);
+# it is built locally into qemu-target/ (PF_TARGET_DIR) and never committed.
+qemu-target/
 # core dumps (e.g. from the emulated host toolchain)
 core
 core.*
+
+# editable-install metadata
+*.egg-info/
+.eggs/

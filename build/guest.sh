@@ -4,7 +4,7 @@
 #   build/guest.sh put <local files...> <guest dir>
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-KEY=${PF_SSH_KEY:-$HERE/../../qemu-target/keys/id_ed25519}
+KEY=${PF_SSH_KEY:-${PF_TARGET_DIR:-$HERE/../qemu-target}/keys/id_ed25519}
 PORT=${PF_SSH_PORT:-10022}
 OPTS="-i $KEY -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10"
 cmd=$1; shift

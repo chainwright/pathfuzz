@@ -1,7 +1,8 @@
 #!/bin/sh
 # Assemble the QNX 8.0 x86_64 QEMU image with mkqnximage (inside qnx-build).
 #
-#   build/make_image.sh            -> ../qemu-target/vm-x86_64/output/{ifs.bin,disk-qemu*}
+#   build/make_image.sh            -> $PF_TARGET_DIR/vm-x86_64/output/{ifs.bin,disk-qemu*}
+#   (PF_TARGET_DIR defaults to qemu-target/ inside the repo.)
 #
 # Notes (11.11):
 # - aarch64le is not possible with the current SDP install: mkqnximage needs
@@ -12,7 +13,7 @@
 # - --sanitizers=yes does not put libasan into the image; the spike pushes it.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-TGT=${PF_TARGET_DIR:-$(cd "$HERE/../.." && pwd)/qemu-target}
+TGT=${PF_TARGET_DIR:-$(cd "$HERE/.." && pwd)/qemu-target}
 VM=$TGT/vm-x86_64
 mkdir -p "$TGT/keys" "$VM/local/snippets"
 [ -f "$TGT/keys/id_ed25519" ] || ssh-keygen -q -t ed25519 -N '' -C pathfuzz-qemu -f "$TGT/keys/id_ed25519"

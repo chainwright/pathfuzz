@@ -21,8 +21,8 @@ lint:
 check-sdk:
 	@test -f "$(QNX_ENV)" || { \
 	  echo "QNX SDP not found at $(QNX_ENV)."; \
-	  echo "Install QNX SDP 8.0 first (see docs/build_plan.md,"; \
-	  echo "../FIELD_BEAT_2026-11-11/SETUP_2026-11-11.md). Host 'make test' still works."; \
+	  echo "Install QNX SDP 8.0 first (see docs/build_plan.md and"; \
+	  echo "tools/qnx-build/ for the build container). Host 'make test' still works."; \
 	  exit 1; }
 
 ## drivers: build the target-side drivers with qcc (in the qnx-build container)

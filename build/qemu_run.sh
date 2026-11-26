@@ -7,13 +7,14 @@
 # (no hvf: the guest is x86_64, the host is arm64).
 #
 # usage: build/qemu_run.sh start|stop|wait|status
-#   PF_VM_DIR   mkqnximage output dir (default ../qemu-target/vm-x86_64)
+#   PF_TARGET_DIR  where the QEMU image lives (default: qemu-target/ in the repo)
+#   PF_VM_DIR      the x86_64 VM dir (default $PF_TARGET_DIR/vm-x86_64)
 #   PF_SSH_PORT host port for ssh (default 10022)
 #   PF_RAM      guest RAM (default 1G; use 3200M for sanitizer builds: the QNX ASan runtime refuses < 3G;
 #               QEMU commits host memory lazily, so real use stays far lower)
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-VM_DIR=${PF_VM_DIR:-$HERE/../../qemu-target/vm-x86_64}
+VM_DIR=${PF_VM_DIR:-${PF_TARGET_DIR:-$HERE/../qemu-target}/vm-x86_64}
 PORT=${PF_SSH_PORT:-10022}
 KEY=${PF_SSH_KEY:-$VM_DIR/../keys/id_ed25519}
 OUT=$VM_DIR/output

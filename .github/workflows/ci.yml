@@ -1,0 +1,30 @@
+name: ci
+
+# Host-side CI only. There is no QNX SDP or QEMU in hosted CI, so this job does
+# NOT run a live campaign; it runs the unit tests and the fresh-clone quickstart
+# (the README "no SDK" block, verbatim, via build/check_quickstart.sh). The live
+# coverage-guided campaign and the real-time-cost measurement run on your own
+# QEMU guest or hardware (see README "Build and run (target side)").
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install (editable)
+        run: python -m pip install -e .
+      - name: Unit tests (stdlib unittest, no SDK)
+        run: PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: Fresh-clone quickstart (README no-SDK block, verbatim)
+        run: ./build/check_quickstart.sh

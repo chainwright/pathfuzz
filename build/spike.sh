@@ -8,7 +8,7 @@
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/.." && pwd)
-VM=$(cd "$REPO/.." && pwd)/qemu-target/vm-x86_64
+VM=${PF_TARGET_DIR:-$REPO/qemu-target}/vm-x86_64
 [ -f "$VM/output/ifs.bin" ] || "$HERE/make_image.sh"
 # 3200M: the QNX ASan runtime refuses to start below 3G, and the spike probes
 # the sanitizer builds. QEMU commits host memory lazily.
