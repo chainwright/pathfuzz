@@ -24,6 +24,13 @@ HANG = bytes.fromhex("43530100ffffffff0404000081000000")    # committed run, fin
 VALID = bytes.fromhex("4353010000000000" "04000000" "00000000" "01020304") + bytes(60)
 
 
+# Host C compilers for the guard compile test: PF_GUARD_CC="gcc:clang" picks them
+# explicitly; otherwise every one of cc / gcc / clang that is installed.
+COMPILERS = [c for c in (os.environ.get("PF_GUARD_CC", "").split(":") if
+                         os.environ.get("PF_GUARD_CC") else ("cc", "gcc", "clang"))
+             if c and shutil.which(c)]
+
+
 def layouts():
     with open(HEADER) as fh:
         src = "\n".join(ln for ln in fh.read().splitlines() if not ln.lstrip().startswith("#"))
@@ -87,8 +94,11 @@ class EmitGuardTests(unittest.TestCase):
         self.assertEqual(g.uncovered, [1])
         self.assertIn("default:", g.text)       # still a well-formed, pass-through guard
 
-    @unittest.skipUnless(shutil.which("cc"), "no host C compiler")
+    @unittest.skipUnless(COMPILERS, "no host C compiler")
     def test_guard_compiles_and_rejects_the_reproducers(self):
+        """Compiled and run with every host compiler found (cc, gcc, clang), or
+        the ones named in PF_GUARD_CC, so a GCC-only CI and a Clang-only laptop
+        check the same thing."""
         prog = r'''
 #include <stdint.h>
 #include <stdio.h>
@@ -120,11 +130,14 @@ int main(void) {
                 fh.write(self.g.text)
             with open(os.path.join(d, "t.c"), "w") as fh:
                 fh.write(prog)
-            subprocess.run(["cc", "-Wall", "-o", os.path.join(d, "t"),
-                            os.path.join(d, "t.c")], check=True, cwd=d)
-            p = subprocess.run([os.path.join(d, "t")], capture_output=True, text=True)
-            self.assertEqual(p.returncode, 0)
-            self.assertEqual(p.stdout.split(), ["crash=1", "hang=1", "valid=0"])
+            for cc in COMPILERS:
+                with self.subTest(compiler=cc):
+                    exe = os.path.join(d, "t_" + os.path.basename(cc))
+                    subprocess.run([cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-o", exe,
+                                    os.path.join(d, "t.c")], check=True, cwd=d)
+                    p = subprocess.run([exe], capture_output=True, text=True)
+                    self.assertEqual(p.returncode, 0)
+                    self.assertEqual(p.stdout.split(), ["crash=1", "hang=1", "valid=0"])
 
 
 class DriverHookTests(unittest.TestCase):
