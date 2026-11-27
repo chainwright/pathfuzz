@@ -154,6 +154,9 @@ def _recovery(finding_runs: list, baseline_runs: Optional[list]) -> Optional[dic
         "runs_still_out_at_end": sum(
             1 for r in finding_runs if (r.get("rt_client") or {}).get("outage_open_at_end")),
         "cause": sorted({w["cause"] for w in wds if w.get("cause")}),
+        # errno values the failed heartbeats returned (260 = timed out): shows
+        # whether the driver was silent or answering valid requests with errors
+        "heartbeat_errnos": sorted({e for w in wds for e in (w.get("miss_rc") or [])}),
         "detect_ms": _stat([w.get("detect_ms") for w in wds]),
         "restart_ms": _stat([w.get("restart_ms") for w in wds]),
         "restore_ms": _stat([w.get("restore_ms") for w in wds]),

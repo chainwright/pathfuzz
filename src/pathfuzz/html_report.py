@@ -395,6 +395,18 @@ def _stat_cell(s) -> str:
     return f'{esc(s.get("median"))} ({esc(s.get("min"))}–{esc(s.get("max"))})'
 
 
+def _hb_note(result: dict) -> str:
+    notes = []
+    for i, f in enumerate(result.get("findings", []) or [], 1):
+        rec = (f.get("rt_cost") or {}).get("recovery") or {}
+        if "watchdog" in (rec.get("cause") or []) and rec.get("heartbeat_errnos"):
+            errs = rec["heartbeat_errnos"]
+            how = ("timed out" if errs == [260] else
+                   "were answered with an error (errno " + ", ".join(map(str, errs)) + ")")
+            notes.append(f" Finding {i}: the failed heartbeats {esc(how)}.")
+    return "".join(notes)
+
+
 def _recovery_table(result: dict, label: str) -> str:
     """Recovery after each finding, from the supervisor's event log."""
     rows, cfg = [], {}
@@ -439,7 +451,7 @@ def _recovery_table(result: dict, label: str) -> str:
             f"{esc(cfg.get('max_miss'))} failures in a row. The first three time columns come "
             "from the watchdog's event log; the bystander outage is what the 1 kHz client saw "
             "(first failed request to the next answered one). Times depend on the watchdog "
-            "settings and on the emulator.</caption></table>")
+            "settings and on the emulator." + _hb_note(result) + "</caption></table>")
 
 
 def render_html(result: dict, repo: Optional[str] = None, budget: Optional[int] = None,

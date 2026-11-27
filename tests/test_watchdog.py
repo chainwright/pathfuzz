@@ -193,6 +193,7 @@ class CostSummaryTests(unittest.TestCase):
                          "driver_exits": [],
                          "watchdog": {"restarts": 1, "cause": "watchdog",
                                       "detect_ms": 30.0 + k, "restart_ms": 17.0,
+                                      "miss_rc": [2, 25] if k % 2 else [25],
                                       "restore_ms": 47.0 + k, "restarts_before_message": 0}})
         base = [{"rt_client": {"missed_deadlines": 4, "failed": 0, "max_block_us": 800,
                                "max_outage_ms": 0.0, "late_wakeups": 2,
@@ -207,6 +208,7 @@ class CostSummaryTests(unittest.TestCase):
         self.assertEqual(rec["restore_ms"], {"n": 10, "median": 51.5, "min": 47, "max": 56})
         self.assertEqual(rec["detect_ms"]["median"], 34.5)
         self.assertEqual(rec["baseline_restarts"], 0)
+        self.assertEqual(rec["heartbeat_errnos"], [2, 25])
 
     def test_no_watchdog_no_recovery_block(self):
         from pathfuzz import report
