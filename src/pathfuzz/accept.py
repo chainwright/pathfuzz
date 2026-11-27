@@ -470,7 +470,7 @@ def run_live(target_json: str, budget: int, execs: int, rt_runs: int, log=print)
 
     if inputs and spec.guard_build and spec.guard_binary:
         guard = harden.emit_guard(run.layouts, inputs, target=spec.name,
-                                  run=os.path.basename(run_dir))
+                                  run=os.path.basename(run_dir), contracts=spec.contracts)
         gpath = harden.build_guarded(guard, run_dir, spec.guard_build, spec.guard_binary,
                                      cov_runner.OUT_BIN, cov_runner.IN_CONTAINER, tgt)
         proofs = harden.prove(tgt, guard, gpath, spec.guard_binary, findings, inputs,

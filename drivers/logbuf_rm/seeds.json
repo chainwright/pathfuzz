@@ -1,0 +1,7 @@
+{
+  "_comment": "One valid message per format. 'dcmd' names a pf_dcmd_<name> expression (targets/logbuf_rm.json, dcmd_macros). The stat message is the probe the bystander and the watchdog send.",
+  "logbuf_put":  {"dcmd": "put",
+                  "values": {"type": 20556, "version": 1, "offset": 16, "nbytes": 4, "zero": 0, "data": "01020304"}},
+  "logbuf_stat": {"dcmd": "stat", "probe": true,
+                  "values": {"used_bytes": 0, "record_count": 0, "reserved": 0, "flags": 0}}
+}

@@ -135,6 +135,11 @@ def load_target(path: str, repo: str) -> TargetSpec:
         bystander_b=d.get("bystander_b", "") or d.get("confirm_twin", ""),
         watchdog=wd, contracts=list(d.get("contracts", [])))
 
+    for c in spec.contracts:
+        if c.get("kind") != "window" or not all(k in c for k in ("format", "offset", "length")) \
+                or not isinstance(c.get("limit"), int):
+            raise ValueError("target.json 'contracts': each entry needs kind 'window', "
+                             "format, offset, length and an integer limit")
     if spec.instrument and not spec.driver_instrumented:
         raise ValueError("instrumented target needs 'driver_instrumented'")
     if not spec.instrument and not spec.launch:

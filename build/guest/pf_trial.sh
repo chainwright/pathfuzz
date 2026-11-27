@@ -38,6 +38,7 @@ rm -f drv.log exits stop send.json rt.json rt_b.json ticks_a.log ticks_b.log wd.
 case "$BIN" in *noasan*|*guarded*) RUN="" ;; *) RUN="on -ad" ;; esac
 slay -f -Q pf_watchdog >/dev/null 2>&1
 slay -f -Q sensor_rm sensor_rm_noasan sensor_rm_p1 sensor_rm_p1_noasan sensor_rm_p1_guarded $BIN >/dev/null 2>&1
+slay -f -Q logbuf_rm_noasan logbuf_rm_p2_noasan logbuf_rm_p2_guarded >/dev/null 2>&1
 
 # Supervisor for the cost / lanes modes. Sets SUP (its pid).
 #   start_supervisor <wd-spec|->
