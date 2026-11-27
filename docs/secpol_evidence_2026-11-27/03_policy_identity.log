@@ -1,0 +1,9 @@
+host: 2915557646 6848
+guest /proc/boot/secpol.bin: 2915557646 6848
+policy id:8058a8b7 (immutable)
+QNX pfsecpol 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+
+# week-3 facts through the generator vs the week-3 hand-written fragment, same base (host, secpolcompile):
+generated: 2619087352 6832
+hand-written: 2619087352 6832
+cmp: identical

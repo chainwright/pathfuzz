@@ -1,0 +1,9 @@
+sed: couldn't open temporary file output/build/sedND2AnP: Permission denied
+sed: couldn't open temporary file output/build/sed88LCYu: Permission denied
+Options with non-default values:
+
+--secpol='develop'
+
+For full list of options, run "mkqnximage --options"
+-rw-r--r--  1 mini  staff       169 Nov 26 23:44 <workdir>/vm-x86_64-secpol/output/disk-qemu.vmdk
+-rw-r--r--  1 mini  staff  12284296 Nov 26 23:44 <workdir>/vm-x86_64-secpol/output/ifs.bin

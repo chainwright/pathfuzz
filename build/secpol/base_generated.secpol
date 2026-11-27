@@ -1,7 +1,7 @@
 # base_generated.secpol -- produced by build/secpol/collect_policy.sh from
 # generated_raw.secpol (output of /dev/secpolgenerate/policy on the phase-1
 # image) with all pf_* statements removed. Do not edit by hand; the Pathfuzz
-# rules live in pathfuzz.secpol.
+# rules are generated from target.json (pathfuzz secpol).
 # This represents a policy that should allow a system to perform all the
 # same actions as have been observed since the policy generator has been
 # running.

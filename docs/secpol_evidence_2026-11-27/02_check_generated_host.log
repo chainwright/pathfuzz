@@ -1,0 +1,13 @@
+guest transcript: <repo>/build/out/secpol/check_last.log
+PASS (a) policy loaded and enforcing -- secpol.bin=present policy_id=8058a8b7 (immutable) secpolgenerate=absent undefined-type-run exit=1
+PASS (b) driver runs as pf_driver_t and attaches /dev/pf_sensor -- type=pf_driver_t uid=0 path=present
+PASS (c) pf_client_t sends the valid probe -- result=ok errno=0 exit=0
+PASS (d) pf_other_t is refused at open -- result=open_failed errno=1 exit=40
+PASS (d2) uid-0 login shell type user_root_t is refused at open -- result=open_failed errno=1
+PASS (e) pf_driver_t cannot attach /dev/pf_sensor_b -- path=absent client-open errno=2 driver said: resmgr_attach: Permission denied
+PASS (f1) control for (d): same binary, uid and arguments, only the type differs -- pf_client_t=ok pf_other_t=open_failed
+PASS (f2) control for (e): same binary attaches /dev/pf_sensor_b as pf_driver_b_t -- path=present type=pf_driver_b_t probe=ok
+PASS (g) recorded reproducer from pf_other_t does not reach the planted driver -- send=open_failed errno=1 driver-after=ok
+PASS (h) limit: same message from pf_client_t still stops the planted driver -- send=server_gone driver-after=open_failed errno=2
+secpol_check: all checks passed
+exit=0

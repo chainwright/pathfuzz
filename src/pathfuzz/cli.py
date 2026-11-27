@@ -126,6 +126,11 @@ def _cmd_timeline(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_secpol(args: argparse.Namespace) -> int:
+    from .secpol import main as secpol_main
+    return secpol_main(args)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="pathfuzz")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -173,6 +178,12 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--html", metavar="OUT.html", help="also write the SVG timeline page")
     t.add_argument("--no-color", action="store_true", help="plain ASCII strip")
     t.set_defaults(func=_cmd_timeline)
+
+    s = sub.add_parser("secpol", help="write the security-policy fragment for a target "
+                                      "from the 'secpol' block of its target.json")
+    s.add_argument("--target", required=True, help="a target.json with a 'secpol' block")
+    s.add_argument("-o", "--out", help="write to this file instead of stdout")
+    s.set_defaults(func=_cmd_secpol)
 
     return p
 

@@ -1,0 +1,106 @@
+=== 0. context
+@@ mode=gen
++ uname -a
+QNX pfsecpol 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+  (exit 0)
++ id
+uid=0(root) gid=0(root) groups=0(root)
+  (exit 0)
++ pidin -p 659478 -F %a %N %U %_
+     pid name                      uid type            
+  659478 sh                          0 user_root_t     
+  (exit 0)
+@@ shell.type=user_root_t
+=== 1. is a policy loaded, and is it the enforcing kind
++ ls -l /proc/boot/secpol.bin
+-r--r--r--  1 root root 0 2026-11-27 05:44 /proc/boot/secpol.bin
+  (exit 0)
+@@ policy.file=absent-or-empty
++ secpol -Q
+policy id:1
+  (exit 0)
+@@ policy.id=1
++ pidin -F '%a %N' | grep secpolgenerate; ls /dev/secpolgenerate
+   69635 secpolgenerate    
+control
+errors
+policy
+request
+unused
+@@ generator=running
+=== 2. start the driver as pf_driver_t on /dev/pf_sensor
++ on -d -T pf_driver_t ./sensor_rm_noasan /dev/pf_sensor >drv_a.log 2>&1
+  (exit 0)
++ cat drv_a.log
+sensor_rm: /dev/pf_sensor up (variant twin)
+  (exit 0)
++ on -T pf_client_t ls -l /dev/pf_sensor
+crw-rw-rw-  1 root root 0,   1 2026-11-27 05:44 /dev/pf_sensor
+  (exit 0)
+@@ driver.path=present
++ pidin -p sensor_rm_noasan -F %a %N %U %_ %A
+     pid name                      uid type             Arguments
+  786455 sensor_rm_noasan            0 pf_driver_t      ./sensor_rm_noasan /dev/pf_sensor 
+  (exit 0)
+@@ driver.type=pf_driver_t
+@@ driver.uid=0
+=== 3. allowed client type sends the valid probe
++ on -T pf_client_t ./pf_send /dev/pf_sensor c0100552 00000000010000000400000000000000 2000
+{"result":"ok","errno":0,"ret_val":0,"bytes":16,"elapsed_us":165,"t0_ns":15128866113}
+  (exit 0)
+@@ client.exit=0
+@@ client.result=ok
+@@ client.errno=0
+=== 6. control: same binary, same path /dev/pf_sensor_b, from a type that has the allow_attach
++ on -d -T pf_driver_b_t ./sensor_rm_noasan /dev/pf_sensor_b >drv_b_ok.log 2>&1
+  (exit 0)
++ cat drv_b_ok.log
+sensor_rm: /dev/pf_sensor_b up (variant twin)
+  (exit 0)
++ on -T pf_client_t ls -l /dev/pf_sensor_b
+crw-rw-rw-  1 root root 0,   1 2026-11-27 05:44 /dev/pf_sensor_b
+  (exit 0)
+@@ control.path=present
++ pidin -p sensor_rm_noasan -F %a %N %U %_ %A
+     pid name                      uid type             Arguments
+  786455 sensor_rm_noasan            0 pf_driver_t      ./sensor_rm_noasan /dev/pf_sensor 
+  942104 sensor_rm_noasan            0 pf_driver_b_t    ./sensor_rm_noasan /dev/pf_sensor_b 
+  (exit 0)
+@@ control.type=pf_driver_b_t
++ on -T pf_client_t ./pf_send /dev/pf_sensor_b c0100552 00000000010000000400000000000000 2000
+{"result":"ok","errno":0,"ret_val":0,"bytes":16,"elapsed_us":47,"t0_ns":15376078392}
+  (exit 0)
+@@ control_probe.exit=0
+@@ control_probe.result=ok
+@@ control_probe.errno=0
+=== 8. process list with types, then cleanup
++ pidin -F %a %N %U %_
+     pid name                      uid type            
+       1 procnto-smp-instr           0 -               
+   69635 secpolgenerate              0 -               
+  131076 slogger2                   21 slogger_t__run  
+  147461 pci-server                 34 pci_server_t    
+  188422 devc-ser8250               25 devc_t__run     
+  200712 ksh                         0 console_t       
+  204807 fsevmgr                    48 fsevmgr_t__run  
+  213001 devb-eide                  20 devb_t__run     
+  282634 random                     22 random_t__run   
+  299019 pipe                       24 pipe_t__run     
+  315404 devc-pty                   37 devc_pty_t__run 
+  323597 dumper                     30 dumper_t__run   
+  331790 io-sock                    33 io_sock_t__run  
+  401426 dhcpcd                     38 dhcpcd_t        
+  430096 sshd                       47 sshd_t          
+  434191 qconn                      29 qconn_t         
+  442385 mqueue                     43 mqueue_t__run   
+  471060 io-usb-otg                 44 io_usb_t        
+  634882 sshd-session               47 user_root_t     
+  647187 sshd-session                0 user_root_t     
+  647189 sh                          0 user_root_t     
+  659478 sh                          0 user_root_t     
+  786455 sensor_rm_noasan            0 pf_driver_t     
+  942104 sensor_rm_noasan            0 pf_driver_b_t   
+ 1081369 pidin                       0 user_root_t     
+  (exit 0)
+@@ cleanup.path=absent
+@@ done=yes

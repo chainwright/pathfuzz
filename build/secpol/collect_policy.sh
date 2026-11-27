@@ -9,7 +9,8 @@
 # The raw generator output is kept verbatim next to the base
 # (build/secpol/generated_raw.secpol). The base is the raw file with every
 # statement about the pf_* types removed: those rules are not taken from the
-# generator, they are written by hand in build/secpol/pathfuzz.secpol.
+# generator as text: `pathfuzz secpol` writes them from target.json (the ability
+# lists there are the ones read off generated_raw.secpol).
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 export PF_SSH_PORT=${PF_SSH_PORT:-10023}
@@ -22,7 +23,7 @@ mv "$RAW.tmp" "$RAW"
   echo "# base_generated.secpol -- produced by build/secpol/collect_policy.sh from"
   echo "# generated_raw.secpol (output of /dev/secpolgenerate/policy on the phase-1"
   echo "# image) with all pf_* statements removed. Do not edit by hand; the Pathfuzz"
-  echo "# rules live in pathfuzz.secpol."
+  echo "# rules are generated from target.json (pathfuzz secpol)."
   awk '
     /^# === Rules for type pf_/ { skip = 1; next }
     /^# === /                   { skip = 0 }

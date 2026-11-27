@@ -1,0 +1,186 @@
+{
+  "label": "nopolicy",
+  "mode": "plain",
+  "runs_requested": 10,
+  "info": {
+    "uname": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64",
+    "mode": "plain",
+    "policy": "0",
+    "generator": "absent",
+    "dumper": "stopped",
+    "quiet driver_type": "-",
+    "valid driver_type": "-",
+    "exits driver_type": "-"
+  },
+  "errors": [],
+  "measured_utc": "2026-11-27T05:57:04Z",
+  "emulation": "QEMU TCG, emulated",
+  "supervisor": "restart-on-exit shell loop (no watchdog)",
+  "rows": {
+    "quiet": {
+      "runs": 10,
+      "missed_deadlines": {
+        "n": 10,
+        "median": 7,
+        "min": 3,
+        "max": 15
+      },
+      "failed": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "late_wakeups": {
+        "n": 10,
+        "median": 1766.5,
+        "min": 1320,
+        "max": 1980
+      },
+      "mean_ok_latency_us": {
+        "n": 10,
+        "median": 196.5,
+        "min": 183,
+        "max": 206
+      },
+      "max_block_us": {
+        "n": 10,
+        "median": 2632.5,
+        "min": 1697,
+        "max": 7111
+      },
+      "max_outage_ms": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "send_results": [],
+      "driver_exits": [],
+      "raw_missed": [
+        3,
+        15,
+        7,
+        8,
+        7,
+        8,
+        4,
+        3,
+        4,
+        7
+      ]
+    },
+    "valid": {
+      "runs": 10,
+      "missed_deadlines": {
+        "n": 10,
+        "median": 5.5,
+        "min": 2,
+        "max": 10
+      },
+      "failed": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "late_wakeups": {
+        "n": 10,
+        "median": 1727.5,
+        "min": 1218,
+        "max": 2008
+      },
+      "mean_ok_latency_us": {
+        "n": 10,
+        "median": 190,
+        "min": 175,
+        "max": 201
+      },
+      "max_block_us": {
+        "n": 10,
+        "median": 2251.5,
+        "min": 1059,
+        "max": 8094
+      },
+      "max_outage_ms": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "send_results": [
+        "ok"
+      ],
+      "driver_exits": [],
+      "raw_missed": [
+        4,
+        10,
+        7,
+        3,
+        5,
+        2,
+        10,
+        7,
+        6,
+        5
+      ]
+    },
+    "exits": {
+      "runs": 10,
+      "missed_deadlines": {
+        "n": 10,
+        "median": 20,
+        "min": 16,
+        "max": 26
+      },
+      "failed": {
+        "n": 10,
+        "median": 15,
+        "min": 11,
+        "max": 16
+      },
+      "late_wakeups": {
+        "n": 10,
+        "median": 1744.5,
+        "min": 1350,
+        "max": 2040
+      },
+      "mean_ok_latency_us": {
+        "n": 10,
+        "median": 184,
+        "min": 175,
+        "max": 198
+      },
+      "max_block_us": {
+        "n": 10,
+        "median": 3892,
+        "min": 1051,
+        "max": 8350
+      },
+      "max_outage_ms": {
+        "n": 10,
+        "median": 15.969,
+        "min": 12.932,
+        "max": 19.268
+      },
+      "send_results": [
+        "server_gone"
+      ],
+      "driver_exits": [
+        "exit=139"
+      ],
+      "raw_missed": [
+        20,
+        20,
+        22,
+        23,
+        20,
+        20,
+        26,
+        18,
+        16,
+        19
+      ]
+    }
+  }
+}

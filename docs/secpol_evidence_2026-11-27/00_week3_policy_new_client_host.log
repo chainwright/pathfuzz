@@ -1,0 +1,16 @@
+# build/secpol_check.sh on the week-3 enforcing image (policy id 85b4c8a1) with the
+# week-4 pf_send, 27 Nov 2026 05:42 UTC. Copied from the session output; the guest
+# transcript of this run was overwritten by the next one. Its lines for the failing
+# sends read "fork: Operation not permitted".
+PASS (a) policy loaded and enforcing -- secpol.bin=present policy_id=85b4c8a1 (immutable) secpolgenerate=absent undefined-type-run exit=1
+PASS (b) driver runs as pf_driver_t and attaches /dev/pf_sensor -- type=pf_driver_t uid=0 path=present
+FAIL (c) pf_client_t sends the valid probe -- result= errno= exit=2
+FAIL (d) pf_other_t is refused at open -- result= errno= exit=2
+PASS (d2) uid-0 login shell type user_root_t is refused at open -- result=open_failed errno=1
+FAIL (e) pf_driver_t cannot attach /dev/pf_sensor_b -- path=absent client-open errno= driver said: resmgr_attach: Permission denied
+FAIL (f1) control for (d): same binary, uid and arguments, only the type differs -- pf_client_t= pf_other_t=
+FAIL (f2) control for (e): same binary attaches /dev/pf_sensor_b as pf_driver_b_t -- path=present type=pf_driver_b_t probe=
+FAIL (g) recorded reproducer from pf_other_t does not reach the planted driver -- send= errno= driver-after=
+FAIL (h) limit: same message from pf_client_t still stops the planted driver -- send= driver-after= errno=
+secpol_check: 7 check(s) failed
+exit=1

@@ -88,9 +88,13 @@ class TargetSpec:
     bystander_b: str = ""
     # hang recovery: None = the plain restart-on-exit shell loop of week 2
     watchdog: Optional[Watchdog] = None
-    # extra contracts the header cannot express (see harden.py), e.g. an
-    # offset+length window against a limit: {"format","offset","length","limit"}
+    # extra contracts the header cannot express (see harden.py): an offset+length
+    # window against a limit {"kind":"window","format","offset","length","limit"},
+    # or an upper bound on one field {"kind":"max","format","field","limit"}
     contracts: list = dc_field(default_factory=list)
+    # facts for the security-policy fragment (secpol.py); None = not generated
+    secpol: Optional[dict] = None
+    source_path: str = ""             # the target.json this spec was loaded from
 
     @property
     def has_twin(self) -> bool:
@@ -133,13 +137,16 @@ def load_target(path: str, repo: str) -> TargetSpec:
         guard_build=(d.get("guard") or {}).get("build", ""),
         guard_binary=(d.get("guard") or {}).get("binary", ""),
         bystander_b=d.get("bystander_b", "") or d.get("confirm_twin", ""),
-        watchdog=wd, contracts=list(d.get("contracts", [])))
+        watchdog=wd, contracts=list(d.get("contracts", [])),
+        secpol=d.get("secpol"), source_path=os.path.abspath(path))
 
     for c in spec.contracts:
-        if c.get("kind") != "window" or not all(k in c for k in ("format", "offset", "length")) \
-                or not isinstance(c.get("limit"), int):
-            raise ValueError("target.json 'contracts': each entry needs kind 'window', "
-                             "format, offset, length and an integer limit")
+        need = {"window": ("format", "offset", "length"), "max": ("format", "field")}.get(
+            c.get("kind"))
+        if need is None or not all(k in c for k in need) or not isinstance(c.get("limit"), int):
+            raise ValueError("target.json 'contracts': each entry needs an integer limit and "
+                             "either kind 'window' with format, offset, length or kind 'max' "
+                             "with format, field")
     if spec.instrument and not spec.driver_instrumented:
         raise ValueError("instrumented target needs 'driver_instrumented'")
     if not spec.instrument and not spec.launch:

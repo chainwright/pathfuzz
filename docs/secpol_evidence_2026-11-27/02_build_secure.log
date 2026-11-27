@@ -1,0 +1,9 @@
+sed: couldn't open temporary file output/build/sedGDaFPl: Permission denied
+sed: couldn't open temporary file output/build/sedXP2wn0: Permission denied
+
+--policy='<repo>/build/out/secpol/policy_combined.secpol'
+--secpol='secure'
+
+For full list of options, run "mkqnximage --options"
+-rw-r--r--  1 mini  staff       169 Nov 26 23:53 <workdir>/vm-x86_64-secpol/output/disk-qemu.vmdk
+-rw-r--r--  1 mini  staff  12014624 Nov 26 23:53 <workdir>/vm-x86_64-secpol/output/ifs.bin

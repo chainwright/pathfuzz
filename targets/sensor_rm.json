@@ -12,5 +12,14 @@
   "bystander_b": "sensor_rm_noasan",
   "guard": {"build": "make -C drivers guarded GUARD_H={guard_h}", "binary": "sensor_rm_p1_guarded"},
   "watchdog": {"period_ms": 10, "deadline_ms": 20, "max_miss": 3},
-  "budget": {"period_us": 1000, "max_missed_per_message": 50}
+  "budget": {"period_us": 1000, "max_missed_per_message": 50},
+  "secpol": {
+    "attach_path": "/dev/pf_sensor",
+    "control_path": "/dev/pf_sensor_b",
+    "type_prefix": "pf",
+    "launcher_type": "user_root_t",
+    "driver_abilities": ["pathspace", "public_channel", "prot_exec", "map_fixed"],
+    "client_abilities": ["fork", "prot_exec", "map_fixed"],
+    "client_connects": ["devb_t"]
+  }
 }

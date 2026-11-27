@@ -1,0 +1,89 @@
+INFO uname=QNX pfsecpol 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+INFO mode=typed
+INFO policy=1
+INFO generator=running
+INFO dumper=stopped
+INFO quiet driver_type=pf_driver_t
+RT quiet 1 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":6,"late_wakeups":2016,"max_block_us":1456,"mean_ok_latency_us":218,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3000.594,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS quiet 1 
+RT quiet 2 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":7,"late_wakeups":1393,"max_block_us":2506,"mean_ok_latency_us":215,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3001.530,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS quiet 2 
+RT quiet 3 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":3,"late_wakeups":1521,"max_block_us":1275,"mean_ok_latency_us":215,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3000.813,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS quiet 3 
+RT quiet 4 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":3,"late_wakeups":1578,"max_block_us":1341,"mean_ok_latency_us":199,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3001.087,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS quiet 4 
+RT quiet 5 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":11,"late_wakeups":2091,"max_block_us":2303,"mean_ok_latency_us":217,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3000.959,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS quiet 5 
+RT quiet 6 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":5,"late_wakeups":1427,"max_block_us":1943,"mean_ok_latency_us":216,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3001.242,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS quiet 6 
+RT quiet 7 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":2,"late_wakeups":1848,"max_block_us":1732,"mean_ok_latency_us":204,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3001.802,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS quiet 7 
+RT quiet 8 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":8,"late_wakeups":1336,"max_block_us":1335,"mean_ok_latency_us":201,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3000.180,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS quiet 8 
+RT quiet 9 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":11,"late_wakeups":1903,"max_block_us":2288,"mean_ok_latency_us":192,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3000.634,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS quiet 9 
+RT quiet 10 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":7,"late_wakeups":1792,"max_block_us":1990,"mean_ok_latency_us":211,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3001.082,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS quiet 10 
+INFO valid driver_type=pf_driver_t
+SEND valid 1 {"result":"ok","errno":0,"ret_val":0,"bytes":80,"elapsed_us":155,"t0_ns":442030249975}
+RT valid 1 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":6,"late_wakeups":1388,"max_block_us":1589,"mean_ok_latency_us":195,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3000.726,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS valid 1 
+SEND valid 2 {"result":"ok","errno":0,"ret_val":0,"bytes":80,"elapsed_us":164,"t0_ns":445146310369}
+RT valid 2 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":5,"late_wakeups":1941,"max_block_us":1600,"mean_ok_latency_us":194,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3001.541,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS valid 2 
+SEND valid 3 {"result":"ok","errno":0,"ret_val":0,"bytes":80,"elapsed_us":94,"t0_ns":448279932007}
+RT valid 3 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":4,"late_wakeups":2064,"max_block_us":1679,"mean_ok_latency_us":192,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3003.749,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS valid 3 
+SEND valid 4 {"result":"ok","errno":0,"ret_val":0,"bytes":80,"elapsed_us":101,"t0_ns":451427743226}
+RT valid 4 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":11,"late_wakeups":1807,"max_block_us":3828,"mean_ok_latency_us":198,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3000.920,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS valid 4 
+SEND valid 5 {"result":"ok","errno":0,"ret_val":0,"bytes":80,"elapsed_us":108,"t0_ns":454555429457}
+RT valid 5 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":11,"late_wakeups":1938,"max_block_us":3846,"mean_ok_latency_us":190,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3001.710,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS valid 5 
+SEND valid 6 {"result":"ok","errno":0,"ret_val":0,"bytes":80,"elapsed_us":96,"t0_ns":457693531647}
+RT valid 6 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":2,"late_wakeups":1758,"max_block_us":1614,"mean_ok_latency_us":187,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3002.295,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS valid 6 
+SEND valid 7 {"result":"ok","errno":0,"ret_val":0,"bytes":80,"elapsed_us":98,"t0_ns":460827855214}
+RT valid 7 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":6,"late_wakeups":2075,"max_block_us":1327,"mean_ok_latency_us":199,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3002.614,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS valid 7 
+SEND valid 8 {"result":"ok","errno":0,"ret_val":0,"bytes":80,"elapsed_us":113,"t0_ns":463960524948}
+RT valid 8 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":9,"late_wakeups":1525,"max_block_us":6361,"mean_ok_latency_us":202,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3001.610,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS valid 8 
+SEND valid 9 {"result":"ok","errno":0,"ret_val":0,"bytes":80,"elapsed_us":111,"t0_ns":467100113989}
+RT valid 9 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":8,"late_wakeups":1354,"max_block_us":1919,"mean_ok_latency_us":205,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3000.310,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS valid 9 
+SEND valid 10 {"result":"ok","errno":0,"ret_val":0,"bytes":80,"elapsed_us":86,"t0_ns":470225495450}
+RT valid 10 {"ticks":3000,"ok":3000,"failed":0,"missed_deadlines":4,"late_wakeups":1686,"max_block_us":1885,"mean_ok_latency_us":199,"outages":0,"max_outage_ms":0.000,"outage_open_at_end":false,"first_fail_at_ms":-1.000,"last_errno":0,"reopens":0,"elapsed_ms":3002.614,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS valid 10 
+INFO exits driver_type=pf_driver_t
+SEND exits 1 {"result":"server_gone","errno":3,"ret_val":0,"bytes":16,"elapsed_us":386,"t0_ns":473383787621}
+RT exits 1 {"ticks":3000,"ok":2983,"failed":17,"missed_deadlines":23,"late_wakeups":1463,"max_block_us":2269,"mean_ok_latency_us":192,"outages":1,"max_outage_ms":18.711,"outage_open_at_end":false,"first_fail_at_ms":1037.115,"last_errno":2,"reopens":17,"elapsed_ms":3001.217,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS exits 1 exit=139 
+SEND exits 2 {"result":"server_gone","errno":3,"ret_val":0,"bytes":16,"elapsed_us":243,"t0_ns":476508499150}
+RT exits 2 {"ticks":3000,"ok":2985,"failed":15,"missed_deadlines":21,"late_wakeups":1368,"max_block_us":2118,"mean_ok_latency_us":191,"outages":1,"max_outage_ms":17.136,"outage_open_at_end":false,"first_fail_at_ms":1034.240,"last_errno":2,"reopens":15,"elapsed_ms":3001.282,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS exits 2 exit=139 
+SEND exits 3 {"result":"server_gone","errno":3,"ret_val":0,"bytes":16,"elapsed_us":204,"t0_ns":479623484652}
+RT exits 3 {"ticks":3000,"ok":2986,"failed":14,"missed_deadlines":25,"late_wakeups":1602,"max_block_us":1682,"mean_ok_latency_us":175,"outages":1,"max_outage_ms":14.072,"outage_open_at_end":false,"first_fail_at_ms":1023.140,"last_errno":2,"reopens":14,"elapsed_ms":3000.549,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS exits 3 exit=139 
+SEND exits 4 {"result":"server_gone","errno":3,"ret_val":0,"bytes":16,"elapsed_us":394,"t0_ns":482772804720}
+RT exits 4 {"ticks":3000,"ok":2983,"failed":17,"missed_deadlines":22,"late_wakeups":1347,"max_block_us":1318,"mean_ok_latency_us":186,"outages":1,"max_outage_ms":18.337,"outage_open_at_end":false,"first_fail_at_ms":1041.146,"last_errno":2,"reopens":17,"elapsed_ms":3001.073,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS exits 4 exit=139 
+SEND exits 5 {"result":"server_gone","errno":3,"ret_val":0,"bytes":16,"elapsed_us":477,"t0_ns":485905875412}
+RT exits 5 {"ticks":3000,"ok":2983,"failed":17,"missed_deadlines":26,"late_wakeups":1937,"max_block_us":4956,"mean_ok_latency_us":199,"outages":1,"max_outage_ms":17.459,"outage_open_at_end":false,"first_fail_at_ms":1040.433,"last_errno":2,"reopens":17,"elapsed_ms":3000.826,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS exits 5 exit=139 
+SEND exits 6 {"result":"server_gone","errno":3,"ret_val":0,"bytes":16,"elapsed_us":244,"t0_ns":489030755924}
+RT exits 6 {"ticks":3000,"ok":2985,"failed":15,"missed_deadlines":19,"late_wakeups":1325,"max_block_us":2203,"mean_ok_latency_us":194,"outages":1,"max_outage_ms":17.504,"outage_open_at_end":false,"first_fail_at_ms":1040.204,"last_errno":2,"reopens":15,"elapsed_ms":3001.091,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS exits 6 exit=139 
+SEND exits 7 {"result":"server_gone","errno":3,"ret_val":0,"bytes":16,"elapsed_us":204,"t0_ns":492150634937}
+RT exits 7 {"ticks":3000,"ok":2988,"failed":12,"missed_deadlines":19,"late_wakeups":1908,"max_block_us":1685,"mean_ok_latency_us":210,"outages":1,"max_outage_ms":12.730,"outage_open_at_end":false,"first_fail_at_ms":1019.202,"last_errno":2,"reopens":12,"elapsed_ms":3000.878,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS exits 7 exit=139 
+SEND exits 8 {"result":"server_gone","errno":3,"ret_val":0,"bytes":16,"elapsed_us":216,"t0_ns":495294628537}
+RT exits 8 {"ticks":3000,"ok":2985,"failed":15,"missed_deadlines":28,"late_wakeups":1864,"max_block_us":3323,"mean_ok_latency_us":201,"outages":1,"max_outage_ms":16.878,"outage_open_at_end":false,"first_fail_at_ms":1037.272,"last_errno":2,"reopens":15,"elapsed_ms":3002.998,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS exits 8 exit=139 
+SEND exits 9 {"result":"server_gone","errno":3,"ret_val":0,"bytes":16,"elapsed_us":326,"t0_ns":498431262874}
+RT exits 9 {"ticks":3000,"ok":2984,"failed":16,"missed_deadlines":20,"late_wakeups":1721,"max_block_us":3558,"mean_ok_latency_us":180,"outages":1,"max_outage_ms":18.886,"outage_open_at_end":false,"first_fail_at_ms":1039.096,"last_errno":2,"reopens":16,"elapsed_ms":3001.986,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS exits 9 exit=139 
+SEND exits 10 {"result":"server_gone","errno":3,"ret_val":0,"bytes":16,"elapsed_us":228,"t0_ns":501572981702}
+RT exits 10 {"ticks":3000,"ok":2984,"failed":16,"missed_deadlines":17,"late_wakeups":2024,"max_block_us":2119,"mean_ok_latency_us":192,"outages":1,"max_outage_ms":17.137,"outage_open_at_end":false,"first_fail_at_ms":1038.403,"last_errno":2,"reopens":16,"elapsed_ms":3000.237,"period_us":1000,"deadline_us":1000,"blocked_ticks":0,"blocked_at_end":false}
+EXITS exits 10 exit=139 
+DONE

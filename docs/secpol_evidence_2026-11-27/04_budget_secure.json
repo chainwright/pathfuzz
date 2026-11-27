@@ -1,0 +1,186 @@
+{
+  "label": "secure",
+  "mode": "typed",
+  "runs_requested": 10,
+  "info": {
+    "uname": "QNX pfsecpol 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64",
+    "mode": "typed",
+    "policy": "8058a8b7 (immutable)",
+    "generator": "absent",
+    "dumper": "running",
+    "quiet driver_type": "pf_driver_t",
+    "valid driver_type": "pf_driver_t",
+    "exits driver_type": "pf_driver_t"
+  },
+  "errors": [],
+  "measured_utc": "2026-11-27T05:55:11Z",
+  "emulation": "QEMU TCG, emulated",
+  "supervisor": "restart-on-exit shell loop (no watchdog)",
+  "rows": {
+    "quiet": {
+      "runs": 10,
+      "missed_deadlines": {
+        "n": 10,
+        "median": 6.5,
+        "min": 3,
+        "max": 13
+      },
+      "failed": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "late_wakeups": {
+        "n": 10,
+        "median": 1763,
+        "min": 1345,
+        "max": 2041
+      },
+      "mean_ok_latency_us": {
+        "n": 10,
+        "median": 200.5,
+        "min": 190,
+        "max": 208
+      },
+      "max_block_us": {
+        "n": 10,
+        "median": 1991.5,
+        "min": 1434,
+        "max": 4367
+      },
+      "max_outage_ms": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "send_results": [],
+      "driver_exits": [],
+      "raw_missed": [
+        6,
+        5,
+        8,
+        5,
+        13,
+        7,
+        3,
+        7,
+        13,
+        3
+      ]
+    },
+    "valid": {
+      "runs": 10,
+      "missed_deadlines": {
+        "n": 10,
+        "median": 6.5,
+        "min": 1,
+        "max": 10
+      },
+      "failed": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "late_wakeups": {
+        "n": 10,
+        "median": 1587.5,
+        "min": 1299,
+        "max": 2027
+      },
+      "mean_ok_latency_us": {
+        "n": 10,
+        "median": 190,
+        "min": 161,
+        "max": 200
+      },
+      "max_block_us": {
+        "n": 10,
+        "median": 2256,
+        "min": 1145,
+        "max": 4878
+      },
+      "max_outage_ms": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "send_results": [
+        "ok"
+      ],
+      "driver_exits": [],
+      "raw_missed": [
+        1,
+        4,
+        9,
+        7,
+        6,
+        7,
+        2,
+        10,
+        10,
+        5
+      ]
+    },
+    "exits": {
+      "runs": 10,
+      "missed_deadlines": {
+        "n": 10,
+        "median": 25,
+        "min": 18,
+        "max": 28
+      },
+      "failed": {
+        "n": 10,
+        "median": 16.5,
+        "min": 15,
+        "max": 21
+      },
+      "late_wakeups": {
+        "n": 10,
+        "median": 1809.5,
+        "min": 1302,
+        "max": 2043
+      },
+      "mean_ok_latency_us": {
+        "n": 10,
+        "median": 190,
+        "min": 173,
+        "max": 204
+      },
+      "max_block_us": {
+        "n": 10,
+        "median": 1986.5,
+        "min": 1279,
+        "max": 2819
+      },
+      "max_outage_ms": {
+        "n": 10,
+        "median": 18.748,
+        "min": 16.239,
+        "max": 23.172
+      },
+      "send_results": [
+        "server_gone"
+      ],
+      "driver_exits": [
+        "exit=139"
+      ],
+      "raw_missed": [
+        23,
+        25,
+        20,
+        28,
+        18,
+        20,
+        28,
+        28,
+        25,
+        27
+      ]
+    }
+  }
+}
