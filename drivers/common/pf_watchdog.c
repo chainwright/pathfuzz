@@ -45,6 +45,8 @@
 #include <devctl.h>
 #include <sys/neutrino.h>
 
+#include "pf_probe.h"
+
 #define MAX_PAYLOAD 1024
 #define MAX_EVENTS  2048
 #define START_TIMEOUT_NS (3000ull * 1000000ull)   /* a spawned driver must attach within 3 s */
@@ -58,7 +60,8 @@ static unsigned n_events;
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static const char *g_path;
-static int g_dcmd, g_plen;
+static const char *g_kind;
+static int g_plen;
 static unsigned char g_probe[MAX_PAYLOAD];
 static uint64_t g_period_ns, g_deadline_ns;
 static unsigned g_max_miss;
@@ -88,17 +91,6 @@ static void log_event(uint64_t ns, const char *fmt, ...) {
     events[n_events++].ns = ns;
 }
 
-static int unhex(const char *s, unsigned char *out, size_t cap) {
-    size_t n = strlen(s);
-    if (n % 2 || n / 2 > cap) return -1;
-    for (size_t i = 0; i < n / 2; i++) {
-        unsigned v;
-        if (sscanf(s + 2 * i, "%2x", &v) != 1) return -1;
-        out[i] = (unsigned char)v;
-    }
-    return (int)(n / 2);
-}
-
 static void sleep_ns(uint64_t ns) {
     struct timespec ts = { (time_t)(ns / 1000000000ull), (long)(ns % 1000000000ull) };
     nanosleep(&ts, NULL);
@@ -114,7 +106,7 @@ static int heartbeat(int *fd) {
     memcpy(buf, g_probe, (size_t)g_plen);
     uint64_t t = g_deadline_ns;
     TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &t, NULL);
-    int rc = devctl(*fd, g_dcmd, buf, (size_t)g_plen, NULL);
+    int rc = pf_request(*fd, g_kind, buf, (size_t)g_plen, sizeof(buf), NULL);
     if (rc != EOK && rc != ETIMEDOUT) { close(*fd); *fd = -1; }
     return rc;
 }
@@ -210,8 +202,8 @@ int main(int argc, char **argv) {
         return 2;
     }
     g_path = argv[1];
-    g_dcmd = (int)strtoul(argv[2], NULL, 16);
-    g_plen = unhex(argv[3], g_probe, sizeof(g_probe));
+    g_kind = argv[2];
+    g_plen = pf_unhex(argv[3], g_probe, sizeof(g_probe));
     int period_ms = atoi(argv[4]), deadline_ms = atoi(argv[5]);
     g_max_miss = (unsigned)atoi(argv[6]);
     const char *logpath = strcmp(argv[7], "-") ? argv[7] : NULL;

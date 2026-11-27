@@ -32,6 +32,8 @@
 #include <sys/neutrino.h>
 #include <sys/wait.h>
 
+#include "pf_probe.h"
+
 #define BLOCK_MARGIN_NS (150ull * 1000000ull)   /* past the kernel timeout */
 
 struct shared {
@@ -46,26 +48,15 @@ static uint64_t now_ns(void) {
     return (uint64_t)ts.tv_sec * 1000000000ull + ts.tv_nsec;
 }
 
-static int unhex(const char *s, unsigned char *out, size_t cap) {
-    size_t n = strlen(s);
-    if (n % 2 || n / 2 > cap) return -1;
-    for (size_t i = 0; i < n / 2; i++) {
-        unsigned v;
-        if (sscanf(s + 2 * i, "%2x", &v) != 1) return -1;
-        out[i] = (unsigned char)v;
-    }
-    return (int)(n / 2);
-}
-
 int main(int argc, char **argv) {
     if (argc < 4) {
-        fprintf(stderr, "usage: %s <path> <dcmd-hex> <payload-hex> [timeout_ms]\n", argv[0]);
+        fprintf(stderr, "usage: %s <path> <dcmd-hex|w|r<n>> <payload-hex|-> [timeout_ms]\n", argv[0]);
         return 2;
     }
     static unsigned char buf[4096];
-    int len = unhex(argv[3], buf, sizeof(buf));
+    int len = pf_unhex(argv[3], buf, sizeof(buf));
     if (len < 0) { fprintf(stderr, "bad hex\n"); return 2; }
-    int dcmd = (int)strtoul(argv[2], NULL, 16);
+    const char *kind = argv[2];
     uint64_t timeout_ns = (argc > 4 ? strtoull(argv[4], NULL, 10) : 500) * 1000000ull;
 
     struct shared *sh = mmap(NULL, sizeof(*sh), PROT_READ | PROT_WRITE,
@@ -89,7 +80,7 @@ int main(int argc, char **argv) {
         sh->state = 2;
         TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY,
                      NULL, &to, NULL);
-        int rc = devctl(fd, dcmd, buf, (size_t)len, &ret_val);
+        int rc = pf_request(fd, kind, buf, (size_t)len, sizeof(buf), &ret_val);
         sh->dt_us = (now_ns() - t0) / 1000;
         sh->rc = rc; sh->ret_val = ret_val;
         sh->state = 3;

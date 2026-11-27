@@ -112,7 +112,8 @@ class LayoutCheckInCoveragePath(unittest.TestCase):
     def test_run_campaign_source_calls_the_check(self):
         import inspect
         from pathfuzz import cov_runner
-        self.assertIn("layout_check(", inspect.getsource(cov_runner._prepare))
+        self.assertIn("read_header(", inspect.getsource(cov_runner._prepare))
+        self.assertIn("layout_check(", inspect.getsource(cov_runner.read_header))
 
 
 if __name__ == "__main__":

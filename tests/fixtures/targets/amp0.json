@@ -1,0 +1,14 @@
+{
+  "name": "amp0",
+  "origin": "third-party",
+  "licence": "vendor binary (test fixture)",
+  "device_path": "/dev/amp0",
+  "seeds": "tests/fixtures/targets/amp0_seeds.json",
+  "instrument": false,
+  "launch": "./amp_drv -v",
+  "push": ["tests/fixtures/targets/amp_drv"],
+  "read_only": true,
+  "budget": {"period_us": 1000, "max_missed_per_message": 7},
+  "private_findings": true,
+  "colour": "blue"
+}

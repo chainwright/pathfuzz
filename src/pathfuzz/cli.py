@@ -34,7 +34,21 @@ def _cmd_extract(args: argparse.Namespace) -> int:
                 extra.append(f"-> {fmt.fields[f.describes_index].name}")
             print(f"    {f.role.value:<9} {f.type_name:<16} {f.name} "
                   f"{' '.join(extra)}")
+            _print_members(f, 2)
+    from .extractor import unlabelled_scalars
+    loose = unlabelled_scalars(formats)
+    if loose:
+        print("unlabelled scalars: " + ", ".join(loose))
+        print('    if one of them is a length, count or offset, name it in target.json: '
+              '"roles": {"<format>.<field>": "length"}')
     return 0
+
+
+def _print_members(f, depth: int) -> None:
+    for m in (f.members or []) if f.agg and not f.is_array else []:
+        tag = f"[{m.array_len}]" if m.is_array else ""
+        print(f"{'    ' * depth}{m.role.value:<9} {m.type_name:<16} {m.name} {tag}".rstrip())
+        _print_members(m, depth + 1)
 
 
 def _dry_run_candidates(header: str, seeds_path: str | None) -> int:
@@ -45,7 +59,7 @@ def _dry_run_candidates(header: str, seeds_path: str | None) -> int:
     field roles and mutation order are still visible.
     """
     from .campaign import Generator
-    from .layout import compute_layout
+    from .layout import layouts_for
 
     formats = extract_from_file(header)
     seeds = {}
@@ -57,8 +71,13 @@ def _dry_run_candidates(header: str, seeds_path: str | None) -> int:
                            for k, v in spec["values"].items()}
     gen = Generator()
     total = 0
+    layouts, skipped = layouts_for(formats)
+    for line in skipped:
+        print(line)
     for fmt in formats:
-        layout = compute_layout(fmt)
+        if fmt.name not in layouts:
+            continue
+        layout = layouts[fmt.name]
         seed = seeds.get(fmt.name, {})
         cands = list(gen.candidates(layout, seed, None))
         print(f"message {fmt.name} ({layout.size} bytes): "
@@ -72,6 +91,16 @@ def _dry_run_candidates(header: str, seeds_path: str | None) -> int:
 
 
 def _cmd_campaign(args: argparse.Namespace) -> int:
+    if args.dry_run and args.run:
+        print("campaign: --dry-run and --run contradict each other; nothing was started.",
+              file=sys.stderr)
+        return 2
+    if args.dry_run and args.target:
+        from .cov_runner import describe_target
+        from .target import REPO
+        from .targetspec import load_target
+        describe_target(load_target(args.target, REPO))
+        return 0
     if args.target:
         from .cov_runner import main as cov_main
         argv = ["--target", args.target]
@@ -145,7 +174,8 @@ def build_parser() -> argparse.ArgumentParser:
     c = sub.add_parser("campaign", help="generate variants (--dry-run) or run live (--run)")
     c.add_argument("header", nargs="?", help="preprocessed header (for --dry-run)")
     c.add_argument("--dry-run", action="store_true",
-                   help="list the variants without a target (no SDK)")
+                   help="no SDK, nothing is contacted: list the variants of a header, or "
+                        "with --target show what a live run of that target would use")
     c.add_argument("--run", action="store_true",
                    help="run the live one-field campaign (needs SDK + a running guest)")
     c.add_argument("--target", help="a target.json: run the coverage-guided loop against it")
@@ -154,7 +184,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--seeds", help="seeds.json (valid messages) for --dry-run")
     c.set_defaults(func=_cmd_campaign)
 
-    r = sub.add_parser("report", help="render the honest report from a results.json")
+    r = sub.add_parser("report", help="render the Markdown or HTML report from a results.json")
     r.add_argument("results", help="a results.json from a spike or campaign run")
     r.add_argument("--html", metavar="OUT.html",
                    help="write the one-page HTML report instead of printing Markdown")
@@ -163,14 +193,18 @@ def build_parser() -> argparse.ArgumentParser:
     a = sub.add_parser("accept", help="acceptance pack + ACCEPT/REJECT exit code "
                                       "against a deadline budget")
     a.add_argument("--target", required=True, help="a target.json")
-    a.add_argument("--budget", type=int, required=True,
+    a.add_argument("--budget", type=int, default=None,
                    help="max missed 1 ms bystander deadlines one message may cost (median "
-                        "excess over the quiet baseline)")
+                        "excess over the quiet baseline); default: budget."
+                        "max_missed_per_message of the target file")
     a.add_argument("--out", default="acceptance", help="output folder (default: acceptance/)")
     a.add_argument("--execs", type=int, default=300, help="execution budget of the campaign")
     a.add_argument("--rt-runs", type=int, default=10, help="repeats per bystander measurement")
     a.add_argument("--from-run", metavar="RUN_DIR",
                    help="re-evaluate the recorded evidence of a run offline (no target)")
+    a.add_argument("--allow-changed-inputs", action="store_true",
+                   help="with --from-run: pack even if the header, seeds or target file "
+                        "changed since the run (the record says which)")
     a.set_defaults(func=_cmd_accept)
 
     t = sub.add_parser("timeline", help="draw the per-tick deadline timeline of a run")

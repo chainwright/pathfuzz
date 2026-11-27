@@ -339,8 +339,52 @@ def _prepare_out(out: str) -> None:
     os.makedirs(out, exist_ok=True)
 
 
+class RunMismatch(ValueError):
+    """The recorded run does not belong to the target file it is packed with."""
+
+
+def resolve_budget(cli_budget: Optional[int], spec) -> tuple:
+    """(budget, where it came from): `--budget` wins, else the target file."""
+    if cli_budget is not None:
+        return cli_budget, "--budget"
+    return spec.budget.max_missed_per_message, "target.json"
+
+
+def run_inputs(spec, repo: str) -> dict:
+    """Hashes of what defines the target, taken when a live run starts."""
+    out = {"target_json": _hashed(spec.source_path, repo), "seeds": _hashed(spec.seeds, repo)}
+    if spec.header:
+        out["header"] = _hashed(spec.header, repo)
+    return out
+
+
+def check_run_matches(result: dict, env: dict, spec, repo: str,
+                      allow_changed: bool = False) -> str:
+    """Refuse to pack one driver's evidence under another's name. The run must
+    name this target, and where the run recorded the hashes of its header,
+    seeds and target file they must be the files given now. Returns a note for
+    the record."""
+    ran = (result.get("meta") or {}).get("target")
+    if ran and ran != spec.name:
+        raise RunMismatch(f"the run is of target {ran!r} and does not match the target file "
+                          f"{spec.name!r} ({os.path.relpath(spec.source_path, repo)})")
+    recorded = (env or {}).get("inputs")
+    if not recorded:
+        return "inputs at run time not recorded; matched by target name only"
+    now = run_inputs(spec, repo)
+    changed = [k for k, v in recorded.items()
+               if (now.get(k) or {}).get("sha256") != (v or {}).get("sha256")]
+    if changed and not allow_changed:
+        raise RunMismatch("the run does not match the files given now: " + ", ".join(
+            f"{k} ({(recorded[k] or {}).get('file')}) changed since the run" for k in changed)
+            + "; pass --allow-changed-inputs to pack anyway (the record will say so)")
+    return ("changed since the run: " + ", ".join(changed)) if changed else \
+        "header, seeds and target file are the ones the run used (SHA-256)"
+
+
 def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
-                  repo: Optional[str] = None) -> dict:
+                  repo: Optional[str] = None, allow_changed: bool = False,
+                  budget_source: str = "--budget") -> dict:
     """Build the acceptance pack from the evidence recorded in `run_dir`
     (results.json, and proofs.json / lanes.json / environment.json when a live
     `accept` wrote them). No target is contacted. Returns the record."""
@@ -351,6 +395,7 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
         raise FileNotFoundError(f"no results.json in {run_dir}")
     proofs = _load(os.path.join(run_dir, "proofs.json"), [])
     env = _load(os.path.join(run_dir, "environment.json"), {})
+    inputs_note = check_run_matches(result, env, spec, repo, allow_changed)
     lanes_json = os.path.join(run_dir, "lanes.json")
     label = (result.get("meta") or {}).get("label") or html_report.LABEL_DEFAULT
     private = spec.private_findings
@@ -376,7 +421,8 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
             site = {"file": s[0], "line": s[1], "function": s[2]} if s else None
         findings_rec.append({
             "index": i, "verdict": f.get("verdict"), "message_format": f.get("format_name"),
-            "devctl": f.get("dcmd"), "minimised_bytes": f.get("min_bytes"),
+            "devctl": f.get("dcmd"), "requests": f.get("sequence"),
+            "minimised_bytes": f.get("min_bytes"),
             "minimised_hex": f.get("min_hex"),
             "source": {k: site[k] for k in ("file", "line", "function")} if site else None,
             "replay_on_target": f.get("replay_target"), "replay_on_clean_twin": f.get("replay_twin"),
@@ -442,15 +488,19 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
         "reasons": verdict["reasons"],
         "guard_proved_for_all_findings": verdict["guard_proved_for_all_findings"],
         "budget": {"period_us": spec.budget.period_us, "deadline_us": spec.budget.period_us,
-                   "max_missed_per_message": budget, "rule": BUDGET_RULE},
+                   "max_missed_per_message": budget, "from": budget_source,
+                   "rule": BUDGET_RULE},
         "label": label,
         "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "tool": dict({"name": "pathfuzz"}, **_git(repo)),
         "environment": env,
         "target": {"name": spec.name, "device_path": spec.device_path,
+                   "origin": spec.origin or None, "licence": spec.licence or None,
+                   "upstream": spec.upstream,
                    "target_json": _hashed(os.path.abspath(target_json), repo),
-                   "header": _hashed(spec.header, repo),
+                   "header": _hashed(spec.header, repo) if spec.header else None,
                    "seeds": _hashed(spec.seeds, repo),
+                   "inputs_at_run": env.get("inputs"), "inputs_check": inputs_note,
                    "binaries": env.get("binaries", {})},
         "campaign": {"run": os.path.relpath(run_dir, repo), "meta": meta,
                      "operations_by_path": meta.get("ops_by_kind"),
@@ -473,6 +523,13 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
             f"deadlines per message ({label})\n\n" + "\n".join("- " + r for r in verdict["reasons"])
             + "\n\nTiming: " + timing_note(result)["text"]
             + "\n\nThis is a test record against a stated budget, not a certificate.\n")
+    # machine-readable views (SARIF, JUnit, handling record), derived from the
+    # record as it stands; their hashes go into the record afterwards
+    from . import exports
+    record["exports"] = exports.write_all(record, out)
+    for e in record["exports"].values():
+        with open(os.path.join(out, e["file"]), encoding="utf-8") as fh:
+            check_wording(fh.read())
     with open(os.path.join(out, "record.json"), "w", encoding="utf-8") as fh:
         fh.write(check_wording(json.dumps(record, indent=2)))
     with open(os.path.join(out, "report.html"), "w", encoding="utf-8") as fh:
@@ -499,13 +556,21 @@ def run_live(target_json: str, budget: int, execs: int, rt_runs: int, log=print)
     spec = load_target(target_json, REPO)
     cfg, result, run_dir = run.cfg, run.result, run.run_dir
     wd = spec.watchdog.arg() if spec.watchdog else None
-    tgt = QemuTarget(watchdog=wd)
+    tgt = cfg.target(watchdog=wd)
     findings = result["findings"]
-    lane_b = spec.bystander_b or cfg.confirm_twin or cfg.confirm_buggy
+    # lane B is a second instance on its own path; a launch target has none
+    lane_b = None if cfg.launchers else (spec.bystander_b or cfg.confirm_twin
+                                         or cfg.confirm_buggy)
+
+    def msg_of(f):
+        """(dcmd, bytes, sender) to deliver a finding again."""
+        if f.get("sequence"):
+            return None, None, f.get("sender")
+        return int(f["dcmd"], 16), bytes.fromhex(f["min_hex"]), None
 
     # valid seed messages, priced against one shared quiet baseline
-    with open(cfg.seeds, encoding="utf-8") as fh:
-        raw_seeds = {k: v for k, v in json.load(fh).items() if not k.startswith("_")}
+    from .targetspec import load_seeds
+    raw_seeds = load_seeds(cfg.seeds)
     non_probe = [(n, d, b) for n, d, b in run.seeds if not raw_seeds[n].get("probe")]
     base = [tgt.cost(cfg.confirm_buggy, None, None) for _ in range(rt_runs)]
     result["valid_message_costs"] = []
@@ -521,9 +586,10 @@ def run_live(target_json: str, budget: int, execs: int, rt_runs: int, log=print)
         for f in findings:
             if f["verdict"] != "hang":
                 continue
-            dcmd, raw = int(f["dcmd"], 16), bytes.fromhex(f["min_hex"])
+            dcmd, raw, sender = msg_of(f)
             b0 = [tgt.cost(cfg.confirm_buggy, None, None, watchdog=None) for _ in range(rt_runs)]
-            r0 = [tgt.cost(cfg.confirm_buggy, dcmd, raw, watchdog=None) for _ in range(rt_runs)]
+            r0 = [tgt.cost(cfg.confirm_buggy, dcmd, raw, watchdog=None, sender=sender)
+                  for _ in range(rt_runs)]
             from . import report as _report
             f["rt_cost_no_watchdog"] = _report.rt_cost_summary(r0, b0)
             log(f"reference without watchdog: excess "
@@ -532,15 +598,27 @@ def run_live(target_json: str, budget: int, execs: int, rt_runs: int, log=print)
     panels, proofs = [], []
     inputs = [harden.GuardInput(i, f["verdict"], f["format_name"], int(f["dcmd"], 16),
                                 bytes.fromhex(f["min_hex"]))
-              for i, f in enumerate(findings, 1)]
-    for gi in inputs:
-        d = tgt.lanes(cfg.confirm_buggy, gi.dcmd, gi.raw, lane_b)
+              for i, f in enumerate(findings, 1) if not f.get("sequence")]
+    for i, f in enumerate(findings, 1):
+        dcmd, raw, sender = msg_of(f)
+        d = tgt.lanes(cfg.confirm_buggy, dcmd, raw, lane_b, sender=sender)
         panels.append(timeline.save_panel(
-            run_dir, f"before_{gi.finding}",
-            f"Finding {gi.finding} ({gi.verdict}) — build as delivered", d,
+            run_dir, f"before_{i}",
+            f"Finding {i} ({f['verdict']}) — build as delivered", d,
             caption="One malformed message is delivered to the driver under test at the "
                     "dashed line."))
-    if not inputs and non_probe:
+    if not findings and not non_probe:
+        # nothing to deliver (no finding, no second seed): the quiet run itself
+        d = tgt.lanes(cfg.confirm_buggy, None, None, lane_b)
+        panels.append(timeline.save_panel(
+            run_dir, "quiet", "No message — build as delivered", d,
+            caption="No message is delivered; the 1 kHz client runs alone."))
+        base = [tgt.cost(cfg.confirm_buggy, None, None) for _ in range(rt_runs)]
+        from . import report as _rep
+        result["valid_message_costs"].append({
+            "name": "probe requests only (nothing else delivered)", "dcmd": None,
+            "rt_cost": _rep.rt_cost_summary(base, base)})
+    if not findings and non_probe:
         name, dcmd, data = non_probe[0]
         d = tgt.lanes(cfg.confirm_buggy, dcmd, data, lane_b)
         panels.append(timeline.save_panel(
@@ -566,7 +644,7 @@ def run_live(target_json: str, budget: int, execs: int, rt_runs: int, log=print)
     elif inputs:
         log("no guard build configured in target.json: fix proof skipped")
 
-    env = {"tool_at_run": _git(REPO),
+    env = {"tool_at_run": _git(REPO), "inputs": run_inputs(spec, REPO),
            "supervisor": (spec.watchdog.as_dict() if spec.watchdog
                           else {"kind": "restart-on-exit shell loop"}),
            "guest": tgt.run("uname -a").strip(),
@@ -574,11 +652,15 @@ def run_live(target_json: str, budget: int, execs: int, rt_runs: int, log=print)
                                                              "ntox86_64-gcc --version | head -1"),
            "image": {"ifs.bin": sha256_file(_ifs_path())},
            "binaries": {}}
-    for b in sorted({cfg.driver, cfg.confirm_buggy, cfg.confirm_twin, lane_b,
+    for b in sorted({cfg.driver, cfg.confirm_buggy, cfg.confirm_twin, lane_b or "",
                      spec.guard_binary if proofs else "", "rt_client", "pf_send", "pf_agent",
                      "pf_watchdog" if wd else ""}):
-        if b:
+        if b and b not in cfg.launchers:
             env["binaries"][b] = sha256_file(os.path.join(cov_runner.OUT_BIN, b))
+    for f in cfg.push:                      # the target's own files, as pushed
+        env["binaries"][os.path.basename(f)] = sha256_file(f)
+    for name, text in cfg.launchers.items():
+        env.setdefault("launchers", {})[name] = text
 
     with open(os.path.join(run_dir, "results.json"), "w", encoding="utf-8") as fh:
         json.dump(result, fh, indent=2)
@@ -606,16 +688,29 @@ def _ifs_path() -> str:
 
 
 def main(args) -> int:
+    import sys
     from .target import REPO
+    spec = load_target(args.target, REPO)
+    for w in spec.warnings:
+        print(f"target.json: {w}", file=sys.stderr)
+    budget, source = resolve_budget(args.budget, spec)
     if args.from_run:
         run_dir = args.from_run
         if os.path.isfile(run_dir):
             run_dir = os.path.dirname(run_dir)
     else:
-        run_dir = run_live(args.target, args.budget, args.execs, args.rt_runs)
-    rec = pack_from_run(os.path.abspath(run_dir), args.target, args.budget, args.out, repo=REPO)
-    print(f"{rec['verdict']}  (budget {args.budget} missed deadlines / message; {rec['label']})")
+        run_dir = run_live(args.target, budget, args.execs, args.rt_runs)
+    try:
+        rec = pack_from_run(os.path.abspath(run_dir), args.target, budget, args.out, repo=REPO,
+                            allow_changed=getattr(args, "allow_changed_inputs", False),
+                            budget_source=source)
+    except RunMismatch as e:
+        print(f"accept: {e}", file=sys.stderr)
+        return 2
+    print(f"{rec['verdict']}  (budget {budget} missed deadlines / message, from {source}; "
+          f"{rec['label']})")
     for r in rec["reasons"]:
         print(" - " + r)
-    print(f"pack -> {args.out}/ (record.json, report.html, reproducers/)")
+    print(f"pack -> {args.out}/ (record.json, report.html, reproducers/, pathfuzz.sarif, "
+          "junit.xml, handling.json)")
     return rec["exit_code"]

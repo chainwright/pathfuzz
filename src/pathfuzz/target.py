@@ -88,11 +88,32 @@ def _exits(kv: dict) -> list:
 
 
 class QemuTarget:
-    def __init__(self, timeout_s: float = 60.0, watchdog: Optional[str] = None) -> None:
+    def __init__(self, timeout_s: float = 60.0, watchdog: Optional[str] = None,
+                 device_path: str = "/dev/pf_sensor", procs=()) -> None:
         self.timeout_s = timeout_s
+        # from target.json: where the driver attaches, and the process names
+        # the guest script clears before a trial
+        self.device_path = device_path
+        self.procs = list(procs)
         # "period_ms:deadline_ms:max_miss" -> cost/lanes run under pf_watchdog;
         # None -> the plain restart-on-exit shell loop.
         self.watchdog = watchdog
+
+    def _trial(self, args: str) -> str:
+        return (f"PF_DEV={self.device_path} PF_PROCS='{' '.join(self.procs)}' "
+                f"sh {GUEST_DIR}/pf_trial.sh {args}")
+
+    @staticmethod
+    def _msg(dcmd, raw, sender=None) -> str:
+        """`<kind> <payload-hex>` as pf_trial.sh takes it. dcmd is an int (a
+        devctl code), a kind string ("w", "r8"), or None; `sender` names a
+        standalone reproducer binary that delivers the message instead."""
+        if sender:
+            return f"@{sender} -"
+        hexs = raw.hex() if raw else "-"
+        if dcmd is None:
+            return f"0 {hexs}"
+        return f"{dcmd:08x} {hexs}" if isinstance(dcmd, int) else f"{dcmd} {hexs}"
 
     def run(self, cmd: str, timeout: Optional[float] = None) -> str:
         p = subprocess.run([GUEST_SH, "run", cmd], capture_output=True, text=True,
@@ -104,10 +125,8 @@ class QemuTarget:
                        timeout=self.timeout_s)
 
     def single(self, driver: str, dcmd: Optional[int], raw: Optional[bytes]) -> TrialOutput:
-        hexs = raw.hex() if raw is not None else "-"
-        dc = f"{dcmd:08x}" if dcmd is not None else "0"
         t0 = time.monotonic()
-        out = self.run(f"sh {GUEST_DIR}/pf_trial.sh single {driver} {dc} {hexs}")
+        out = self.run(self._trial(f"single {driver} {self._msg(dcmd, raw)}"))
         kv, drv = _parse(out)
         v = kv.get("VERDICT", "error")
         verdict = Verdict(v) if v in Verdict._value2member_map_ else Verdict.ERROR
@@ -115,21 +134,20 @@ class QemuTarget:
 
     def replay_bin(self, driver: str, repro_bin: str) -> TrialOutput:
         t0 = time.monotonic()
-        out = self.run(f"sh {GUEST_DIR}/pf_trial.sh replay {driver} {repro_bin} x")
+        out = self.run(self._trial(f"replay {driver} {repro_bin} x"))
         kv, drv = _parse(out)
         v = kv.get("VERDICT", "error")
         verdict = Verdict(v) if v in Verdict._value2member_map_ else Verdict.ERROR
         return TrialOutput(verdict, kv, drv, out, time.monotonic() - t0)
 
     def cost(self, driver: str, dcmd: Optional[int], raw: Optional[bytes],
-             secs: float = 3.0, send_at: float = 1.0, watchdog="default") -> dict:
+             secs: float = 3.0, send_at: float = 1.0, watchdog="default",
+             sender: Optional[str] = None) -> dict:
         """One bystander run. `watchdog="default"` uses the target's supervisor
         setting; pass None to force the plain restart-on-exit loop."""
-        hexs = raw.hex() if raw is not None else "-"
-        dc = f"{dcmd:08x}" if dcmd is not None else "0"
         wd = self.watchdog if watchdog == "default" else watchdog
-        out = self.run(f"sh {GUEST_DIR}/pf_trial.sh cost {driver} {dc} {hexs} {secs} {send_at} "
-                       f"{wd or '-'}", timeout=secs + 60)
+        out = self.run(self._trial(f"cost {driver} {self._msg(dcmd, raw, sender)} {secs} "
+                                   f"{send_at} {wd or '-'}"), timeout=secs + 60)
         kv, drv = _parse(out)
         rt = json.loads(kv["RT"]) if kv.get("RT", "").startswith("{") else None
         send = json.loads(kv["SEND"]) if kv.get("SEND", "").startswith("{") else None
@@ -137,14 +155,13 @@ class QemuTarget:
                 "watchdog": _watchdog(kv, send), "drvlog": drv, "raw": out}
 
     def lanes(self, driver: str, dcmd: Optional[int], raw: Optional[bytes],
-              lane_b_driver: str, secs: float = 3.0, send_at: float = 1.0) -> dict:
+              lane_b_driver: Optional[str], secs: float = 3.0, send_at: float = 1.0,
+              sender: Optional[str] = None) -> dict:
         """Two 1 kHz loops with per-tick logs (pf_trial.sh lanes). Returns the
         raw tick-log text per lane plus the send record; timeline.py parses it."""
-        hexs = raw.hex() if raw is not None else "-"
-        dc = f"{dcmd:08x}" if dcmd is not None else "0"
-        out = self.run(f"sh {GUEST_DIR}/pf_trial.sh lanes {driver} {dc} {hexs} "
-                       f"{secs} {send_at} {lane_b_driver} {self.watchdog or '-'}",
-                       timeout=secs + 90)
+        out = self.run(self._trial(f"lanes {driver} {self._msg(dcmd, raw, sender)} "
+                                   f"{secs} {send_at} {lane_b_driver or '-'} "
+                                   f"{self.watchdog or '-'}"), timeout=secs + 90)
         return parse_lanes_output(out)
 
     def as_case(self, msg: Message, t: TrialOutput) -> CaseResult:

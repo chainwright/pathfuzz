@@ -61,6 +61,8 @@
 #include <devctl.h>
 #include <sys/mman.h>
 #include <sys/neutrino.h>
+
+#include "pf_probe.h"
 #include <sys/wait.h>
 
 #define MAX_PAYLOAD 1024
@@ -83,17 +85,6 @@ struct shared {
     struct tick_rec recs[];
 };
 
-static int unhex(const char *s, unsigned char *out, size_t cap) {
-    size_t n = strlen(s);
-    if (n % 2 || n / 2 > cap) return -1;
-    for (size_t i = 0; i < n / 2; i++) {
-        unsigned v;
-        if (sscanf(s + 2 * i, "%2x", &v) != 1) return -1;
-        out[i] = (unsigned char)v;
-    }
-    return (int)(n / 2);
-}
-
 static uint64_t now_ns(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -102,7 +93,7 @@ static uint64_t now_ns(void) {
 
 /* The 1 kHz loop. Runs in the child; every result goes to the shared mapping. */
 static void run_loop(struct shared *sh, const char *path, uint64_t ticks, uint64_t period,
-                     uint64_t deadline, int dcmd, const unsigned char *probe, int plen) {
+                     uint64_t deadline, const char *kind, const unsigned char *probe, int plen) {
     static unsigned char buf[MAX_PAYLOAD];
     struct tick_rec *recs = sh->recs;
     uint64_t reply_budget = REPLY_BUDGET_NS;      /* a stuck target shows as 50 ms blocks */
@@ -133,7 +124,7 @@ static void run_loop(struct shared *sh, const char *path, uint64_t ticks, uint64
             memcpy(buf, probe, (size_t)plen);   /* a reply may overwrite the buffer */
             TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY,
                          NULL, &reply_budget, NULL);
-            rc = devctl(fd, dcmd, buf, (size_t)plen, NULL);
+            rc = pf_request(fd, kind, buf, (size_t)plen, sizeof(buf), NULL);
             if (rc != EOK && rc != ETIMEDOUT) { close(fd); fd = -1; }
         }
         uint64_t t1 = now_ns();
@@ -190,7 +181,7 @@ static void run_loop(struct shared *sh, const char *path, uint64_t ticks, uint64
 int main(int argc, char **argv) {
     if (argc < 9) {
         fprintf(stderr, "usage: %s <path> <seconds> <period_us> <deadline_us> "
-                        "<ticklog|-> <lane> <dcmd-hex> <payload-hex>\n", argv[0]);
+                        "<ticklog|-> <lane> <dcmd-hex|w|r<n>> <payload-hex|->\n", argv[0]);
         return 2;
     }
     const char *path = argv[1];
@@ -199,9 +190,9 @@ int main(int argc, char **argv) {
     uint64_t deadline = strtoull(argv[4], NULL, 10) * 1000ull;
     const char *ticklog = strcmp(argv[5], "-") ? argv[5] : NULL;
     const char *lane = argv[6];
-    int dcmd = (int)strtoul(argv[7], NULL, 16);
+    const char *kind = argv[7];
     static unsigned char probe[MAX_PAYLOAD];
-    int plen = unhex(argv[8], probe, sizeof(probe));
+    int plen = pf_unhex(argv[8], probe, sizeof(probe));
     if (plen < 0 || period == 0) { fprintf(stderr, "bad probe payload or period\n"); return 2; }
     uint64_t ticks = (uint64_t)(secs * 1e9 / (double)period);
 
@@ -222,7 +213,7 @@ int main(int argc, char **argv) {
     pid_t loop = fork();
     if (loop < 0) { perror("fork"); return 1; }
     if (loop == 0) {
-        run_loop(sh, path, ticks, period, deadline, dcmd, probe, plen);
+        run_loop(sh, path, ticks, period, deadline, kind, probe, plen);
         _exit(0);
     }
 

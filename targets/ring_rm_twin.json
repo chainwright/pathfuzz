@@ -1,5 +1,7 @@
 {
   "name": "ring_rm_twin",
+  "origin": "clean twin",
+  "licence": "Apache-2.0",
   "header": "drivers/ring_rm/ring_msg.h",
   "device_path": "/dev/ring",
   "seeds": "drivers/ring_rm/seeds.json",

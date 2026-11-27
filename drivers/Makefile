@@ -10,7 +10,12 @@ CFLAGS   = -V$(VARIANT) -Wall -Wextra -O1 -g -fno-omit-frame-pointer
 ASAN     = -fsanitize=address -lasan
 COV      = -fsanitize-coverage=trace-pc   # GCC edge callback (qcc has no trace-pc-guard)
 
-.PHONY: all cov clean guarded logbuf logbuf_guarded ring ring_guarded
+.PHONY: all cov clean guarded logbuf logbuf_guarded ring ring_guarded harness
+
+# the harness tools alone (agent, sender, 1 kHz client, watchdog): all a
+# target needs that brings its own driver binary
+harness: $(OUT)/pf_agent $(OUT)/cov_read $(OUT)/pf_send $(OUT)/rt_client $(OUT)/pf_watchdog
+
 all: $(OUT)/sensor_rm $(OUT)/sensor_rm_noasan $(OUT)/sensor_rm_p1 $(OUT)/sensor_rm_p1_noasan $(OUT)/pf_send $(OUT)/rt_client $(OUT)/pf_watchdog
 
 # coverage-guided loop pieces: instrumented driver + twin (linked with our
@@ -26,7 +31,7 @@ $(OUT)/sensor_rm_cov: sensor_rm/sensor_rm.c sensor_rm/sensor_msg.h $(OUT)/cov_rt
 $(OUT)/sensor_rm_p1_cov: sensor_rm/sensor_rm.c sensor_rm/sensor_msg.h $(OUT)/cov_rt.o | $(OUT)
 	$(CC) $(CFLAGS) $(COV) -DPLANT_1 -o $@ sensor_rm/sensor_rm.c $(OUT)/cov_rt.o
 
-$(OUT)/pf_agent: common/pf_agent.c | $(OUT)
+$(OUT)/pf_agent: common/pf_agent.c common/pf_probe.h | $(OUT)
 	$(CC) $(CFLAGS) -o $@ common/pf_agent.c
 
 $(OUT)/cov_read: common/cov_read.c | $(OUT)
@@ -97,14 +102,14 @@ $(OUT)/sensor_rm_p1: sensor_rm/sensor_rm.c sensor_rm/sensor_msg.h | $(OUT)
 $(OUT)/sensor_rm_p1_noasan: sensor_rm/sensor_rm.c sensor_rm/sensor_msg.h | $(OUT)
 	$(CC) $(CFLAGS) -DPLANT_1 -o $@ sensor_rm/sensor_rm.c
 
-$(OUT)/pf_send: common/pf_send.c | $(OUT)
+$(OUT)/pf_send: common/pf_send.c common/pf_probe.h | $(OUT)
 	$(CC) $(CFLAGS) -o $@ common/pf_send.c
 
 # harness supervisor: restart on exit + heartbeat watchdog (hang recovery)
-$(OUT)/pf_watchdog: common/pf_watchdog.c | $(OUT)
+$(OUT)/pf_watchdog: common/pf_watchdog.c common/pf_probe.h | $(OUT)
 	$(CC) $(CFLAGS) -o $@ common/pf_watchdog.c
 
-$(OUT)/rt_client: common/rt_client.c sensor_rm/sensor_msg.h | $(OUT)
+$(OUT)/rt_client: common/rt_client.c common/pf_probe.h | $(OUT)
 	$(CC) $(CFLAGS) -o $@ common/rt_client.c
 
 clean:

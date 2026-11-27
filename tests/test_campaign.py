@@ -104,7 +104,7 @@ class MinimiserTests(unittest.TestCase):
                       target_verdict=Verdict.CRASH).emit_reproducer_c(msg, "t")
         self.assertIn("devctl(", c)
         self.assertIn("0x80500551u", c)
-        self.assertIn("#define MSG_LEN 16u", c)
+        self.assertIn("#define PAYLOAD_BYTES 16u", c)
         self.assertEqual(c.count("int main"), 1)
 
 

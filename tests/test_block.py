@@ -236,9 +236,12 @@ class DriverAndTargetTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     load_target(p, REPO)
 
-    def test_guest_script_knows_the_new_binaries(self):
-        self.assertIn("ring_rm_p3_noasan", read(os.path.join(REPO, "build", "guest",
-                                                             "pf_trial.sh")))
+    def test_the_target_file_names_the_binaries_the_guest_clears(self):
+        from pathfuzz.cov_runner import CovConfig
+        from pathfuzz.targetspec import load_target
+        cfg = CovConfig.from_spec(load_target(os.path.join(REPO, "targets", "ring_rm.json"), REPO))
+        self.assertIn("ring_rm_p3_noasan", cfg.procs)
+        self.assertEqual(cfg.path, "/dev/ring")
 
 
 class ClientTests(unittest.TestCase):

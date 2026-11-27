@@ -222,9 +222,13 @@ class DriverAndTargetTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_target(p, REPO)
 
-    def test_guest_script_knows_the_new_binaries(self):
-        with open(os.path.join(REPO, "build", "guest", "pf_trial.sh")) as fh:
-            self.assertIn("logbuf_rm_p2_noasan", fh.read())
+    def test_the_target_file_names_the_binaries_the_guest_clears(self):
+        # the guest script no longer lists any driver; the target file does
+        from pathfuzz.cov_runner import CovConfig
+        from pathfuzz.targetspec import load_target
+        cfg = CovConfig.from_spec(load_target(os.path.join(REPO, "targets", "logbuf_rm.json"), REPO))
+        self.assertIn("logbuf_rm_p2_noasan", cfg.procs)
+        self.assertIn("logbuf_rm_p2_guarded", cfg.procs)
 
 
 if __name__ == "__main__":

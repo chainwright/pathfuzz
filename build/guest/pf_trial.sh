@@ -22,24 +22,47 @@
 #         the driver under test. The message is delivered at <send_at_s>. Prints
 #         both tick logs between @@TICKS markers.
 # A message of "-" means: deliver nothing (baseline).
+# <dcmd-hex> may also be "w" (write the payload), "r<n>" (read n bytes) or
+# "@<binary>" (run that standalone reproducer as the sender: a finding that
+# needs more than one request).
+#
+# Environment (set by the host from target.json; the defaults keep old
+# command lines working):
+#   PF_DEV    the path the driver attaches            (target.json device_path)
+#   PF_PROCS  process names to clear before a trial   (the target's binaries)
+#   PF_DIR    the harness directory on the guest      (default: where this script is)
+# A driver is started as `./<driver> $PF_DEV`. A target with its own start
+# command (target.json "launch") gets a one-line launcher script as <driver>.
 #
 # Output: KEY=VALUE lines plus the JSON lines of pf_send / rt_client, and the
 # sanitizer summary if the driver printed one.
-cd /data/pf || exit 90
-export LD_LIBRARY_PATH=/data/pf/lib
+PF_DIR=${PF_DIR:-$(dirname "$0")}
+cd $PF_DIR || exit 90
+export LD_LIBRARY_PATH=$PF_DIR/lib
 export ASAN_OPTIONS=detect_leaks=0
 MODE=$1; BIN=$2; DCMD=$3; HEX=$4
-DEV=/dev/pf_sensor
+DEV=$PF_DEV
+[ -n "$DEV" ] || { echo "VERDICT=error"; echo "DETAIL=PF_DEV_not_set"; exit 91; }
 PROBE_DCMD=$(cat probe.dcmd)
 PROBE_HEX=$(cat probe.hex)
 rm -f drv.log exits stop send.json rt.json rt_b.json ticks_a.log ticks_b.log wd.log
 # The QNX ASan runtime refuses to start with ASLR on; `on -ad` turns ASLR off
 # for that one process. Builds without the sanitizer keep ASLR.
-case "$BIN" in *noasan*|*guarded*) RUN="" ;; *) RUN="on -ad" ;; esac
+# Only the two sanitizer builds of the first demo driver need it.
+case "$BIN" in sensor_rm|sensor_rm_p1) RUN="on -ad" ;; *) RUN="" ;; esac
 slay -f -Q pf_watchdog >/dev/null 2>&1
-slay -f -Q sensor_rm sensor_rm_noasan sensor_rm_p1 sensor_rm_p1_noasan sensor_rm_p1_guarded $BIN >/dev/null 2>&1
-slay -f -Q logbuf_rm_noasan logbuf_rm_p2_noasan logbuf_rm_p2_guarded >/dev/null 2>&1
-slay -f -Q ring_rm_noasan ring_rm_p3_noasan ring_rm_p3_guarded >/dev/null 2>&1
+for p in $PF_PROCS $BIN; do slay -f -Q $p >/dev/null 2>&1; done
+
+# send_message: deliver the message under test once (nothing for "-").
+send_message() {
+    case "$DCMD" in
+    @*) ./${DCMD#@} $DEV > send.json; echo "SEND_RC=$?"; echo "SEND=$(cat send.json)" ;;
+    *)  if [ "$HEX" != "-" ] || [ "${DCMD#r}" != "$DCMD" ]; then
+            ./pf_send $DEV $DCMD $HEX 500 > send.json
+            echo "SEND_RC=$?"; echo "SEND=$(cat send.json)"
+        fi ;;
+    esac
+}
 
 # Supervisor for the cost / lanes modes. Sets SUP (its pid).
 #   start_supervisor <wd-spec|->
@@ -67,7 +90,7 @@ stop_supervisor() {
     else
         echo "DRIVER_EXITS_DURING_RUN=$(cat exits 2>/dev/null | tr '\n' ' ')"
         touch stop
-        slay -f -Q $BIN >/dev/null 2>&1
+        for p in $PF_PROCS $BIN; do slay -f -Q $p >/dev/null 2>&1; done
         wait $SUP 2>/dev/null
     fi
 }
@@ -81,10 +104,8 @@ if [ "$MODE" = single ] || [ "$MODE" = replay ]; then
         ./$DCMD $DEV > send.json
         echo "SEND_RC=$?"
         echo "SEND=$(cat send.json)"
-    elif [ "$HEX" != "-" ]; then
-        ./pf_send $DEV $DCMD $HEX 500 > send.json
-        echo "SEND_RC=$?"
-        echo "SEND=$(cat send.json)"
+    else
+        send_message
     fi
     sleep 0.3
     if kill -0 $DRV 2>/dev/null; then
@@ -112,11 +133,7 @@ if [ "$MODE" = cost ]; then
     on -p 30f ./rt_client $DEV $SECS 1000 1000 - A $PROBE_DCMD $PROBE_HEX > rt.json &
     RT=$!
     sleep $AT
-    if [ "$HEX" != "-" ]; then
-        ./pf_send $DEV $DCMD $HEX 500 > send.json
-        echo "SEND_RC=$?"
-        echo "SEND=$(cat send.json)"
-    fi
+    send_message
     wait $RT
     echo "RT=$(cat rt.json)"
     stop_supervisor
@@ -126,28 +143,36 @@ fi
 if [ "$MODE" = lanes ]; then
     SECS=$5; AT=$6; BBIN=$7
     start_supervisor "$8"
-    ./$BBIN ${DEV}_b 2>>drv_b.log &
-    DRVB=$!
+    # lane B needs a second, independent instance on its own path; a target
+    # that attaches one fixed path cannot provide it ("-": lane A only)
+    if [ "$BBIN" != "-" ]; then
+        ./$BBIN ${DEV}_b 2>>drv_b.log &
+        DRVB=$!
+    fi
     waitfor $DEV 10 >/dev/null 2>&1 || { echo "VERDICT=error"; exit 0; }
-    waitfor ${DEV}_b 10 >/dev/null 2>&1 || { echo "VERDICT=error"; exit 0; }
     on -p 30f ./rt_client $DEV $SECS 1000 1000 ticks_a.log A $PROBE_DCMD $PROBE_HEX > rt.json &
     RTA=$!
-    on -p 30f ./rt_client ${DEV}_b $SECS 1000 1000 ticks_b.log B $PROBE_DCMD $PROBE_HEX > rt_b.json &
-    RTB=$!
-    sleep $AT
-    if [ "$HEX" != "-" ]; then
-        ./pf_send $DEV $DCMD $HEX 500 > send.json
-        echo "SEND_RC=$?"
-        echo "SEND=$(cat send.json)"
+    if [ "$BBIN" != "-" ]; then
+        waitfor ${DEV}_b 10 >/dev/null 2>&1 || { echo "VERDICT=error"; exit 0; }
+        on -p 30f ./rt_client ${DEV}_b $SECS 1000 1000 ticks_b.log B $PROBE_DCMD $PROBE_HEX > rt_b.json &
+        RTB=$!
     fi
-    wait $RTA; wait $RTB
+    sleep $AT
+    send_message
+    wait $RTA
     echo "RT=$(cat rt.json)"
-    echo "RT_B=$(cat rt_b.json)"
+    if [ "$BBIN" != "-" ]; then
+        wait $RTB
+        echo "RT_B=$(cat rt_b.json)"
+    fi
     stop_supervisor
-    kill -9 $DRVB 2>/dev/null
-    slay -f -Q $BIN $BBIN >/dev/null 2>&1
+    if [ "$BBIN" != "-" ]; then
+        kill -9 $DRVB 2>/dev/null
+        slay -f -Q $BBIN >/dev/null 2>&1
+    fi
+    for p in $PF_PROCS $BIN; do slay -f -Q $p >/dev/null 2>&1; done
     echo "@@TICKS A"; cat ticks_a.log
-    echo "@@TICKS B"; cat ticks_b.log
+    if [ "$BBIN" != "-" ]; then echo "@@TICKS B"; cat ticks_b.log; fi
     echo "@@END"
     exit 0
 fi

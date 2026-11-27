@@ -26,7 +26,7 @@ _FRAME = re.compile(r"^#(\d+)\s+(.*)")
 
 def capture(target, driver: str, repro_name: str, driver_bin_host: str,
             out_dir: str, in_container: str, max_frames: int = 8,
-            log=print) -> list[str] | None:
+            log=print, device_path: str = "/dev/null") -> list[str] | None:
     """Return a list of top backtrace frames for `repro_name` crashing `driver`,
     or None if no core/backtrace could be obtained."""
     core_guest = f"{CORES}/{driver}.core"
@@ -34,8 +34,8 @@ def capture(target, driver: str, repro_name: str, driver_bin_host: str,
     target.run(
         f"cd {GUEST_DIR}; slay -f -Q {driver} dumper 2>/dev/null; mkdir -p {CORES}; "
         f"rm -f {CORES}/*.core; dumper -d {CORES} & sleep 1; "
-        f"./{driver} /dev/sensor & sleep 1; "
-        f"./{repro_name} /dev/sensor >/dev/null 2>&1; sleep 2; "
+        f"./{driver} {device_path} & sleep 1; "
+        f"./{repro_name} {device_path} >/dev/null 2>&1; sleep 2; "
         f"slay -f -Q {driver} dumper 2>/dev/null; echo done",
         timeout=40)
     local_core = os.path.join(out_dir, f"{driver}.core")

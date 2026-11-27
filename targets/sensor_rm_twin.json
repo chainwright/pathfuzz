@@ -1,5 +1,7 @@
 {
   "name": "sensor_rm_twin",
+  "origin": "clean twin",
+  "licence": "Apache-2.0",
   "header": "drivers/sensor_rm/sensor_msg.h",
   "device_path": "/dev/sensor",
   "seeds": "drivers/sensor_rm/seeds.json",

@@ -1,83 +1,127 @@
 # Targets
 
-One `target.json` per resource manager under test. `pathfuzz campaign --target
-targets/<name>.json` runs the coverage-guided loop against it (see
-`src/pathfuzz/targetspec.py` for the schema).
+A target file tells Pathfuzz what to test. One file, one driver. Every key
+that is read is used; a key the tool does not know is reported as a warning.
 
-- `sensor_rm.json` — our planted-bug driver + clean twin (instrumented), with
-  a `guard` build so `pathfuzz accept` can prove the generated guard.
-- `sensor_rm_twin.json` — the clean twin as a target of its own (no findings
-  expected; `accept` returns ACCEPT).
-- `logbuf_rm.json` — the second demo driver: a record store whose planted build
-  checks its offset+length window with a 32-bit sum that can wrap. It carries a
-  `contracts` entry so the guard generator knows the window limit.
-- `logbuf_rm_twin.json` — its clean twin as a target of its own.
-- `ring_rm.json` — the third demo driver: a sample ring whose planted build
-  accepts a wait threshold it can never meet and then goes silent. It carries
-  a `contracts` entry of kind `max`.
-- `ring_rm_twin.json` — its clean twin as a target of its own.
+```sh
+pathfuzz campaign --dry-run --target targets/<name>.json   # what a live run would use; contacts nothing
+pathfuzz campaign --target targets/<name>.json             # live: needs the SDK container and a guest
+pathfuzz accept   --target targets/<name>.json             # live: campaign + prices + pack + verdict
+```
 
-Fields added for week 2:
+## What is here
 
-- `budget.max_missed_per_message`: how many 1 ms bystander deadlines one message
-  may cost (median excess over the quiet baseline). `accept --budget N` overrides it.
-- `guard.build` / `guard.binary`: the command that rebuilds your driver with the
-  generated header (`{guard_h}` is replaced by its absolute path) and the name
-  of the resulting binary. Without it the fix proof is skipped and said so.
-- `bystander_b`: an independent healthy driver binary for lane B of the tick
-  timeline (defaults to the clean twin).
+| file | driver | who wrote it |
+|---|---|---|
+| `sensor_rm.json`, `logbuf_rm.json`, `ring_rm.json` | our three demo drivers, one planted defect each | us (planted) |
+| `*_twin.json` | the same drivers without the defect | us (clean twin) |
+| `eventfd_mgr.json` | BlackBerry QNX's eventfd manager from `gitlab.com/qnx/projects/shim-demo`, built unmodified at a pinned commit | third party, Apache-2.0 |
 
-Fields added for week 3:
+## Your own driver, from source
 
-- `watchdog`: `{"period_ms": 10, "deadline_ms": 20, "max_miss": 3}` runs the
-  driver under the harness supervisor `pf_watchdog` during the bystander
-  measurements. It restarts a driver that exited, and it sends the valid probe
-  as a heartbeat: after `max_miss` failed replies in a row, or one heartbeat
-  call that never returns, it kills the driver and starts it again. Leave the
-  block out to get the plain restart-on-exit loop, where a driver that stops
-  serving stays down until the run ends. Recovery times depend on these values.
-- `contracts`: bounds the message struct cannot express. The first kind is
-  `window`: `{"format": "logbuf_put", "kind": "window", "offset": "offset",
-  "length": "nbytes", "limit": 256, "limit_name": "LOGBUF_CAPACITY"}` says that
-  `offset + nbytes` must stay within 256. A finding that breaks it gets a guard
-  that asks the question without a sum that can overflow; `limit_name` makes the
-  guard assert at compile time that the header agrees with the number.
+1. Copy `sensor_rm.json`. Set `name`, `header`, `device_path`, `seeds`.
+2. `dcmd_macros` maps a short name to each `devctl` macro of your header.
+3. Write `seeds.json`: one valid message per format, field by field (see
+   `drivers/sensor_rm/seeds.json`). Flag one as `"probe": true`; it is the
+   request the hang check, the watchdog and the 1 kHz bystander send.
+4. `build` is the shell line that builds your binaries in the SDK container.
+   `driver_instrumented` is the build with `-fsanitize-coverage=trace-pc`
+   linked with `drivers/common/cov_rt.o`; `confirm_buggy` is the plain build.
+5. Run the dry run, then the campaign.
 
-Fields added for week 4:
+The header is read as delivered. It may include system headers; the tool
+preprocesses it with `qcc -E` and keeps only the structs defined in the header
+itself. No edit of the header is needed. `include_dirs` adds `-I` directories.
 
-- `contracts`, kind `max`: `{"format": "ring_config", "kind": "max", "field":
-  "min_count", "limit": 16, "limit_name": "RING_CAPACITY"}` says that one field
-  must not exceed a limit that lives in the driver. The guard is one comparison
-  plus the same compile-time assert.
-- `secpol`: the facts for the security-policy fragment that `pathfuzz secpol`
-  writes: `attach_path` (the path the driver registers), `control_path` (a
-  second path for the check's control type), `type_prefix`, `launcher_type`,
-  `driver_abilities`, `client_abilities`, `client_connects`. The ability lists
-  are what `secpolgenerate` recorded for your binaries on the recording image
-  (`build/secpol/README.md`); the tool does not guess them. Only
-  `sensor_rm.json` has the block.
+Supported in a message struct: fixed-width and plain C integers, typedef
+chains, enums, pointers, arrays, nested structs, unions (each arm is laid out
+and mutated), anonymous members, arrays of structs (as opaque bytes). Not
+supported: bit-fields and flexible array members. A format that contains one
+is skipped with a line that names the field; the others still run. Every
+computed size, offset and `devctl` code is then compiled as a `_Static_assert`
+with `qcc`, so a wrong layout stops the run instead of producing wrong bytes.
 
-To test your own driver, copy `sensor_rm.json`, point `header`/`device_path`/
-`seeds` at yours, set `build` to compile it instrumented
-(`qcc -fsanitize-coverage=trace-pc` linked with `drivers/common/cov_rt.o`) and
-name the binaries. For an unmodified / binary-only service set
-`"instrument": false` and give a `launch` command; the loop then runs without
-coverage feedback on read-only paths and reports counts only.
+Field roles come from the field name (`nbytes`, `offset`, `count`...). When a
+length has another name, say so:
 
-## Unmodified SDP 8.0 services (planned, owner-gated)
+```json
+"roles": {"can_set_filter.extent": "length"}
+```
 
-Aiming Pathfuzz at a stock SDP resource manager (e.g. `devc-pty`, `mqueue`,
-`pipe`, `devb-ram`, `devc-ser8250` — all present in this SDP image) needs two
-things that are not built yet:
+`pathfuzz extract <header>` lists the integer fields it could not label.
 
-1. a **headerless raw-message mode** (binary-only targets have no parseable
-   message header and no clean twin, so generation mutates seed `devctl` bytes
-   without a layout and the loop runs without coverage feedback); and
-2. the **private-disclosure flow**: a crash in vendor code is a real finding
-   that must be reported to `security@qnx.com` under the entrant's name, with
-   only counts in public text (README "Reporting"). That step needs the owner
-   (see the round-1 summary §7.6), so these runs are owner-gated.
+Your driver is started as `./<binary> <device_path>`. If it takes its path
+another way, give the start command in `launch` (below).
 
-Until both are in place we do not ship stock-service `target.json` files or run
-an aggressive crash-hunt against system services. The header-based path above
-(`sensor_rm.json`, and any user's own driver with a header) is fully working.
+The fix proof needs a way to rebuild your driver with the generated header:
+`guard.build` (with `{guard_h}`) and `guard.binary`. Without it you still get
+findings, reproducers and prices, and no guard.
+
+## A driver you only have the binary of
+
+```json
+{
+  "name": "amp0",
+  "origin": "third-party",
+  "device_path": "/dev/amp0",
+  "seeds": "vendor/amp0.seeds.json",
+  "instrument": false,
+  "launch": "./amp_drv -v",
+  "push": ["vendor/amp_drv"],
+  "read_only": true,
+  "private_findings": true
+}
+```
+
+- `launch` is the command that starts it on the guest, in the harness
+  directory. `{device_path}` is substituted if you write it.
+- `push` lists the host files copied to the guest.
+- `instrument: false`: there is no coverage feedback. The loop mutates the
+  seeds and their sequences blindly. Expect less depth than on an
+  instrumented build; the report says which mode ran.
+- Without a `header`, seeds are op sequences in the wire form of
+  `src/pathfuzz/sequence.py` (`"ops": ["W 0 0 0100", "R 0 8 0"]`), and the
+  probe is one `devctl`, read or write. With a header (only the public
+  `devctl` codes, for instance) seeds are field values as above.
+- `read_only: true`: no `io_write` is generated, and a seed that writes is
+  refused.
+- There is no clean twin and no guard. Lane B of the timeline is left out,
+  because a driver that attaches one fixed path cannot run twice.
+- `private_findings: true`: reports and the pack carry counts only.
+
+What this does not give you: a binary-only target has been run by us only
+through `eventfd_mgr.json` (built from public source, not instrumented, started
+through `launch`). A closed binary from a supplier has not been tried.
+
+## All keys
+
+| key | meaning |
+|---|---|
+| `name` | label in reports; must match the run when a pack is rebuilt offline |
+| `origin`, `licence`, `upstream` | provenance shown in reports (`planted`, `clean twin`, `own`, `third-party`) |
+| `header`, `include_dirs`, `dcmd_macros`, `roles` | the message header and how to read it |
+| `device_path` | where the driver attaches; passed to every guest tool and to the reproducers |
+| `seeds` | valid messages (`values`) or op sequences (`ops`); one is the `probe` |
+| `build` | build line, run in the SDK container |
+| `instrument`, `driver_instrumented`, `confirm_buggy`, `confirm_twin` | the binaries of a source target |
+| `launch`, `push`, `process_names` | start command, files to copy, extra process names to clear |
+| `read_only` | generate no `io_write` |
+| `guard` | `{build, binary}` for the fix proof |
+| `contracts` | bounds the header cannot express: `window` (offset + length against a limit) or `max` (one field against a limit) |
+| `bystander_b` | binary for lane B (default: the clean twin) |
+| `watchdog` | `{period_ms, deadline_ms, max_miss}` of the harness supervisor; absent = a plain restart loop |
+| `budget` | `{period_us, max_missed_per_message}`; the default of `accept`, which `--budget N` overrides |
+| `private_findings` | counts only in every output |
+| `secpol` | facts for `pathfuzz secpol` |
+
+## Targets we did not write
+
+A third-party source is never copied into this repository. Its target file
+names the upstream URL, the commit and the file hash; `build/fetch_third_party.sh`
+fetches that commit into `build/out/third_party/`, checks the hashes and the
+licence text, and the target's `build` line compiles it unchanged.
+
+Findings in code we did not write are reported to its owner first. Public
+text states counts only, which is what `private_findings` enforces.
+
+QNX services shipped in the SDP are not targets here. We have not run any.

@@ -2,10 +2,10 @@
  * Message layout for the /dev/sensor test resource manager.
  *
  * This header is what the host extractor reads to derive the message formats
- * and field roles (build/extract_driver_header.sh runs `qcc -E` on it with
- * PATHFUZZ_HOST_EXTRACT defined, which keeps the SDP's system headers out of
- * the parse). It is written in the resmgr devctl idiom but is our own; it copies
- * no QNX header.
+ * and field roles (build/extract_header.sh runs `qcc -E` on it). The
+ * PATHFUZZ_HOST_EXTRACT guard below is not needed for that: it lets the host
+ * unit tests compile the generated guards without the SDP headers. It is
+ * written in the resmgr devctl idiom but is our own; it copies no QNX header.
  */
 #ifndef SENSOR_MSG_H
 #define SENSOR_MSG_H

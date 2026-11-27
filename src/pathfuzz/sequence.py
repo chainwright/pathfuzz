@@ -104,9 +104,13 @@ def parse_wire(text: str) -> Sequence:
 class SequenceMutator:
     """Edits a sequence's op list for the coverage-guided loop."""
 
-    def __init__(self, rng: Optional[random.Random] = None, max_slots: int = 4) -> None:
+    def __init__(self, rng: Optional[random.Random] = None, max_slots: int = 4,
+                 allow_write: bool = True) -> None:
         self.rng = rng or random.Random(0)
         self.max_slots = max_slots
+        # False for a read_only target: no io_write is generated, and the
+        # payload of an existing one is never the thing that is mutated
+        self.allow_write = allow_write
 
     def _mutate_bytes(self, data: bytes) -> bytes:
         if not data:
@@ -130,7 +134,7 @@ class SequenceMutator:
             i, j = self.rng.sample(range(len(ops)), 2)
             ops[i], ops[j] = ops[j], ops[i]
         elif ops and choice < 0.9:                    # mutate a D/W payload
-            dw = [o for o in ops if o.kind in ("D", "W")]
+            dw = [o for o in ops if o.kind in (("D", "W") if self.allow_write else ("D",))]
             if dw:
                 o = self.rng.choice(dw)
                 o.data = self._mutate_bytes(o.data)
@@ -142,7 +146,7 @@ class SequenceMutator:
 
     def _random_op(self) -> Op:
         slot = self.rng.randrange(self.max_slots)
-        k = self.rng.choice(("R", "W", "C"))
+        k = self.rng.choice(("R", "W", "C") if self.allow_write else ("R", "C"))
         if k == "R":
             return Op("R", slot, nbytes=self.rng.choice((0, 4, 64, 65536)),
                       offset=self.rng.choice((0, 1, 0xffffffff)))

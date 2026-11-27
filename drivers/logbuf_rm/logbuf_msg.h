@@ -6,9 +6,9 @@
  * "offset + nbytes <= LOGBUF_CAPACITY". It is not visible in the struct layout
  * (the store lives in the driver), so targets/logbuf_rm.json names it once.
  *
- * Read by the host extractor through `qcc -E` with PATHFUZZ_HOST_EXTRACT
- * defined (system headers stay out of the parse). Written for this project; it
- * copies no QNX header.
+ * Read by the host extractor through `qcc -E`. The PATHFUZZ_HOST_EXTRACT
+ * guard is only for the host unit tests, which compile the generated guards
+ * without the SDP headers. Written for this project; it copies no QNX header.
  */
 #ifndef LOGBUF_MSG_H
 #define LOGBUF_MSG_H

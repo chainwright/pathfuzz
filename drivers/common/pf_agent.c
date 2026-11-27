@@ -54,6 +54,8 @@
 #include <devctl.h>
 #include <sys/neutrino.h>
 
+#include "pf_probe.h"
+
 #ifndef PF_COV_BITS
 #define PF_COV_BITS 16
 #endif
@@ -80,6 +82,82 @@ static uint64_t now_ns(void) {
 static volatile uint64_t g_call_since;     /* 0 = no call into the driver in flight */
 static volatile int g_stuck;               /* the driver was killed to release a call */
 static volatile pid_t g_watch_pid = -1;    /* the driver the watcher may kill */
+static volatile int g_held_serving;        /* ...while it still answered a new client */
+static const char *g_probe_dcmd_hex = NULL, *g_probe_hex = NULL;
+
+/* A call is held. Is the driver stuck, or does it only keep this one client
+ * waiting (a read with nothing to read is answered when there is something)?
+ * A helper process answers that: it sends the valid probe on a fresh
+ * connection and says whether it was answered. The helper is forked when the
+ * agent starts, before the agent has any connection to the driver, and is
+ * asked through a shared mapping. It cannot be started at the moment of need:
+ * on the guest, starting a process from one that holds a connection to a
+ * silent driver was itself held (seen 27 Nov 2026). */
+struct helper_shm { volatile unsigned req, done; volatile int ok; volatile int child_done, child_rc; };
+static struct helper_shm *g_help;
+
+static pid_t g_agent_pid;
+
+static void helper_loop(void) {
+    static unsigned char buf[MAX_LINE];
+    unsigned seen = 0;
+    for (;;) {
+        struct timespec ts = { 0, 10000000L };
+        nanosleep(&ts, NULL);
+        while (waitpid(-1, NULL, WNOHANG) > 0) {}
+        if (kill(g_agent_pid, 0) != 0) _exit(0);   /* the agent is gone */
+        unsigned req = g_help->req;
+        if (req == seen) continue;
+        seen = req;
+        g_help->child_done = 0;
+        pid_t c = fork();
+        if (c == 0) {
+            int len = pf_unhex(g_probe_hex, buf, sizeof(buf));
+            uint64_t to = 300000000ull;
+            TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &to, NULL);
+            int fd = open(g_path, O_RDWR);
+            int rc = fd < 0 ? errno : EOK;
+            if (fd >= 0) {
+                TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &to, NULL);
+                rc = pf_request(fd, g_probe_dcmd_hex, buf, len < 0 ? 0 : (size_t)len, sizeof(buf), NULL);
+            }
+            g_help->child_rc = rc;
+            g_help->child_done = 1;
+            _exit(0);          /* no close(): it would be held by a stuck driver */
+        }
+        for (int i = 0; i < 45 && !g_help->child_done; i++) {
+            struct timespec t2 = { 0, 10000000L };
+            nanosleep(&t2, NULL);
+        }
+        g_help->ok = g_help->child_done && g_help->child_rc == EOK;
+        if (c > 0 && !g_help->child_done) kill(c, SIGKILL);   /* takes effect once it is let go */
+        g_help->done = req;
+    }
+}
+
+static void helper_start(void) {
+    if (!g_probe_dcmd_hex) return;
+    g_help = mmap(NULL, sizeof(*g_help), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+    if (g_help == MAP_FAILED) { g_help = NULL; return; }
+    memset(g_help, 0, sizeof(*g_help));
+    g_agent_pid = getpid();
+    pid_t h = fork();
+    if (h == 0) { helper_loop(); _exit(0); }
+    if (h < 0) g_help = NULL;
+}
+
+/* 1 = a new client's valid probe was answered while the call was held */
+static int serving_elsewhere(void) {
+    if (!g_help) return 0;
+    unsigned req = g_help->req + 1;
+    g_help->req = req;
+    for (int i = 0; i < 70; i++) {                 /* the helper answers within ~470 ms */
+        if (g_help->done == req) return g_help->ok;
+        struct timespec ts = { 0, 10000000L };
+        nanosleep(&ts, NULL);
+    }
+    return 0;
+}
 
 static void call_begin(void) { g_call_since = now_ns(); }
 static void call_end(void)   { g_call_since = 0; }
@@ -92,6 +170,7 @@ static void *stuck_watch(void *arg) {
         uint64_t since = g_call_since;
         pid_t pid = g_watch_pid;
         if (since && pid > 0 && now_ns() - since > STUCK_NS) {
+            g_held_serving = serving_elsewhere();
             g_stuck = 1;
             g_call_since = 0;              /* one kill per stuck call */
             kill(pid, SIGKILL);
@@ -134,7 +213,11 @@ static unsigned cov_harvest(unsigned *total_out, unsigned *raw_out) {
 
 static int dev_open(const char *path) {
     call_begin();
-    int fd = open(path, O_RDWR);
+    /* close-on-exec: a process started from here (the "is it still serving"
+     * check) must not inherit this descriptor. Inheriting it sends the driver
+     * a message, and a driver that has gone silent never answers that either:
+     * the spawn itself would be held. */
+    int fd = open(path, O_RDWR | O_CLOEXEC);
     call_end();
     return fd;
 }
@@ -166,11 +249,18 @@ static int spawn_driver(void) {
     posix_spawn_file_actions_init(&fa);
     posix_spawn_file_actions_addopen(&fa, 1, "drv.log", O_WRONLY | O_CREAT | O_APPEND, 0644);
     posix_spawn_file_actions_adddup2(&fa, 1, 2);
-    char *argv[] = { "on", "-ad", (char *)g_driver, (char *)g_path, NULL };
-    int rc = posix_spawnp(&g_pid, "on", &fa, NULL, argv, environ);
+    /* `on -ad` switches ASLR off so the coverage runtime's PC hash is stable.
+     * PF_PLAIN_SPAWN=1 starts the driver as it is (a binary-only target that
+     * is not instrumented has no use for it). */
+    char *argv_on[] = { "on", "-ad", (char *)g_driver, (char *)g_path, NULL };
+    char *argv_plain[] = { (char *)g_driver, (char *)g_path, NULL };
+    int rc = getenv("PF_PLAIN_SPAWN")
+        ? posix_spawn(&g_pid, g_driver, &fa, NULL, argv_plain, environ)
+        : posix_spawnp(&g_pid, "on", &fa, NULL, argv_on, environ);
     posix_spawn_file_actions_destroy(&fa);
     if (rc != 0) { g_pid = -1; g_watch_pid = -1; return -1; }
     g_stuck = 0;
+    g_held_serving = 0;
     g_watch_pid = g_pid;
     int fd = dev_open_wait(g_path, 200);     /* up to ~10 s */
     if (fd < 0) return -1;
@@ -246,21 +336,18 @@ static void run_op(char *line) {
     }
 }
 
-static const char *g_probe_dcmd_hex = NULL, *g_probe_hex = NULL;
-
 /* ok / hang: a valid probe message must still get a timely reply */
 static const char *probe_verdict(void) {
     if (!g_probe_dcmd_hex) return "ok";
     static unsigned char buf[MAX_LINE];
     int len = from_hex(g_probe_hex, buf, sizeof(buf));
-    unsigned dcmd = (unsigned)strtoul(g_probe_dcmd_hex, NULL, 16);
     int fd = dev_open(g_path);
     if (g_stuck) return "hang";          /* the open itself was held by the driver */
     if (fd < 0) return "crash";          /* device gone: server died servicing the path */
     uint64_t to = 500000000ull;
     call_begin();
     TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &to, NULL);
-    int rc = devctl(fd, (int)dcmd, buf, len < 0 ? 0 : len, NULL);
+    int rc = pf_request(fd, g_probe_dcmd_hex, buf, len < 0 ? 0 : (size_t)len, sizeof(buf), NULL);
     call_end();
     dev_close(fd);
     if (g_stuck) return "hang";          /* received and never answered */
@@ -284,6 +371,7 @@ int main(int argc, char **argv) {
     int respawn_every = (argc >= 7) ? atoi(argv[6]) : 1;
     for (int i = 0; i < MAX_SLOTS; i++) g_fd[i] = -1;
 
+    helper_start();            /* before any thread and any connection to the driver */
     pthread_t watcher;
     if (pthread_create(&watcher, NULL, stuck_watch, NULL) != 0) {
         printf("AGENT_ERROR no watcher thread\n"); return 1;
@@ -308,11 +396,15 @@ int main(int argc, char **argv) {
         if (line[0] == '.' ) {                 /* end of one sequence */
             int sig = 0;
             const char *verdict;
-            if (g_stuck) verdict = "hang";          /* an op of the sequence was held */
+            /* an op of the sequence was held: a hang, unless the driver went
+             * on answering a new client the whole time ("held": that client
+             * waits by design; counted, not a finding) */
+            if (g_stuck) verdict = g_held_serving ? "held" : "hang";
             else if (!driver_alive(&sig)) verdict = "crash";
             else {
                 verdict = probe_verdict();         /* may trip a deferred fault */
-                if (!driver_alive(&sig) && strcmp(verdict, "hang") != 0) verdict = "crash";
+                if (g_stuck && g_held_serving) verdict = "held";
+                else if (!driver_alive(&sig) && strcmp(verdict, "hang") != 0) verdict = "crash";
             }
             int was_stuck = g_stuck;
             unsigned raw = 0;

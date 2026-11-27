@@ -1,5 +1,7 @@
 {
   "name": "logbuf_rm_twin",
+  "origin": "clean twin",
+  "licence": "Apache-2.0",
   "header": "drivers/logbuf_rm/logbuf_msg.h",
   "device_path": "/dev/logbuf",
   "seeds": "drivers/logbuf_rm/seeds.json",

@@ -1,5 +1,7 @@
 {
   "name": "sensor_rm",
+  "origin": "planted",
+  "licence": "Apache-2.0",
   "header": "drivers/sensor_rm/sensor_msg.h",
   "device_path": "/dev/sensor",
   "seeds": "drivers/sensor_rm/seeds.json",
@@ -12,7 +14,7 @@
   "bystander_b": "sensor_rm_noasan",
   "guard": {"build": "make -C drivers guarded GUARD_H={guard_h}", "binary": "sensor_rm_p1_guarded"},
   "watchdog": {"period_ms": 10, "deadline_ms": 20, "max_miss": 3},
-  "budget": {"period_us": 1000, "max_missed_per_message": 50},
+  "budget": {"period_us": 1000, "max_missed_per_message": 5},
   "secpol": {
     "attach_path": "/dev/pf_sensor",
     "control_path": "/dev/pf_sensor_b",

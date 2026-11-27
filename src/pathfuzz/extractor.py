@@ -46,6 +46,48 @@ def strip_comments(source: str) -> str:
     return source
 
 
+_MODE_TYPEDEF = re.compile(
+    r"typedef\s+((?:(?:unsigned|signed|int|char|short|long)\s+)+)(\w+)\s*"
+    r"__attribute__\s*\(\(\s*_*mode_*\s*\(\s*_*([A-Za-z]+?)_*\s*\)\s*\)\)\s*;")
+_MODE_BASE = {"QI": "char", "HI": "short", "SI": "int", "DI": "long long"}
+
+
+def neutralise_gnu(source: str) -> str:
+    """Make compiler output readable for the parser without losing widths.
+
+    The SDP declares its sized integers as `typedef unsigned int X
+    __attribute__((__mode__(__HI__)));`: the mode attribute, not the base type,
+    gives the width. Those typedefs are rewritten to the plain type of that
+    width; every other `__attribute__((...))` is removed."""
+    def mode(m):
+        base = _MODE_BASE.get(m.group(3).upper())
+        if base is None:
+            return m.group(0)
+        sign = "unsigned " if "unsigned" in m.group(1) else ""
+        return f"typedef {sign}{base} {m.group(2)};"
+    source = _MODE_TYPEDEF.sub(mode, source)
+    out, i = [], 0
+    while True:
+        j = source.find("__attribute__", i)
+        if j < 0:
+            out.append(source[i:])
+            break
+        out.append(source[i:j])
+        k = j + len("__attribute__")
+        while k < len(source) and source[k].isspace():
+            k += 1
+        if k < len(source) and source[k] == "(":
+            depth = 0
+            while k < len(source):
+                depth += source[k] == "("
+                depth -= source[k] == ")"
+                k += 1
+                if depth == 0:
+                    break
+        i = k
+    return "".join(out)
+
+
 # A small prelude so a self-contained header that uses the usual fixed-width
 # and QNX-ish integer type names parses without the system headers present.
 # These are only *names* for the parser; the real widths come from the SDP
@@ -107,9 +149,17 @@ class MessageField:
     # (a length/offset/count that refers to a later payload field). None if
     # no relationship was inferred.
     describes_index: Optional[int] = None
+    # A member that is itself a struct or a union: agg is "struct" / "union"
+    # and `members` holds its fields (layout.py flattens them to C access
+    # paths such as `hdr.len` or `u.std.mask`). anonymous = C11 anonymous
+    # member, reached without a name.
+    agg: str = ""
+    members: Optional[list] = None
+    anonymous: bool = False
+    bits: Optional[int] = None        # bit-field width; not laid out (reported)
 
     def as_dict(self) -> dict:
-        return {
+        d = {
             "name": self.name,
             "type": self.type_name,
             "role": self.role.value,
@@ -118,12 +168,19 @@ class MessageField:
             "is_pointer": self.is_pointer,
             "describes_index": self.describes_index,
         }
+        if self.agg:
+            d["agg"] = self.agg
+            d["members"] = [m.as_dict() for m in (self.members or [])]
+        if self.bits is not None:
+            d["bits"] = self.bits
+        return d
 
 
 @dataclass
 class MessageFormat:
     name: str
     fields: list[MessageField] = dc_field(default_factory=list)
+    is_union: bool = False            # a top-level union: every field at offset 0
 
     @property
     def length_fields(self) -> list[MessageField]:
@@ -134,39 +191,40 @@ class MessageFormat:
         return [f for f in self.fields if f.role is Role.OFFSET]
 
     def as_dict(self) -> dict:
-        return {"name": self.name, "fields": [f.as_dict() for f in self.fields]}
+        d = {"name": self.name, "fields": [f.as_dict() for f in self.fields]}
+        if self.is_union:
+            d["is_union"] = True
+        return d
 
 
-def _type_name(node) -> tuple[str, bool, bool, Optional[int]]:
-    """Return (type_name, is_pointer, is_array, array_len) for a declaration's type."""
-    is_pointer = False
-    is_array = False
-    array_len = None
+_BASE_WORDS = ("char", "short", "int", "long", "signed", "unsigned", "float", "double",
+               "_Bool", "void", "__int128")
 
-    t = node
-    # Unwrap one level of array or pointer for classification.
-    if isinstance(t, c_ast.ArrayDecl):
-        is_array = True
-        if isinstance(t.dim, c_ast.Constant):
-            try:
-                array_len = int(t.dim.value, 0)
-            except ValueError:
-                array_len = None
-        t = t.type
-    if isinstance(t, c_ast.PtrDecl):
-        is_pointer = True
-        t = t.type
 
-    name = "?"
-    if isinstance(t, c_ast.TypeDecl):
-        inner = t.type
-        if isinstance(inner, c_ast.IdentifierType):
-            name = " ".join(inner.names)
-        elif isinstance(inner, c_ast.Struct):
-            name = f"struct {inner.name or '<anon>'}"
-        elif isinstance(inner, c_ast.Union):
-            name = f"union {inner.name or '<anon>'}"
-    return name, is_pointer, is_array, array_len
+def canonical_type(names) -> str:
+    """One spelling per C base type: `long unsigned int` -> `unsigned long`."""
+    if isinstance(names, str):
+        names = names.split()
+    w = list(names)
+    if not w or any(x not in _BASE_WORDS for x in w):
+        return " ".join(w)
+    uns = "unsigned" in w
+    longs = w.count("long")
+    if "char" in w:
+        return "unsigned char" if uns else ("signed char" if "signed" in w else "char")
+    if "short" in w:
+        base = "short"
+    elif "double" in w:
+        return "long double" if longs else "double"
+    elif "float" in w or "_Bool" in w or "void" in w or "__int128" in w:
+        return " ".join(x for x in w if x not in ("signed",))
+    elif longs >= 2:
+        base = "long long"
+    elif longs == 1:
+        base = "long"
+    else:
+        base = "int"
+    return ("unsigned " + base) if uns else base
 
 
 def _classify(name: str, type_name: str, is_pointer: bool, is_array: bool) -> Role:
@@ -198,68 +256,214 @@ def _infer_relationships(fields: list[MessageField]) -> None:
                 f.describes_index = later[0]
 
 
+def _const_int(node) -> Optional[int]:
+    """Array dimension: a constant, or a small constant expression."""
+    if node is None:
+        return None
+    if isinstance(node, c_ast.Constant):
+        try:
+            return int(node.value.rstrip("uUlL"), 0)
+        except ValueError:
+            return None
+    if isinstance(node, c_ast.BinaryOp):
+        l, r = _const_int(node.left), _const_int(node.right)
+        if l is None or r is None:
+            return None
+        try:
+            return {"+": l + r, "-": l - r, "*": l * r, "/": l // r if r else None,
+                    "<<": l << r, ">>": l >> r}.get(node.op)
+        except (ValueError, OverflowError):
+            return None
+    if isinstance(node, c_ast.UnaryOp) and node.op == "-":
+        v = _const_int(node.expr)
+        return None if v is None else -v
+    return None
+
+
 class _StructCollector(c_ast.NodeVisitor):
-    def __init__(self) -> None:
+    """Collects every struct / union defined at file scope as a message format.
+
+    Typedef chains are followed (`can_id_t` -> `uint32_t` -> `unsigned int`),
+    so a header preprocessed together with the system headers resolves to base
+    types whose sizes are known. Members that are structs or unions keep their
+    structure (`MessageField.members`). With `only_file`, formats are kept only
+    when their definition comes from a file whose name ends with it (the
+    preprocessor's line markers say which), so the system structs of a
+    non-guarded header are parsed but not listed."""
+
+    def __init__(self, only_file: Optional[str] = None) -> None:
         self.formats: list[MessageFormat] = []
         self._seen: set[str] = set()
+        self._typedefs: dict = {}        # name -> type node
+        self._tags: dict = {}            # ("struct"|"union", tag) -> node with decls
+        self.only_file = only_file
 
-    def _handle_struct(self, name: Optional[str], struct: c_ast.Struct) -> None:
-        if struct.decls is None:
+    # -- type resolution ---------------------------------------------------
+    def _agg_node(self, inner):
+        """A Struct/Union node with a body, following a bare tag reference."""
+        kind = "union" if isinstance(inner, c_ast.Union) else "struct"
+        if inner.decls is None and inner.name:
+            inner = self._tags.get((kind, inner.name), inner)
+        return kind, inner
+
+    def _resolve(self, t, depth: int = 0):
+        """(type_name, agg kind or "", agg node or None) for a TypeDecl's inner type."""
+        if isinstance(t, c_ast.IdentifierType):
+            name = " ".join(t.names)
+            if len(t.names) == 1 and name in self._typedefs and depth < 32:
+                td = self._typedefs[name]
+                if isinstance(td, c_ast.TypeDecl):
+                    return self._resolve(td.type, depth + 1)
+                if isinstance(td, c_ast.PtrDecl):
+                    return "pointer", "", None
+                return name, "", None           # typedef of an array / function: opaque
+            return canonical_type(t.names), "", None
+        if isinstance(t, (c_ast.Struct, c_ast.Union)):
+            kind, node = self._agg_node(t)
+            return f"{kind} {t.name or '<anon>'}", kind, node
+        if isinstance(t, c_ast.Enum):
+            return "int", "", None              # an enum is an int on this ABI
+        return "?", "", None
+
+    def _field(self, decl: c_ast.Decl) -> MessageField:
+        t = decl.type
+        is_array, array_len, is_pointer = False, None, False
+        dims = 1
+        while isinstance(t, c_ast.ArrayDecl):   # a[2][3] -> 6 elements
+            is_array = True
+            n = _const_int(t.dim)
+            dims = dims * n if (n is not None and dims is not None) else None
+            t = t.type
+        if is_array:
+            array_len = dims
+        if isinstance(t, c_ast.PtrDecl):
+            is_pointer = True
+        name, agg, node = ("?", "", None)
+        if isinstance(t, (c_ast.Struct, c_ast.Union)):      # C11 anonymous member
+            name, agg, node = self._resolve(t)
+        elif isinstance(t, c_ast.TypeDecl):
+            name, agg, node = self._resolve(t.type)
+            if name == "pointer":
+                is_pointer, name = True, "?"
+        elif is_pointer:
+            inner = t.type
+            if isinstance(inner, c_ast.TypeDecl):
+                name = self._resolve(inner.type)[0]
+        bits = _const_int(decl.bitsize) if decl.bitsize is not None else None
+        fname = decl.name or "<unnamed>"
+        f = MessageField(name=fname, type_name=name,
+                         role=_classify(decl.name or "", name, is_pointer, is_array),
+                         is_array=is_array, array_len=array_len, is_pointer=is_pointer,
+                         bits=bits)
+        if agg and not is_pointer:
+            f.agg = agg
+            f.anonymous = decl.name is None
+            f.members = [self._field(d) for d in (node.decls or [])
+                         if isinstance(d, c_ast.Decl)] if node is not None else []
+            if is_array:
+                f.role = Role.PAYLOAD            # an array of records: opaque bytes
+        return f
+
+    # -- collection --------------------------------------------------------
+    def _wanted(self, node) -> bool:
+        if not self.only_file:
+            return True
+        coord = getattr(node, "coord", None)
+        return bool(coord and coord.file and str(coord.file).endswith(self.only_file))
+
+    def _handle(self, name: Optional[str], node, origin) -> None:
+        kind = "union" if isinstance(node, c_ast.Union) else "struct"
+        if node.name and node.decls is not None:
+            self._tags.setdefault((kind, node.name), node)
+        if node.decls is None:
             return  # forward declaration, no body
-        fmt_name = name or struct.name or "<anonymous>"
-        if fmt_name in self._seen:
+        fmt_name = name or node.name or "<anonymous>"
+        if fmt_name in self._seen or not self._wanted(origin):
             return
         self._seen.add(fmt_name)
-        fmt = MessageFormat(name=fmt_name)
-        for decl in struct.decls:
-            if not isinstance(decl, c_ast.Decl):
-                continue
-            type_name, is_ptr, is_arr, arr_len = _type_name(decl.type)
-            role = _classify(decl.name or "", type_name, is_ptr, is_arr)
-            fmt.fields.append(
-                MessageField(
-                    name=decl.name or "<unnamed>",
-                    type_name=type_name,
-                    role=role,
-                    is_array=is_arr,
-                    array_len=arr_len,
-                    is_pointer=is_ptr,
-                )
-            )
+        fmt = MessageFormat(name=fmt_name, is_union=(kind == "union"))
+        for decl in node.decls:
+            if isinstance(decl, c_ast.Decl):
+                fmt.fields.append(self._field(decl))
         _infer_relationships(fmt.fields)
         self.formats.append(fmt)
 
+    def _note_tags(self, t) -> None:
+        """Remember tagged struct/union bodies declared inside another type."""
+        for _, child in (t.children() if t is not None else []):
+            if isinstance(child, (c_ast.Struct, c_ast.Union)) and child.name \
+                    and child.decls is not None:
+                kind = "union" if isinstance(child, c_ast.Union) else "struct"
+                self._tags.setdefault((kind, child.name), child)
+            self._note_tags(child)
+
     def visit_Typedef(self, node: c_ast.Typedef) -> None:
-        # typedef struct {...} name_t;  -> record under the typedef name.
+        self._typedefs[node.name] = node.type
+        self._note_tags(node.type)
         t = node.type
-        if isinstance(t, c_ast.TypeDecl) and isinstance(t.type, c_ast.Struct):
-            self._handle_struct(node.name, t.type)
+        if isinstance(t, c_ast.TypeDecl) and isinstance(t.type, (c_ast.Struct, c_ast.Union)):
+            inner = t.type
+            if inner.decls is not None:
+                # typedef struct {...} name_t;  -> the typedef name; a tagged
+                # struct is listed under its tag (as `struct tag {...};` is)
+                self._handle(inner.name or node.name, inner, node)
             return  # do not recurse into the struct (avoids an anon duplicate)
 
     def visit_Decl(self, node: c_ast.Decl) -> None:
         # struct Name {...};  (no declarator)  -> record under the struct tag.
         t = node.type
-        if isinstance(t, c_ast.Struct):
-            self._handle_struct(node.name, t)
+        if isinstance(t, (c_ast.Struct, c_ast.Union)):
+            self._note_tags(t)
+            self._handle(node.name, t, node)
             return
+        self._note_tags(t)
 
 
-def extract_formats(source: str, add_prelude: bool = True) -> list[MessageFormat]:
+def extract_formats(source: str, add_prelude: bool = True,
+                    only_file: Optional[str] = None) -> list[MessageFormat]:
     """Parse preprocessed C `source` and return the message formats it defines.
 
     `source` must be already preprocessed (no `#include`, no macros). For real
-    QNX headers, run `qcc -E` with the SDP include paths first. For self-contained
-    headers, `add_prelude=True` supplies the common fixed-width typedefs.
+    QNX headers, run `qcc -E` with the SDP include paths first
+    (build/extract_header.sh). For self-contained headers, `add_prelude=True`
+    supplies the common fixed-width typedefs. `only_file` keeps the formats
+    defined in that file (by the preprocessor's line markers) and drops those
+    of the headers it includes.
     """
-    source = strip_comments(source)
+    source = neutralise_gnu(strip_comments(source))
     text = (DEFAULT_PRELUDE + "\n" + source) if add_prelude else source
     parser = c_parser.CParser()
     ast = parser.parse(text, filename="<header>")
-    collector = _StructCollector()
+    collector = _StructCollector(only_file=only_file)
     collector.visit(ast)
     return collector.formats
 
 
-def extract_from_file(path: str, add_prelude: bool = True) -> list[MessageFormat]:
+def unlabelled_scalars(formats: list[MessageFormat]) -> list[str]:
+    """`format.field` of every integer field the name heuristic left as a plain
+    scalar: candidates for a `"roles"` entry in target.json (a length called
+    `extent` is one)."""
+    out = []
+
+    def walk(prefix, fields):
+        for f in fields:
+            path = prefix if f.anonymous else (f"{prefix}.{f.name}" if prefix else f.name)
+            if f.agg and not f.is_array:
+                walk(path, f.members or [])
+            elif f.role is Role.SCALAR and not f.is_pointer and f.bits is None:
+                out.append(path)
+
+    for fmt in formats:
+        mine = []
+        cur = out
+        out = mine
+        walk("", fmt.fields)
+        out = cur
+        out += [f"{fmt.name}.{p}" for p in mine]
+    return out
+
+
+def extract_from_file(path: str, add_prelude: bool = True,
+                      only_file: Optional[str] = None) -> list[MessageFormat]:
     with open(path, "r", encoding="utf-8") as fh:
-        return extract_formats(fh.read(), add_prelude=add_prelude)
+        return extract_formats(fh.read(), add_prelude=add_prelude, only_file=only_file)

@@ -23,7 +23,7 @@ class TargetSpecTests(unittest.TestCase):
         self.assertEqual(spec.driver_instrumented, "sensor_rm_p1_cov")
         self.assertTrue(spec.has_twin)
         self.assertEqual(spec.budget.period_us, 1000)
-        self.assertEqual(spec.budget.max_missed_per_message, 50)
+        self.assertEqual(spec.budget.max_missed_per_message, 5)
 
     def _write(self, d):
         fh = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)

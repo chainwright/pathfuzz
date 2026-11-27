@@ -1,0 +1,5 @@
+{
+  "_comment": "A target with no message header: seeds are op sequences in the wire form of sequence.py.",
+  "status": {"probe": true, "ops": ["R 0 8 0"]},
+  "open_close": {"ops": ["O 0 /dev/amp0", "C 0"]}
+}

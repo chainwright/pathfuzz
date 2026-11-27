@@ -109,6 +109,8 @@ class Finding:
     replay_twin: Optional[list] = None     # verdicts replaying on the clean twin
     rt_cost: Optional[dict] = None         # compact summary, see rt_cost_summary
     backtrace: Optional[list] = None       # top gdb frames (core via QNX dumper)
+    sequence: Optional[list] = None        # op lines, for a finding that is not one devctl
+    sender: Optional[str] = None           # reproducer binary that delivers such a finding
 
     @property
     def has_reproducer(self) -> bool:
@@ -214,6 +216,17 @@ def rt_cost_summary(finding_runs: list, baseline_runs: Optional[list] = None) ->
     return out
 
 
+def _tally(items) -> str:
+    """`hang ×3` instead of a Python list."""
+    out, seen = [], []
+    for x in items or []:
+        if x not in seen:
+            seen.append(x)
+    for x in seen:
+        out.append(f"{x} ×{list(items).count(x)}")
+    return ", ".join(out) or "none"
+
+
 def render_report(summaries: list[TargetSummary], findings: list[Finding],
                   meta: Optional[dict] = None,
                   negative_controls: Optional[dict] = None) -> str:
@@ -239,7 +252,7 @@ def render_report(summaries: list[TargetSummary], findings: list[Finding],
     lines += [
         "## Targets",
         "",
-        "| target | licence | sent | findings | crash | hang | timeout | with reproducer |",
+        "| target | origin (licence) | sent | findings | driver exits | stops serving or goes silent | timeout | with reproducer |",
         "|---|---|---:|---:|---:|---:|---:|---:|",
     ]
     for s in summaries:
@@ -271,10 +284,12 @@ def render_report(summaries: list[TargetSummary], findings: list[Finding],
                      f"(`{f.min_hex}`)")
         if f.reproducer:
             lines.append(f"- reproducer: `{f.reproducer}` (one message, builds with qcc)")
+        if f.sequence:
+            lines.append("- requests: " + "; ".join(f"`{x}`" for x in f.sequence))
         if f.replay_target:
-            lines.append(f"- replays on the target: {f.replay_target}")
+            lines.append(f"- replays on the target: {_tally(f.replay_target)}")
         if f.replay_twin:
-            lines.append(f"- same message on the clean twin: {f.replay_twin}")
+            lines.append(f"- same message on the clean twin: {_tally(f.replay_twin)}")
         if f.backtrace:
             lines.append("- backtrace (core via QNX dumper, ntox86_64-gdb):")
             for fr in f.backtrace:
@@ -289,7 +304,7 @@ def render_report(summaries: list[TargetSummary], findings: list[Finding],
             lines.append(f"- real-time cost of one message: {cost}; "
                          f"max block {c.get('max_block_us')} us, "
                          f"max outage {c.get('max_outage_ms')} ms; "
-                         f"driver exits {c.get('driver_exits')}")
+                         f"driver exits: {', '.join(c.get('driver_exits') or []) or 'none'}")
             lw = (c.get("stats") or {}).get("late_wakeups")
             if lw:
                 lines.append(f"- late wake-ups of the 1 kHz client itself (woke more than 1 ms "
@@ -305,10 +320,15 @@ def write_report(path: str, text: str) -> str:
     return path
 
 
-_LICENCES = {"sensor_rm_p1_noasan": "Apache-2.0 (planted)",
-             "sensor_rm_p1": "Apache-2.0 (planted)",
-             "sensor_rm_noasan": "Apache-2.0 (clean twin)",
-             "sensor_rm": "Apache-2.0 (clean twin)"}
+# origin of the demo binaries, for runs recorded before the label was stored
+_LICENCES = {"sensor_rm_p1_noasan": "planted (Apache-2.0)",
+             "sensor_rm_p1": "planted (Apache-2.0)",
+             "sensor_rm_noasan": "clean twin (Apache-2.0)",
+             "sensor_rm": "clean twin (Apache-2.0)",
+             "logbuf_rm_p2_noasan": "planted (Apache-2.0)",
+             "logbuf_rm_noasan": "clean twin (Apache-2.0)",
+             "ring_rm_p3_noasan": "planted (Apache-2.0)",
+             "ring_rm_noasan": "clean twin (Apache-2.0)"}
 
 
 def load_results_json(path: str) -> tuple[list[TargetSummary], list[Finding], dict]:
@@ -338,7 +358,7 @@ def _load_campaign_schema(d: dict) -> tuple[list[TargetSummary], list[Finding], 
     summaries = []
     for drv, c in d.get("targets", {}).items():
         summaries.append(TargetSummary(
-            target=drv, licence=_LICENCES.get(drv, "unknown"),
+            target=drv, licence=c.get("label") or _LICENCES.get(drv, "unknown"),
             sent=c.get("sent", 0), crashes=c.get("crash", 0),
             hangs=c.get("hang", 0), timeouts=c.get("timeout", 0),
             with_reproducer=c.get("with_reproducer", 0)))
