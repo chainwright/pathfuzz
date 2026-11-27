@@ -15,10 +15,10 @@
     "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
   },
   "label": "QEMU TCG, emulated",
-  "generated_utc": "2026-11-27T06:08:31Z",
+  "generated_utc": "2026-11-27T08:07:02Z",
   "tool": {
     "name": "pathfuzz",
-    "commit": "3d9912fe0887f52cf5cc8860cf4cd6bce2e99019",
+    "commit": "5a9e936aa08acf8bd6fa20df45eb41a0f55fd861",
     "dirty": false,
     "dirty_scope": "src drivers build targets"
   },
@@ -195,6 +195,17 @@
       }
     }
   ],
+  "timing_note": {
+    "late_wakeups_per_run": {
+      "min": 392,
+      "max": 1949,
+      "median_of_row_medians": 1564.25,
+      "rows": 6
+    },
+    "ticks_per_run": 3000,
+    "share_of_ticks": "13-65 %",
+    "text": "Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on 392 to 1949 of 3000 ticks per run (13-65 % of the ticks; median of the row medians 1564.25). A missed deadline is a request that failed or took longer than 1 ms from issue to reply. A period in which the client's own loop woke more than 1 ms after its slot is counted separately (late_wakeups) and is not counted as missed: the slot was already over before a request was issued, and the driver had no part in that. The threshold is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+  },
   "bystander_table": [
     {
       "message": "finding 1 (hang)",
@@ -271,6 +282,18 @@
           "max_miss": 3
         }
       },
+      "late_wakeups": {
+        "n": 10,
+        "median": 1466.5,
+        "min": 1143,
+        "max": 1887
+      },
+      "baseline_late_wakeups": {
+        "n": 10,
+        "median": 1673,
+        "min": 1267,
+        "max": 1923
+      },
       "within_budget": false,
       "blocked": {
         "ticks": {
@@ -320,6 +343,18 @@
       },
       "outage_open_at_end_runs": 10,
       "recovery": null,
+      "late_wakeups": {
+        "n": 10,
+        "median": 520,
+        "min": 392,
+        "max": 651
+      },
+      "baseline_late_wakeups": {
+        "n": 10,
+        "median": 1662,
+        "min": 1345,
+        "max": 1867
+      },
       "within_budget": false,
       "blocked": {
         "ticks": {
@@ -387,6 +422,18 @@
           "deadline_ms": 20,
           "max_miss": 3
         }
+      },
+      "late_wakeups": {
+        "n": 10,
+        "median": 1394.5,
+        "min": 1198,
+        "max": 1949
+      },
+      "baseline_late_wakeups": {
+        "n": 10,
+        "median": 1799.5,
+        "min": 1180,
+        "max": 1947
       },
       "within_budget": true,
       "blocked": {

@@ -13,10 +13,10 @@
     "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
   },
   "label": "QEMU TCG, emulated",
-  "generated_utc": "2026-11-27T06:10:01Z",
+  "generated_utc": "2026-11-27T08:07:02Z",
   "tool": {
     "name": "pathfuzz",
-    "commit": "3d9912fe0887f52cf5cc8860cf4cd6bce2e99019",
+    "commit": "5a9e936aa08acf8bd6fa20df45eb41a0f55fd861",
     "dirty": false,
     "dirty_scope": "src drivers build targets"
   },
@@ -157,6 +157,17 @@
     ]
   },
   "findings": [],
+  "timing_note": {
+    "late_wakeups_per_run": {
+      "min": 1157,
+      "max": 1902,
+      "median_of_row_medians": 1505.5,
+      "rows": 2
+    },
+    "ticks_per_run": 3000,
+    "share_of_ticks": "39-63 %",
+    "text": "Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on 1157 to 1902 of 3000 ticks per run (39-63 % of the ticks; median of the row medians 1505.5). A missed deadline is a request that failed or took longer than 1 ms from issue to reply. A period in which the client's own loop woke more than 1 ms after its slot is counted separately (late_wakeups) and is not counted as missed: the slot was already over before a request was issued, and the driver had no part in that. The threshold is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+  },
   "bystander_table": [
     {
       "message": "valid message: ring_config",
@@ -213,6 +224,18 @@
           "deadline_ms": 20,
           "max_miss": 3
         }
+      },
+      "late_wakeups": {
+        "n": 10,
+        "median": 1486.5,
+        "min": 1158,
+        "max": 1857
+      },
+      "baseline_late_wakeups": {
+        "n": 10,
+        "median": 1524.5,
+        "min": 1157,
+        "max": 1902
       },
       "within_budget": true,
       "blocked": {
