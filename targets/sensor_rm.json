@@ -9,5 +9,7 @@
   "driver_instrumented": "sensor_rm_p1_cov",
   "confirm_buggy": "sensor_rm_p1_noasan",
   "confirm_twin": "sensor_rm_noasan",
+  "bystander_b": "sensor_rm_noasan",
+  "guard": {"build": "make -C drivers guarded GUARD_H={guard_h}", "binary": "sensor_rm_p1_guarded"},
   "budget": {"period_us": 1000, "max_missed_per_message": 50}
 }

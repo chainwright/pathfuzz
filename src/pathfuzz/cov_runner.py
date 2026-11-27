@@ -157,7 +157,7 @@ def _prepare(cfg: CovConfig, log=print):
 
 def _seed_sequences_and_mutators(cfg, layouts, dcmds):
     raw = {k: v for k, v in json.load(open(cfg.seeds)).items() if not k.startswith("_")}
-    seeds, fmuts = [], []
+    seeds, fmuts, named = [], [], []
     probe = None
     for name, spec in raw.items():
         vals = {k: (bytes.fromhex(v) if isinstance(v, str) else v)
@@ -165,17 +165,29 @@ def _seed_sequences_and_mutators(cfg, layouts, dcmds):
         dcmd = dcmds[spec["dcmd"]]
         data = layouts[name].pack(vals)
         seeds.append(Sequence([Op("D", 0, dcmd=dcmd, data=data)]))
+        named.append((name, dcmd, data))
         fmuts.append(Mutator(layouts[name], vals, dcmd=dcmd))
         if spec.get("probe"):
             probe = (dcmd, data.hex())
     if probe is None:                      # fall back to the first seed as the probe
         s = next(iter(raw.values()))
         probe = (dcmds[s["dcmd"]], seeds[0].ops[0].data.hex())
-    return seeds, fmuts, probe
+    return seeds, fmuts, probe, named
 
 
-def main(argv=None) -> int:
-    import argparse, random
+@dataclass
+class CampaignRun:
+    """What a live campaign leaves behind for the later steps (harden, accept)."""
+    result: dict
+    run_dir: str
+    cfg: CovConfig
+    layouts: dict
+    dcmds: dict
+    seeds: list            # [(format name, dcmd, valid message bytes)]
+
+
+def _parse_args(argv):
+    import argparse
     ap = argparse.ArgumentParser(prog="pathfuzz-cov")
     ap.add_argument("--execs", type=int, default=400)
     ap.add_argument("--seconds", type=float, default=0.0, help="stop after S seconds if >0")
@@ -185,15 +197,22 @@ def main(argv=None) -> int:
     ap.add_argument("--target", help="a target.json (see targetspec.py); default: the planted driver")
     ap.add_argument("--rt-runs", type=int, default=3,
                     help="repeats for the bystander real-time cost (>=10 for a measurement)")
-    args = ap.parse_args(argv)
+    return ap.parse_args(argv)
 
+
+def run_campaign(args, log=print) -> CampaignRun:
+    """Coverage-guided loop -> minimise/reproduce/attribute/price every distinct
+    finding -> results.json + results.md + report.html in runs/cov_<stamp>/."""
+    import random
     if args.target:
         from .targetspec import load_target
         cfg = CovConfig.from_spec(load_target(args.target, REPO))
     else:
         cfg = CovConfig()
     layouts, dcmds = _prepare(cfg)
-    seeds, fmuts, (probe_dcmd, probe_hex) = _seed_sequences_and_mutators(cfg, layouts, dcmds)
+    seeds, fmuts, (probe_dcmd, probe_hex), named = \
+        _seed_sequences_and_mutators(cfg, layouts, dcmds)
+    fmt_of = {dcmd: name for name, dcmd, _ in named}
 
     agent = GuestAgent(cfg.driver, cfg.path, probe_dcmd, probe_hex,
                        respawn_every=args.respawn_every)
@@ -230,7 +249,7 @@ def main(argv=None) -> int:
             if key in seen:
                 continue
             seen.add(key)
-            distinct.append(Message("sensor_config", op.dcmd, bytes(op.data),
+            distinct.append(Message(fmt_of.get(op.dcmd, "unknown"), op.dcmd, bytes(op.data),
                                     "coverage-guided finding"))
     # phase 1 (cheap): confirm + minimise each distinct raw finding, dedup by the
     # minimised bytes so the many crashes that collapse to one bug cost one price.
@@ -304,10 +323,25 @@ def main(argv=None) -> int:
                           for s in summaries},
               "negative_controls": negatives,
               "findings": [f.__dict__ for f in uniq]}
+    # Snapshot the attributed source line into the result, so the report does
+    # not depend on the source file staying unchanged after the run.
+    from . import html_report
+    for fd in result["findings"]:
+        site = html_report.source_site(fd.get("backtrace"))
+        if site:
+            ex = html_report.source_excerpt(REPO, site[0], site[1])
+            fd["source"] = {"file": site[0], "line": site[1], "function": site[2],
+                            "excerpt": ex}
     with open(os.path.join(run_dir, "results.json"), "w") as fh:
         json.dump(result, fh, indent=2)
-    print(json.dumps(meta, indent=2))
-    print(f"distinct findings: {len(uniq)}; report -> {os.path.relpath(run_dir, REPO)}")
+    html_report.write_html(os.path.join(run_dir, "report.html"), result, repo=REPO)
+    log(json.dumps(meta, indent=2))
+    log(f"distinct findings: {len(uniq)}; report -> {os.path.relpath(run_dir, REPO)}")
+    return CampaignRun(result, run_dir, cfg, layouts, dcmds, named)
+
+
+def main(argv=None) -> int:
+    run_campaign(_parse_args(argv))
     return 0
 
 

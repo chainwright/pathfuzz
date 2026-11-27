@@ -238,6 +238,7 @@ def render_strip(lanes: list, event_ns: Optional[int] = None, width: int = 96,
     out = []
     n = max(len(l.ticks) for l in lanes)
     per = max(1, -(-n // width))
+    width = -(-n // per)                 # no empty columns past the last tick
     if event_ns is not None:
         k = lanes[0].index_at(event_ns)
         out.append(_marker(None if k is None else k // per, width))

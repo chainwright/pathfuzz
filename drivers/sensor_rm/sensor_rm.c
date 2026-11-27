@@ -154,11 +154,26 @@ static int sensor_read_io(resmgr_context_t *ctp, io_read_t *msg,
     return _RESMGR_NPARTS(1);
 }
 
+/* Opt-in guard hook (harden-and-prove). Built with -DPF_GUARD_H='"<path>"', the
+ * driver includes a Pathfuzz-generated pf_guard.h and validates each devctl
+ * payload before any handler reads it. Without the macro nothing changes. This
+ * is how the tool proves an emitted guard on the planted build: same source,
+ * same defect, plus the generated checks. */
+#ifdef PF_GUARD_H
+#include PF_GUARD_H
+#endif
+
 static int sensor_devctl(resmgr_context_t *ctp, io_devctl_t *msg,
                          RESMGR_OCB_T *ocb) {
     int status = iofunc_devctl_default(ctp, msg, ocb);
     if (status != _RESMGR_DEFAULT)
         return status;
+#ifdef PF_GUARD_H
+    status = pf_guard_devctl((unsigned)msg->i.dcmd, _DEVCTL_DATA(msg->i),
+                             payload_received(ctp));
+    if (status != EOK)
+        return status;
+#endif
     switch (msg->i.dcmd) {
     case DCMD_SENSOR_CONFIG: return do_config(ctp, msg);
     case DCMD_SENSOR_READ:   return do_read(ctp, msg);

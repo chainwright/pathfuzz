@@ -88,6 +88,12 @@ class StripTests(unittest.TestCase):
         self.assertIn("v", s)                             # event marker row
         self.assertNotIn("\x1b[", s)
 
+    def test_no_phantom_columns_past_the_last_tick(self):
+        out_to_end = self.t.parse_ticklog(make_log("A", fail=range(1000, 3000)))
+        s = self.t.render_strip([out_to_end], event_ns=self.ev, width=96, color=False)
+        row = next(ln for ln in s.splitlines() if ln.startswith("A")).split("|")[1]
+        self.assertTrue(row.endswith("X"))
+
     def test_colour_strip_uses_ansi(self):
         s = self.t.render_strip([self.a], event_ns=self.ev, width=60, color=True)
         self.assertIn("\x1b[", s)

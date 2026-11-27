@@ -18,6 +18,8 @@ Minimal example (our planted driver), `targets/sensor_rm.json`:
       "driver_instrumented": "sensor_rm_p1_cov",
       "confirm_buggy": "sensor_rm_p1_noasan",
       "confirm_twin": "sensor_rm_noasan",
+      "guard": {"build": "make -C drivers guarded GUARD_H={guard_h}",
+                "binary": "sensor_rm_p1_guarded"},
       "budget": {"period_us": 1000, "max_missed_per_message": 50}
     }
 
@@ -60,6 +62,13 @@ class TargetSpec:
     read_only: bool = False           # restrict to safe paths (stock SDP targets)
     budget: Budget = dc_field(default_factory=Budget)
     private_findings: bool = False    # report counts only; disclose privately
+    # harden-and-prove (source targets only): how to rebuild the driver with a
+    # generated guard header ({guard_h} = its absolute path) and the binary name.
+    guard_build: str = ""
+    guard_binary: str = ""
+    # lane B of the timeline: an independent healthy driver binary (served on
+    # its own path); defaults to the clean twin.
+    bystander_b: str = ""
 
     @property
     def has_twin(self) -> bool:
@@ -89,7 +98,10 @@ def load_target(path: str, repo: str) -> TargetSpec:
         launch=d.get("launch"), read_only=d.get("read_only", False),
         budget=Budget(period_us=b.get("period_us", 1000),
                       max_missed_per_message=b.get("max_missed_per_message", 50)),
-        private_findings=d.get("private_findings", False))
+        private_findings=d.get("private_findings", False),
+        guard_build=(d.get("guard") or {}).get("build", ""),
+        guard_binary=(d.get("guard") or {}).get("binary", ""),
+        bystander_b=d.get("bystander_b", "") or d.get("confirm_twin", ""))
 
     if spec.instrument and not spec.driver_instrumented:
         raise ValueError("instrumented target needs 'driver_instrumented'")
