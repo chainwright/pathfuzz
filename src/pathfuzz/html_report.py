@@ -306,6 +306,8 @@ def _bystander_table(result: dict, label: str, budget: Optional[int]) -> str:
         _, blk = cost_cell(c, "max_block_us")
         om, orng = cost_cell(c, "max_outage_ms")
         ex = c.get("excess_missed_median")
+        lw = (c.get("stats") or {}).get("late_wakeups")
+        late = (f"{lw['median']} ({lw['min']}–{lw['max']})" if lw else "not recorded")
         verdict = ""
         if budget is not None:
             if ex is None:
@@ -319,14 +321,17 @@ def _bystander_table(result: dict, label: str, budget: Optional[int]) -> str:
             f'<td class=n>{esc(c.get("runs"))}</td><td class=n>{_med(mm)}</td>'
             f'<td class=n>{esc(mr)}</td><td class=n>{_med(bm)}</td><td class=n>{esc(br)}</td>'
             f'<td class=n>{esc(ex) if ex is not None else "–"}</td>'
-            f'<td class=n>{esc(blk)}</td><td class=n>{esc(orng)}</td>{verdict}</tr>')
+            f'<td class=n>{esc(blk)}</td><td class=n>{esc(orng)}</td>'
+            f'<td class=n>{esc(late)}</td>{verdict}</tr>')
     if not rows:
         return ('<p class="small">No bystander cost was measured in this run '
                 '(no finding to price).</p>')
     head = ('<tr><th>one message</th><th class=n>runs</th><th class=n>missed deadlines, median</th>'
             '<th class=n>range</th><th class=n>quiet baseline, median</th><th class=n>range</th>'
             '<th class=n>excess (median)</th><th class=n>longest block, µs</th>'
-            '<th class=n>outage, ms</th>' + ("<th>budget</th>" if budget is not None else "") +
+            '<th class=n>outage, ms</th>'
+            '<th class=n>ticks the client woke late, median (range)</th>'
+            + ("<th>budget</th>" if budget is not None else "") +
             "</tr>")
     return ("<table>" + head + "".join(rows) +
             f"<caption>{esc(label)}. A healthy 1 kHz SCHED_FIFO client shares the system and "
@@ -334,7 +339,13 @@ def _bystander_table(result: dict, label: str, budget: Optional[int]) -> str:
             "a request that failed or took longer than 1 ms from issue to reply. The quiet "
             "baseline is the same run with no message delivered — under emulation it is not "
             "zero, so the excess over the baseline is the cost charged to the message. "
-            "Absolute milliseconds will differ on hardware.</caption></table>")
+            "Absolute milliseconds will differ on hardware. "
+            + esc(_timing_text(result)) + "</caption></table>")
+
+
+def _timing_text(result: dict) -> str:
+    from .accept import timing_note
+    return timing_note(result)["text"]
 
 
 def _tally(items) -> str:

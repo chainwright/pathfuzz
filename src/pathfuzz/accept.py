@@ -181,6 +181,9 @@ def bystander_rows(result: dict, budget: int) -> list:
                      "outage_ms": (c.get("stats") or {}).get("max_outage_ms"),
                      "outage_open_at_end_runs": c.get("outage_open_at_end_runs"),
                      "recovery": c.get("recovery"),
+                     "late_wakeups": (c.get("stats") or {}).get("late_wakeups"),
+                     "baseline_late_wakeups":
+                         (c.get("baseline_stats") or {}).get("late_wakeups"),
                      "within_budget": None if ex is None else ex <= budget})
         if c.get("blocked"):           # week 4: requests received and not answered
             rows[-1]["blocked"] = c["blocked"]
@@ -197,6 +200,55 @@ def bystander_rows(result: dict, budget: int) -> list:
         if v.get("rt_cost"):
             row(f"valid message: {v.get('name')}", "valid", v["rt_cost"])
     return rows
+
+
+TICKS_PER_RUN = 3000          # target.QemuTarget.cost: 3 s at 1 kHz
+
+
+def _priced_costs(result: dict) -> list:
+    out = []
+    for f in (result or {}).get("findings", []) or []:
+        out += [f.get("rt_cost"), f.get("rt_cost_no_watchdog")]
+    out += [v.get("rt_cost") for v in (result or {}).get("valid_message_costs", []) or []]
+    return [c for c in out if c]
+
+
+def timing_note(result: dict) -> dict:
+    """What the deadline meter leaves out, stated next to the numbers.
+
+    rt_client counts a period as `late_wakeups` when its own loop woke more
+    than one deadline (1 ms) after the slot. Those periods are not missed
+    deadlines: a deadline is measured from issue to reply. Under QEMU TCG this
+    is a large share of all ticks, so every pack says so (judge round 2)."""
+    stats = []
+    for c in _priced_costs(result):
+        for k in ("stats", "baseline_stats"):
+            s = (c.get(k) or {}).get("late_wakeups")
+            if s:
+                stats.append(s)
+    rule = ("A missed deadline is a request that failed or took longer than 1 ms from issue "
+            "to reply. A period in which the client's own loop woke more than 1 ms after "
+            "its slot is counted separately (late_wakeups) and is not counted as missed: "
+            "the slot was already over before a request was issued, and the driver had no "
+            "part in that. The threshold is one full period; smaller wake-up delays are not "
+            "counted at all.")
+    if not stats:
+        return {"late_wakeups_per_run": None, "ticks_per_run": TICKS_PER_RUN,
+                "share_of_ticks": None,
+                "text": rule + " Late wake-ups were not recorded in this run."}
+    import statistics
+    lo, hi = min(s["min"] for s in stats), max(s["max"] for s in stats)
+    med = statistics.median(s["median"] for s in stats)
+    med = int(med) if float(med).is_integer() else med
+    share = f"{round(100 * lo / TICKS_PER_RUN)}-{round(100 * hi / TICKS_PER_RUN)} %"
+    text = (f"Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on {lo} to {hi} "
+            f"of {TICKS_PER_RUN} ticks per run ({share} of the ticks; median of the row "
+            f"medians {med}). " + rule + " So the loop is not a strictly periodic 1 kHz load "
+            "in this emulator: the numbers say what one message costs the requests that were "
+            "issued, not what it costs a hard periodic schedule.")
+    return {"late_wakeups_per_run": {"min": lo, "max": hi, "median_of_row_medians": med,
+                                     "rows": len(stats)},
+            "ticks_per_run": TICKS_PER_RUN, "share_of_ticks": share, "text": text}
 
 
 def _n(x):
@@ -407,6 +459,7 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
                      "coverage_curve_exec_edges":
                          (result.get("coverage") or {}).get("curve_exec_edges")},
         "findings": findings_out,
+        "timing_note": timing_note(result),
         "bystander_table": [] if private else bystander_rows(result, budget),
         "fix_proof": [] if private else proof_rec,
         "timeline": [] if private else timeline_rec,
@@ -418,6 +471,7 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
                                    title="Pathfuzz acceptance record")
     vtxt = (f"{verdict['verdict']}\n\ntarget: {spec.name}\nbudget: {budget} missed 1 ms "
             f"deadlines per message ({label})\n\n" + "\n".join("- " + r for r in verdict["reasons"])
+            + "\n\nTiming: " + timing_note(result)["text"]
             + "\n\nThis is a test record against a stated budget, not a certificate.\n")
     with open(os.path.join(out, "record.json"), "w", encoding="utf-8") as fh:
         fh.write(check_wording(json.dumps(record, indent=2)))

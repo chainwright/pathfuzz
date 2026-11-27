@@ -290,6 +290,11 @@ def render_report(summaries: list[TargetSummary], findings: list[Finding],
                          f"max block {c.get('max_block_us')} us, "
                          f"max outage {c.get('max_outage_ms')} ms; "
                          f"driver exits {c.get('driver_exits')}")
+            lw = (c.get("stats") or {}).get("late_wakeups")
+            if lw:
+                lines.append(f"- late wake-ups of the 1 kHz client itself (woke more than 1 ms "
+                             f"after its slot; not counted as missed deadlines): median "
+                             f"{lw['median']} of 3000 ticks per run (range {lw['min']}-{lw['max']})")
         lines.append("")
     return "\n".join(lines) + "\n"
 

@@ -1,6 +1,8 @@
 #!/bin/sh
-# Runs the README "Try the part that needs no SDK" block verbatim from a fresh
-# clone and checks each command succeeds and prints what the README promises.
+# Runs the same kinds of commands as the README no-SDK block (extract, dry-run,
+# report, HTML report, offline accept for every committed pack, timeline) from
+# a fresh clone and checks their output. Not the block verbatim: it renders
+# more runs and writes to /tmp.
 # No SDK, no QEMU, no network: only Python 3 + pycparser. CI runs this on every
 # push (.github/workflows/ci.yml), so the first-minute path can never silently
 # rot again (judge P0 #3).

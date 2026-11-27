@@ -25,7 +25,7 @@ from typing import Optional
 from .campaign import Message
 from .engine import AgentResult, AgentTransport, CovLoop
 from .extractor import extract_from_file
-from .layout import compute_layout, eval_dcmd, parse_dcmd_defs
+from .layout import compute_layout, eval_dcmd, layout_check_source, parse_dcmd_defs
 from .mutator import Mutator
 from .sequence import Op, Sequence, SequenceMutator
 from .target import GUEST_DIR, GUEST_SH, REPO, QemuTarget
@@ -111,6 +111,7 @@ class CovConfig:
     name_label: str = "Apache-2.0 (planted)"
     private_findings: bool = False
     watchdog: Optional[str] = None         # "period:deadline:max_miss" (pf_watchdog) or None
+    layout_check: Optional[dict] = None    # set by _prepare once qcc accepted the layout
 
     @classmethod
     def from_spec(cls, spec) -> "CovConfig":
@@ -126,6 +127,20 @@ class CovConfig:
             watchdog=spec.watchdog.arg() if spec.watchdog else None)
 
 
+def layout_check(ext_dir: str, header: str, layouts: dict, dcmds: dict, dcmd_macros: dict,
+                 include_dirs=()) -> dict:
+    """Compile the generated `_Static_assert` file with the target compiler.
+    Raises when a computed size, offset or devctl code differs from qcc's."""
+    chk = os.path.join(ext_dir, "layout_check.c")
+    with open(chk, "w", encoding="utf-8") as fh:
+        fh.write(layout_check_source(header, layouts, dcmds, dict(dcmd_macros)))
+    inc = " ".join(f"-I{d}" for d in include_dirs)
+    _sh([IN_CONTAINER, f"qcc -Vgcc_ntox86_64 {inc} -c -o {ext_dir}/layout_check.o {chk}"])
+    n = sum(len(l.fields) + 1 for l in layouts.values()) + len(dcmds)
+    return {"checked_by": "qcc -c (_Static_assert)", "assertions": n,
+            "formats": sorted(layouts), "devctl_codes": sorted(dcmds)}
+
+
 def _prepare(cfg: CovConfig, log=print):
     """Build the cov pieces, push them, and derive layouts/dcmds/seeds (host)."""
     ext_dir = os.path.join(REPO, "build", "out", "extract")
@@ -134,6 +149,9 @@ def _prepare(cfg: CovConfig, log=print):
     layouts = {f.name: compute_layout(f) for f in extract_from_file(os.path.join(ext_dir, "structs.i"))}
     defs = parse_dcmd_defs(open(os.path.join(ext_dir, "dcmd.i")).read())
     dcmds = {n: eval_dcmd(e, layouts) for n, e in defs.items()}
+    cfg.layout_check = layout_check(ext_dir, cfg.header, layouts, dcmds, cfg.dcmd_macros)
+    log(f"prepare: layout and devctl codes checked against qcc "
+        f"({cfg.layout_check['assertions']} assertions)")
     _sh([IN_CONTAINER, cfg.build])               # build instrumented (+ confirm) binaries
     # a valid probe (the seed flagged probe=true) for pf_trial.sh's hang oracle
     raw = {k: v for k, v in json.load(open(cfg.seeds)).items() if not k.startswith("_")}
@@ -324,6 +342,7 @@ def run_campaign(args, log=print) -> CampaignRun:
         "edges_covered": loop.tracker.total_edges, "corpus": len(loop.corpus),
         "ops_by_kind": ops_by_kind,
         "rt_cost_runs": args.rt_runs,
+        "layout_check": cfg.layout_check,
         "core_dumper": "stopped (system dumper is not running during the campaign or the "
                        "bystander measurements)",
         "supervisor": ({"kind": "pf_watchdog", "setting": cfg.watchdog} if cfg.watchdog

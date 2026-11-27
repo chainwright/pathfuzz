@@ -115,6 +115,18 @@ def compute_layout(fmt: MessageFormat) -> Layout:
     return Layout(fmt, out, total)
 
 
+def layout_check_source(header: str, layouts: dict, dcmds: dict, dcmd_macros: dict) -> str:
+    """A C file of `_Static_assert`s: every computed size, offset and devctl
+    code must equal what the target compiler (`qcc -c`) gets from the header."""
+    out = ["#include <stddef.h>", f'#include "{header}"']
+    out += [l.static_asserts() for l in layouts.values()]
+    for label, code in dcmds.items():
+        if label in dcmd_macros:
+            out.append(f'_Static_assert((unsigned){dcmd_macros[label]} == 0x{code:08x}u, '
+                       f'"dcmd {label}");')
+    return "\n".join(out) + "\n"
+
+
 _SIZEOF = re.compile(r"sizeof\s*\(\s*struct\s+(\w+)\s*\)")
 _CAST = re.compile(r"\(\s*(?:unsigned|int|unsigned int|signed)\s*\)")
 

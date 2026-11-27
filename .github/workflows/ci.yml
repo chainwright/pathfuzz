@@ -2,7 +2,7 @@ name: ci
 
 # Host-side CI only. There is no QNX SDP or QEMU in hosted CI, so this job does
 # NOT run a live campaign; it runs the unit tests and the fresh-clone quickstart
-# (the README "no SDK" block, verbatim, via build/check_quickstart.sh). The live
+# (the kinds of commands in the README "no SDK" block, via build/check_quickstart.sh). The live
 # coverage-guided campaign and the real-time-cost measurement run on your own
 # QEMU guest or hardware (see README "Build and run (target side)").
 
@@ -32,5 +32,5 @@ jobs:
           clang --version | head -1 || true
       - name: Unit tests (stdlib unittest, no SDK)
         run: PYTHONPATH=src python -m unittest discover -s tests -v
-      - name: Fresh-clone quickstart (README no-SDK block, verbatim)
+      - name: Fresh-clone quickstart (the README no-SDK commands, checked)
         run: ./build/check_quickstart.sh

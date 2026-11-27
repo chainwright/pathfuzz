@@ -21,10 +21,10 @@ Resource managers built for QNX 8.0 with `qcc`, used as robustness-test targets.
   restarts a driver that exited, and kills and restarts one that stops serving
   (heartbeat with the valid probe). A test fixture, not a health monitor.
 
-Third-party targets (QPP, epoll-mgr, eventfd-mgr, codelab/course resmgrs) are
-**not** copied here. They are referenced by upstream URL + commit + licence and
-built from their own repositories with their own build files, per the contest
-rule on referencing upstream projects by URL. See `../docs/case_set_plan.md`.
+Third-party sources are **not** copied here. A third-party target is named by
+upstream URL, commit and licence in its `targets/*.json` and built from its own
+repository with its own build files (`../targets/README.md`, "Targets we did
+not write").
 
 - `common/pf_send.c` — delivers exactly one devctl message (hex bytes) with a
   kernel timeout, through a child process, and reports a request that was

@@ -56,10 +56,10 @@ Because the ASan build crashes the **clean twin** at startup, an ASan
 differential oracle would flag the twin and is therefore unusable in this setup.
 The campaign's crash oracle is the **abnormal-exit signal on the non-sanitizer
 builds**, which cleanly separates the planted driver from the twin (5 findings
-vs 0 across 21 messages in both spike runs). The ASan probe on a valid message is
-still built, run and recorded every campaign (`asan_probe` in the spike,
-`run_target` seed control in the tool), so a future SDP/runtime that fixes this
-is picked up automatically.
+vs 0 across 21 messages in both spike runs). The ASan probe on a valid message
+ran in the 11 Nov spike (`spike.py`, `asan_probe`); the coverage-guided
+campaigns do not build or run an ASan variant, so a future SDP/runtime that
+fixes this would have to be re-checked by hand.
 
 This is the honest position: the finding is a crash **decided by abnormal exit**,
 with a 16-byte one-message reproducer and a measured real-time cost; it is not
