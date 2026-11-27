@@ -4,7 +4,20 @@ One `target.json` per resource manager under test. `pathfuzz campaign --target
 targets/<name>.json` runs the coverage-guided loop against it (see
 `src/pathfuzz/targetspec.py` for the schema).
 
-- `sensor_rm.json` — our planted-bug driver + clean twin (instrumented).
+- `sensor_rm.json` — our planted-bug driver + clean twin (instrumented), with
+  a `guard` build so `pathfuzz accept` can prove the generated guard.
+- `sensor_rm_twin.json` — the clean twin as a target of its own (no findings
+  expected; `accept` returns ACCEPT).
+
+Fields added for week 2:
+
+- `budget.max_missed_per_message`: how many 1 ms bystander deadlines one message
+  may cost (median excess over the quiet baseline). `accept --budget N` overrides it.
+- `guard.build` / `guard.binary`: the command that rebuilds your driver with the
+  generated header (`{guard_h}` is replaced by its absolute path) and the name
+  of the resulting binary. Without it the fix proof is skipped and said so.
+- `bystander_b`: an independent healthy driver binary for lane B of the tick
+  timeline (defaults to the clean twin).
 
 To test your own driver, copy `sensor_rm.json`, point `header`/`device_path`/
 `seeds` at yours, set `build` to compile it instrumented
