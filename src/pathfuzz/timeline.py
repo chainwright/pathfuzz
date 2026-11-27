@@ -310,10 +310,10 @@ def _panel_svg(p: Panel) -> str:
     per = max(1, -(-n // cols))
     cols = -(-n // per)
     period_ms = p.lanes[0].period_us / 1000.0
-    y = 18
+    y = 34
     out = []
     # ---- whole run
-    out.append(f'<text x="{LX}" y="{y - 6}">whole run — each column covers {per * period_ms:g} ms '
+    out.append(f'<text x="{LX}" y="{y - 22}">whole run — each column covers {per * period_ms:g} ms '
                f'(worst tick shown)</text>')
     top = y
     for lane in p.lanes:
@@ -326,13 +326,16 @@ def _panel_svg(p: Panel) -> str:
     total_ms = n * period_ms
     for i in range(7):
         v = total_ms * i / 6
-        out.append(f'<text x="{LX + pw * i / 6:.1f}" y="{y + 8}" text-anchor="middle">{v:g} ms</text>')
+        anchor = "start" if i == 0 else "end" if i == 6 else "middle"
+        out.append(f'<text x="{LX + pw * i / 6:.1f}" y="{y + 8}" text-anchor="{anchor}">'
+                   f'{v:g} ms</text>')
     k_ev = p.lanes[0].index_at(p.event_ns)
     if k_ev is not None:
         ex = LX + pw * (k_ev / n)
         out.append(f'<line x1="{ex:.1f}" x2="{ex:.1f}" y1="{top - 3}" y2="{y - GAP + 3}" '
                    f'stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2"/>')
-        out.append(f'<text class="lbl" x="{ex + 5:.1f}" y="{top - 6}">▼ message delivered</text>')
+        out.append(f'<text class="lbl" x="{ex:.1f}" y="{top - 7}" text-anchor="middle">'
+                   f'▼ message delivered</text>')
     y += 34
     # ---- zoom, one column per tick
     before, after = 40, 260
@@ -383,7 +386,7 @@ def render_html(panels: list, label: str = LABEL) -> str:
         out.append(LEGEND)
         out.append("<table><tr><th>lane</th><th>what it does</th><th>measured</th></tr>")
         for lane in p.lanes:
-            out.append(f"<tr><td><b>Lane {esc(lane.name)}</b></td><td>{esc(lane.role)}</td>"
+            out.append(f"<tr><td style='white-space:nowrap'><b>Lane {esc(lane.name)}</b></td><td>{esc(lane.role)}</td>"
                        f"<td>{esc(_sentence(lane, p.event_ns))}</td></tr>")
         out.append("</table>")
         if p.caption:

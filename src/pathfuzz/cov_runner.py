@@ -220,13 +220,23 @@ def run_campaign(args, log=print) -> CampaignRun:
                    mutate_seq=SequenceMutator(rng=random.Random(args.seed + 1)),
                    field_mutators=fmuts, rng=random.Random(args.seed), batch_size=16)
     t0 = time.monotonic()
+    ops_by_kind: dict = {}
+    names = {"O": "open", "C": "close", "D": "devctl", "W": "io_write", "R": "io_read"}
+
+    def count(seqs):
+        for sq in seqs:
+            for op in sq.ops:
+                k = names.get(op.kind, op.kind)
+                ops_by_kind[k] = ops_by_kind.get(k, 0) + 1
     try:
+        count(seeds)
         loop.seed_run()
         while loop.tracker.execs < args.execs:
             if args.seconds and time.monotonic() - t0 > args.seconds:
                 break
             n = min(loop.batch_size, args.execs - loop.tracker.execs)
             batch = [loop._next_input() for _ in range(n)]
+            count(batch)
             for s, r in zip(batch, agent.run_batch(batch)):
                 loop._record(s, r)
     finally:
@@ -303,6 +313,7 @@ def run_campaign(args, log=print) -> CampaignRun:
         "elapsed_s": round(elapsed, 1),
         "execs_per_s": round(loop.tracker.execs / elapsed, 1) if elapsed else None,
         "edges_covered": loop.tracker.total_edges, "corpus": len(loop.corpus),
+        "ops_by_kind": ops_by_kind,
         "rt_cost_runs": args.rt_runs,
         "raw_findings": len(loop.findings),
         "reproduced_findings": len(reproduced),

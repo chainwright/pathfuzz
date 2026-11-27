@@ -88,9 +88,12 @@ def crash_signature(f) -> str:
     return f.verdict + "@" + (f.min_hex[:8] if f.verdict != "hang" else "hang")
 
 
-def price(target, buggy: str, m1_dcmd, m1_raw, rt_runs: int = 10):
+def price(target, buggy: str, m1_dcmd, m1_raw, rt_runs: int = 10, baseline=None):
     """Measure the bystander real-time cost of one message over `rt_runs` repeats
-    (>=10 for a measurement), against a no-message baseline. Returns rt_cost."""
-    baseline = [target.cost(buggy, None, None, secs=3.0, send_at=1.0) for _ in range(rt_runs)]
+    (>=10 for a measurement), against a no-message baseline (measured here, or
+    passed in when several messages share one). Returns rt_cost."""
+    if baseline is None:
+        baseline = [target.cost(buggy, None, None, secs=3.0, send_at=1.0)
+                    for _ in range(rt_runs)]
     finding = [target.cost(buggy, m1_dcmd, m1_raw, secs=3.0, send_at=1.0) for _ in range(rt_runs)]
     return report.rt_cost_summary(finding, baseline)

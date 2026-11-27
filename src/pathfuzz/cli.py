@@ -109,6 +109,11 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_accept(args: argparse.Namespace) -> int:
+    from .accept import main as accept_main
+    return accept_main(args)
+
+
 def _cmd_timeline(args: argparse.Namespace) -> int:
     from . import timeline
     panels = timeline.load_panels(args.lanes)
@@ -149,6 +154,19 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--html", metavar="OUT.html",
                    help="write the one-page HTML report instead of printing Markdown")
     r.set_defaults(func=_cmd_report)
+
+    a = sub.add_parser("accept", help="acceptance pack + ACCEPT/REJECT exit code "
+                                      "against a deadline budget")
+    a.add_argument("--target", required=True, help="a target.json")
+    a.add_argument("--budget", type=int, required=True,
+                   help="max missed 1 ms bystander deadlines one message may cost (median "
+                        "excess over the quiet baseline)")
+    a.add_argument("--out", default="acceptance", help="output folder (default: acceptance/)")
+    a.add_argument("--execs", type=int, default=300, help="execution budget of the campaign")
+    a.add_argument("--rt-runs", type=int, default=10, help="repeats per bystander measurement")
+    a.add_argument("--from-run", metavar="RUN_DIR",
+                   help="re-evaluate the recorded evidence of a run offline (no target)")
+    a.set_defaults(func=_cmd_accept)
 
     t = sub.add_parser("timeline", help="draw the per-tick deadline timeline of a run")
     t.add_argument("lanes", help="a lanes.json written by a live run (tick logs beside it)")

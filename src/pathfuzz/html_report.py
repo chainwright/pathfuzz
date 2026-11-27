@@ -290,8 +290,11 @@ def _med(v) -> str:
 
 def _bystander_table(result: dict, label: str, budget: Optional[int]) -> str:
     rows = []
-    for i, f in enumerate(result.get("findings", []), 1):
-        c = f.get("rt_cost")
+    priced = [(f'<a href="#finding-{i}">Finding {i}</a> ({esc(f.get("verdict"))})', f.get("rt_cost"))
+              for i, f in enumerate(result.get("findings", []), 1)]
+    priced += [(f'valid message <code>{esc(v.get("name"))}</code>', v.get("rt_cost"))
+               for v in result.get("valid_message_costs", []) or []]
+    for who, c in priced:
         if not c:
             continue
         mm, mr = cost_cell(c, "missed_deadlines")
@@ -308,7 +311,7 @@ def _bystander_table(result: dict, label: str, budget: Optional[int]) -> str:
             else:
                 verdict = "<td>" + _status("good", f"inside budget ({budget})") + "</td>"
         rows.append(
-            f'<tr><td><a href="#finding-{i}">Finding {i}</a> ({esc(f.get("verdict"))})</td>'
+            f'<tr><td>{who}</td>'
             f'<td class=n>{esc(c.get("runs"))}</td><td class=n>{_med(mm)}</td>'
             f'<td class=n>{esc(mr)}</td><td class=n>{_med(bm)}</td><td class=n>{esc(br)}</td>'
             f'<td class=n>{esc(ex) if ex is not None else "–"}</td>'
@@ -330,6 +333,15 @@ def _bystander_table(result: dict, label: str, budget: Optional[int]) -> str:
             "Absolute milliseconds will differ on hardware.</caption></table>")
 
 
+def _tally(items) -> str:
+    """['a', 'a', 'a'] -> '3/3 a' (keeps distinct outcomes visible)."""
+    items = list(items or [])
+    if not items:
+        return "–"
+    kinds = sorted(set(items), key=items.index)
+    return "; ".join(f"{items.count(k)}/{len(items)} {k}" for k in kinds)
+
+
 def _proof_table(proofs: list, label: str) -> str:
     rows = []
     for p in proofs:
@@ -340,7 +352,7 @@ def _proof_table(proofs: list, label: str) -> str:
         rows.append(
             f'<tr><td>Finding {esc(p.get("finding"))}</td>'
             f'<td><code>{esc(p.get("guard_file"))}</code></td>'
-            f'<td>{esc(", ".join(p.get("replay_guarded") or [])) or "–"}</td>'
+            f'<td>{esc(_tally(p.get("replay_guarded")))}</td>'
             f'<td>{esc(p.get("valid_seeds_ok"))}</td>'
             f'<td class=n>{_med(mm)} <span class="small">({esc(mr)})</span></td>'
             f'<td class=n>{esc(ex) if ex is not None else "–"}</td>'
@@ -353,10 +365,12 @@ def _proof_table(proofs: list, label: str) -> str:
            "driver kept answering, valid seed messages were still accepted, and the bystander's "
            "median excess stayed inside the budget. It is proved for these reproducers on this "
            "driver, not for all inputs.</caption></table>"]
+    seen = set()
     for p in proofs:
-        if p.get("guard_c"):
-            out.append(f'<details><summary>guard for finding {esc(p.get("finding"))} '
-                       f'({esc(p.get("guard_file"))})</summary><pre>{esc(p["guard_c"])}</pre></details>')
+        if p.get("guard_c") and p["guard_c"] not in seen:
+            seen.add(p["guard_c"])
+            out.append(f'<details><summary>show the generated guard ({esc(p.get("guard_file"))})'
+                       f'</summary><pre>{esc(p["guard_c"])}</pre></details>')
     return "".join(out)
 
 

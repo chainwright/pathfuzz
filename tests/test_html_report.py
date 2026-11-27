@@ -84,6 +84,19 @@ class HtmlReportTests(unittest.TestCase):
         out2 = self.h.render_html(r2, repo=REPO)
         self.assertIn(">25<", out2)              # the median cell
 
+    def test_valid_messages_are_priced_in_the_same_table(self):
+        r2 = json.loads(json.dumps(self.result))
+        r2["valid_message_costs"] = [{"name": "sensor_config",
+                                      "rt_cost": rt_cost_summary(_runs([3, 4, 5]), _runs([4, 4, 4]))}]
+        out = self.h.render_html(r2, repo=REPO, budget=5)
+        self.assertIn("valid message <code>sensor_config</code>", out)
+        self.assertIn("inside budget (5)", out)
+
+    def test_proof_outcomes_are_tallied(self):
+        self.assertEqual(self.h._tally(["a", "a", "a"]), "3/3 a")
+        self.assertEqual(self.h._tally(["a", "b", "a"]), "2/3 a; 1/3 b")
+        self.assertEqual(self.h._tally([]), "–")
+
     def test_text_is_escaped(self):
         r2 = json.loads(json.dumps(self.result))
         r2["findings"][0]["mutation"] = "<script>alert(1)</script>"

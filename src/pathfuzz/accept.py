@@ -1,0 +1,486 @@
+"""Acceptance pack: one command, one verdict, one folder of evidence.
+
+    pathfuzz accept --target targets/<name>.json --budget N [--out acceptance]
+    pathfuzz accept --target ... --budget N --from-run runs/cov_<stamp>   (offline)
+
+Live, it runs the coverage-guided campaign, prices every finding and every valid
+seed message against a 1 kHz bystander, emits and proves a guard for each
+finding (harden.py), records the two-lane tick timelines, and then writes:
+
+    acceptance/
+      record.json      hashes, campaign, findings, bystander table, fix-proof
+                       results, limits, what is not built
+      report.html      the one-page report with the verdict
+      reproducers/*.c  one standalone file per finding
+      guards/          the generated guard header (when a guard was emitted)
+      timeline/        raw per-tick logs + lanes.json
+      VERDICT.txt
+
+Exit code: 0 ACCEPT, 1 REJECT, 2 INCONCLUSIVE (nothing measured / harness error).
+
+The verdict is about the build as delivered, against the stated budget:
+
+    REJECT        a message made the driver exit or stop answering, or a priced
+                  message cost the bystander more than the budget;
+    ACCEPT        no finding in the executed inputs and every priced message
+                  stayed inside the budget;
+    INCONCLUSIVE  no inputs executed or no bystander cost measured.
+
+A proved guard does not flip REJECT: it shows the fix works on these
+reproducers; the delivered build has to be rebuilt and re-tested. The pack is a
+test record, not a certificate, and never states conformance to any standard.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+from datetime import datetime, timezone
+from typing import Optional
+
+from . import html_report, timeline
+from .targetspec import load_target
+
+SCHEMA = "pathfuzz-acceptance/1"
+EXIT = {"ACCEPT": 0, "REJECT": 1, "INCONCLUSIVE": 2}
+
+BUDGET_RULE = ("per message: median missed 1 ms deadlines of the bystander with the message "
+               "delivered, minus the median of the quiet baseline (same driver, no message); "
+               "the result must not exceed max_missed_per_message")
+
+LIMITS = [
+    "All timing was measured in an emulator (QEMU TCG, no hardware acceleration). Absolute "
+    "milliseconds will differ on hardware; the contrast with the quiet baseline is the result.",
+    "A message budget is a sample, not a proof: an ACCEPT bounds what the executed inputs "
+    "found and does not show the absence of defects.",
+    "The verdict uses medians over the repeated runs; the full range is recorded next to "
+    "every median so an outlier run is visible.",
+    "Findings are execution verdicts (the driver process exited, or stopped answering a valid "
+    "probe). No sanitizer report is used; a driver that stops answering has no core, so it "
+    "gets no source line.",
+    "The bystander sends the target's own valid probe message at 1 kHz; lane B is the same "
+    "loop against an independent healthy driver instance, not an arbitrary workload.",
+    "A guard is derived from the header and the finding and is proved only by replaying the "
+    "listed reproducers on a driver that can be rebuilt from source. It is not a proof for "
+    "all inputs.",
+    "The restart supervisor is a shell loop that restarts a process that exited. A driver "
+    "that stays alive but stops answering is not restarted, so its outage lasts to the end "
+    "of the measured run.",
+    "One architecture (x86_64) and one guest image were tested.",
+]
+
+NOT_BUILT = [
+    "secpol fragment for binary-only drivers (no policy is generated or enforced by this tool)",
+    "sanitizer (ASan/UBSan) oracle",
+    "runs against unmodified SDP services",
+    "hardware timing (all numbers are emulated)",
+]
+
+
+def check_wording(text: str) -> str:
+    """The pack is a record, not a certificate: refuse conformance wording."""
+    if "complian" in text.lower():
+        raise ValueError("acceptance output must not claim compliance")
+    return text
+
+
+def sha256_file(path: str) -> Optional[str]:
+    if not path or not os.path.isfile(path):
+        return None
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _hashed(path: str, repo: str) -> dict:
+    rel = os.path.relpath(path, repo) if path and os.path.isabs(path) else path
+    return {"file": rel, "sha256": sha256_file(path)}
+
+
+# --------------------------------------------------------------------------
+# verdict (pure)
+# --------------------------------------------------------------------------
+
+def bystander_rows(result: dict, budget: int) -> list:
+    """One row per priced message: each finding, then each valid seed message."""
+    rows = []
+
+    def row(label, kind, c):
+        s = (c.get("stats") or {}).get("missed_deadlines")
+        b = (c.get("baseline_stats") or {}).get("missed_deadlines")
+        if not s:                      # run that stored ranges only
+            pr = html_report._range_pair(c.get("missed_deadlines"))
+            s = {"n": c.get("runs"), "median": None,
+                 "min": _n(pr[0]) if pr else None, "max": _n(pr[1]) if pr else None}
+        if not b:
+            pr = html_report._range_pair(c.get("baseline_missed_deadlines"))
+            b = {"n": c.get("runs"), "median": None,
+                 "min": _n(pr[0]) if pr else None, "max": _n(pr[1]) if pr else None}
+        ex = c.get("excess_missed_median")
+        rows.append({"message": label, "kind": kind, "runs": c.get("runs"),
+                     "missed_deadlines": s, "baseline_missed_deadlines": b,
+                     "excess_median": ex,
+                     "max_block_us": (c.get("stats") or {}).get("max_block_us")
+                     or c.get("max_block_us"),
+                     "max_outage_ms": (c.get("stats") or {}).get("max_outage_ms")
+                     or c.get("max_outage_ms"),
+                     "within_budget": None if ex is None else ex <= budget})
+
+    for i, f in enumerate(result.get("findings", []) or [], 1):
+        if f.get("rt_cost"):
+            row(f"finding {i} ({f.get('verdict')})", "finding", f["rt_cost"])
+    for v in result.get("valid_message_costs", []) or []:
+        if v.get("rt_cost"):
+            row(f"valid message: {v.get('name')}", "valid", v["rt_cost"])
+    return rows
+
+
+def _n(x):
+    try:
+        v = float(x)
+        return int(v) if v.is_integer() else v
+    except (TypeError, ValueError):
+        return None
+
+
+def decide(result: dict, budget: int, proofs: Optional[list] = None) -> dict:
+    findings = result.get("findings", []) or []
+    meta = result.get("meta", {}) or {}
+    execs = meta.get("execs")
+    if execs is None:
+        execs = max([t.get("sent", 0) for t in (result.get("targets") or {}).values()] or [0])
+    rows = bystander_rows(result, budget)
+    over = [r for r in rows if r["within_budget"] is False]
+    measured = [r for r in rows if r["within_budget"] is not None]
+    reasons = []
+    proved_all = bool(proofs) and bool(findings) and \
+        {p.get("finding") for p in proofs if p.get("proved")} >= set(range(1, len(findings) + 1))
+
+    if findings:
+        verdict = "REJECT"
+        reasons.append(f"{len(findings)} message(s) made the driver exit or stop answering "
+                       f"(build as delivered, {execs} executed inputs).")
+    elif not execs or not measured:
+        verdict = "INCONCLUSIVE"
+        reasons.append("No verdict: " + ("no inputs were executed." if not execs else
+                                         "no bystander cost was measured."))
+    elif over:
+        verdict = "REJECT"
+    else:
+        verdict = "ACCEPT"
+        reasons.append(f"0 findings in {execs} executed inputs, and every priced message kept "
+                       f"the 1 kHz bystander inside the budget of {budget} missed deadlines. "
+                       "This bounds the run; it is not a proof of absence.")
+    for r in over:
+        reasons.append(f"{r['message']}: bystander median excess {r['excess_median']} missed "
+                       f"deadlines is over the budget of {budget}.")
+    if findings and proofs:
+        if proved_all:
+            reasons.append(f"With the generated guard compiled in, all {len(findings)} "
+                           "reproducer(s) are rejected, valid messages are still accepted and "
+                           "the bystander stays inside the budget. The delivered build remains "
+                           "REJECT until it is rebuilt with a fix and re-tested.")
+        else:
+            n = sum(1 for p in proofs if p.get("proved"))
+            reasons.append(f"A guard was proved for {n} of {len(findings)} finding(s).")
+    return {"verdict": verdict, "exit_code": EXIT[verdict], "reasons": reasons,
+            "budget": budget, "guard_proved_for_all_findings": proved_all}
+
+
+# --------------------------------------------------------------------------
+# pack
+# --------------------------------------------------------------------------
+
+def _git(repo: str) -> dict:
+    def run(*a):
+        try:
+            p = subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True, timeout=10)
+            return p.stdout.strip() if p.returncode == 0 else None
+        except Exception:
+            return None
+    st = run("status", "--porcelain")
+    return {"commit": run("rev-parse", "HEAD"), "dirty": bool(st) if st is not None else None}
+
+
+def _load(path: str, default):
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    return default
+
+
+def _prepare_out(out: str) -> None:
+    """Never delete: a previous pack is moved aside; anything else is refused."""
+    if os.path.isdir(out) and os.listdir(out):
+        if not os.path.isfile(os.path.join(out, "record.json")):
+            raise FileExistsError(f"{out} exists and is not an acceptance pack; not touching it")
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%SZ")
+        os.rename(out, f"{out.rstrip(os.sep)}.prev-{stamp}")
+    os.makedirs(out, exist_ok=True)
+
+
+def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
+                  repo: Optional[str] = None) -> dict:
+    """Build the acceptance pack from the evidence recorded in `run_dir`
+    (results.json, and proofs.json / lanes.json / environment.json when a live
+    `accept` wrote them). No target is contacted. Returns the record."""
+    repo = repo or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    spec = load_target(target_json, repo)
+    result = _load(os.path.join(run_dir, "results.json"), None)
+    if result is None:
+        raise FileNotFoundError(f"no results.json in {run_dir}")
+    proofs = _load(os.path.join(run_dir, "proofs.json"), [])
+    env = _load(os.path.join(run_dir, "environment.json"), {})
+    lanes_json = os.path.join(run_dir, "lanes.json")
+    label = (result.get("meta") or {}).get("label") or html_report.LABEL_DEFAULT
+    private = spec.private_findings
+
+    verdict = decide(result, budget, proofs)
+    _prepare_out(out)
+
+    # reproducers: one standalone .c per finding, hashed
+    findings_rec, shown = [], json.loads(json.dumps(result))
+    if not private:
+        os.makedirs(os.path.join(out, "reproducers"), exist_ok=True)
+    for i, f in enumerate(result.get("findings", []) or [], 1):
+        src = os.path.join(repo, f.get("reproducer") or "")
+        rel = f"reproducers/repro_{i}.c"
+        text = None
+        if not private and os.path.isfile(src):
+            shutil.copyfile(src, os.path.join(out, rel))
+            with open(src, encoding="utf-8") as fh:
+                text = fh.read()
+        site = f.get("source")
+        if not site:
+            s = html_report.source_site(f.get("backtrace"))
+            site = {"file": s[0], "line": s[1], "function": s[2]} if s else None
+        findings_rec.append({
+            "index": i, "verdict": f.get("verdict"), "message_format": f.get("format_name"),
+            "devctl": f.get("dcmd"), "minimised_bytes": f.get("min_bytes"),
+            "minimised_hex": f.get("min_hex"),
+            "source": {k: site[k] for k in ("file", "line", "function")} if site else None,
+            "replay_on_target": f.get("replay_target"), "replay_on_clean_twin": f.get("replay_twin"),
+            "reproducer": {"file": rel, "sha256": sha256_file(os.path.join(out, rel))}})
+        shown["findings"][i - 1]["reproducer"] = rel
+        shown["findings"][i - 1]["reproducer_c"] = text
+
+    # guards
+    guard_rec = None
+    gsrc = os.path.join(run_dir, "guards", "pf_guard.h")
+    if os.path.isfile(gsrc) and not private:
+        os.makedirs(os.path.join(out, "guards"), exist_ok=True)
+        shutil.copyfile(gsrc, os.path.join(out, "guards", "pf_guard.h"))
+        guard_rec = {"file": "guards/pf_guard.h",
+                     "sha256": sha256_file(os.path.join(out, "guards", "pf_guard.h"))}
+    proof_rec, proofs_shown = [], []
+    for p in proofs:
+        q = {k: p.get(k) for k in ("finding", "replay_guarded", "valid_seeds_ok", "proved",
+                                   "reasons", "budget")}
+        c = p.get("rt_cost") or {}
+        q["bystander"] = {"runs": c.get("runs"),
+                          "missed_deadlines": (c.get("stats") or {}).get("missed_deadlines"),
+                          "baseline_missed_deadlines":
+                              (c.get("baseline_stats") or {}).get("missed_deadlines"),
+                          "excess_median": c.get("excess_missed_median")}
+        q["guard"] = guard_rec if p.get("guard_file") else None
+        proof_rec.append(q)
+        ps = dict(p)
+        ps["guard_file"] = "guards/pf_guard.h" if p.get("guard_file") else None
+        proofs_shown.append(ps)
+
+    # timelines: raw tick logs travel with the pack
+    timeline_html, timeline_rec = "", []
+    if os.path.isfile(lanes_json):
+        os.makedirs(os.path.join(out, "timeline"), exist_ok=True)
+        lj = _load(lanes_json, {})
+        for e in lj.get("panels", []):
+            for l in e.get("lanes", []):
+                shutil.copyfile(os.path.join(run_dir, l["log"]),
+                                os.path.join(out, "timeline", l["log"]))
+                l["sha256"] = sha256_file(os.path.join(out, "timeline", l["log"]))
+            timeline_rec.append({k: e.get(k) for k in ("tag", "title", "event_ns",
+                                                       "driver_exits", "lanes")})
+        with open(os.path.join(out, "timeline", "lanes.json"), "w", encoding="utf-8") as fh:
+            json.dump(lj, fh, indent=2)
+        timeline_html = timeline.render_html(timeline.load_panels(lanes_json), label)
+
+    if private:
+        n = len(findings_rec)
+        findings_out = {"count": n, "disclosure": "private"}
+        shown["findings"] = []
+        proofs_shown, timeline_html = [], ""
+        note = (f"{n} finding(s) in vendor code: counts only. Details are disclosed "
+                "privately to the vendor.")
+        verdict["reasons"].append(note)
+    else:
+        findings_out = findings_rec
+
+    meta = result.get("meta", {}) or {}
+    record = {
+        "schema": SCHEMA,
+        "verdict": verdict["verdict"], "exit_code": verdict["exit_code"],
+        "reasons": verdict["reasons"],
+        "guard_proved_for_all_findings": verdict["guard_proved_for_all_findings"],
+        "budget": {"period_us": spec.budget.period_us, "deadline_us": spec.budget.period_us,
+                   "max_missed_per_message": budget, "rule": BUDGET_RULE},
+        "label": label,
+        "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "tool": dict({"name": "pathfuzz"}, **_git(repo)),
+        "environment": env,
+        "target": {"name": spec.name, "device_path": spec.device_path,
+                   "target_json": _hashed(os.path.abspath(target_json), repo),
+                   "header": _hashed(spec.header, repo),
+                   "seeds": _hashed(spec.seeds, repo),
+                   "binaries": env.get("binaries", {})},
+        "campaign": {"run": os.path.relpath(run_dir, repo), "meta": meta,
+                     "operations_by_path": meta.get("ops_by_kind"),
+                     "targets": result.get("targets"),
+                     "negative_controls": result.get("negative_controls"),
+                     "coverage_curve_exec_edges":
+                         (result.get("coverage") or {}).get("curve_exec_edges")},
+        "findings": findings_out,
+        "bystander_table": [] if private else bystander_rows(result, budget),
+        "fix_proof": [] if private else proof_rec,
+        "timeline": [] if private else timeline_rec,
+        "limits": LIMITS,
+        "not_built": NOT_BUILT,
+    }
+    page = html_report.render_html(shown, repo=None, budget=budget, timeline_html=timeline_html,
+                                   proofs=proofs_shown, verdict=verdict, limits=LIMITS,
+                                   title="Pathfuzz acceptance record")
+    vtxt = (f"{verdict['verdict']}\n\ntarget: {spec.name}\nbudget: {budget} missed 1 ms "
+            f"deadlines per message ({label})\n\n" + "\n".join("- " + r for r in verdict["reasons"])
+            + "\n\nThis is a test record against a stated budget, not a certificate.\n")
+    with open(os.path.join(out, "record.json"), "w", encoding="utf-8") as fh:
+        fh.write(check_wording(json.dumps(record, indent=2)))
+    with open(os.path.join(out, "report.html"), "w", encoding="utf-8") as fh:
+        fh.write(check_wording(page))
+    with open(os.path.join(out, "VERDICT.txt"), "w", encoding="utf-8") as fh:
+        fh.write(check_wording(vtxt))
+    return record
+
+
+# --------------------------------------------------------------------------
+# live orchestration (needs the SDK container + a running guest)
+# --------------------------------------------------------------------------
+
+def run_live(target_json: str, budget: int, execs: int, rt_runs: int, log=print) -> str:
+    """Campaign -> price valid messages -> guard + proof -> timelines. Returns
+    the run directory holding all evidence (then feed it to pack_from_run)."""
+    import argparse
+    from . import confirm, cov_runner, harden
+    from .target import QemuTarget, REPO
+
+    ns = argparse.Namespace(execs=execs, seconds=0.0, seed=0, respawn_every=1,
+                            target=target_json, rt_runs=rt_runs)
+    run = cov_runner.run_campaign(ns, log=log)
+    spec = load_target(target_json, REPO)
+    cfg, result, run_dir = run.cfg, run.result, run.run_dir
+    tgt = QemuTarget()
+    findings = result["findings"]
+    lane_b = spec.bystander_b or cfg.confirm_twin or cfg.confirm_buggy
+
+    # valid seed messages, priced against one shared quiet baseline
+    with open(cfg.seeds, encoding="utf-8") as fh:
+        raw_seeds = {k: v for k, v in json.load(fh).items() if not k.startswith("_")}
+    non_probe = [(n, d, b) for n, d, b in run.seeds if not raw_seeds[n].get("probe")]
+    base = [tgt.cost(cfg.confirm_buggy, None, None) for _ in range(rt_runs)]
+    result["valid_message_costs"] = []
+    for name, dcmd, data in non_probe:
+        c = confirm.price(tgt, cfg.confirm_buggy, dcmd, data, rt_runs=rt_runs, baseline=base)
+        result["valid_message_costs"].append({"name": name, "dcmd": f"0x{dcmd:08x}",
+                                              "rt_cost": c})
+        log(f"valid message {name}: excess {c.get('excess_missed_median')}")
+
+    panels, proofs = [], []
+    inputs = [harden.GuardInput(i, f["verdict"], f["format_name"], int(f["dcmd"], 16),
+                                bytes.fromhex(f["min_hex"]))
+              for i, f in enumerate(findings, 1)]
+    for gi in inputs:
+        d = tgt.lanes(cfg.confirm_buggy, gi.dcmd, gi.raw, lane_b)
+        panels.append(timeline.save_panel(
+            run_dir, f"before_{gi.finding}",
+            f"Finding {gi.finding} ({gi.verdict}) — build as delivered", d,
+            caption="One malformed message is delivered to the driver under test at the "
+                    "dashed line."))
+    if not inputs and non_probe:
+        name, dcmd, data = non_probe[0]
+        d = tgt.lanes(cfg.confirm_buggy, dcmd, data, lane_b)
+        panels.append(timeline.save_panel(
+            run_dir, "valid", f"Valid message ({name}) — build as delivered", d,
+            caption="A valid message is delivered at the dashed line."))
+
+    if inputs and spec.guard_build and spec.guard_binary:
+        guard = harden.emit_guard(run.layouts, inputs, target=spec.name,
+                                  run=os.path.basename(run_dir))
+        gpath = harden.build_guarded(guard, run_dir, spec.guard_build, spec.guard_binary,
+                                     cov_runner.OUT_BIN, cov_runner.IN_CONTAINER, tgt)
+        proofs = harden.prove(tgt, guard, gpath, spec.guard_binary, findings, inputs,
+                              run.seeds, budget, rt_runs, run_dir, cov_runner.OUT_BIN,
+                              cov_runner.IN_CONTAINER, REPO, log=log)
+        for gi in inputs:
+            if gi.finding in guard.covered:
+                d = tgt.lanes(spec.guard_binary, gi.dcmd, gi.raw, lane_b)
+                panels.append(timeline.save_panel(
+                    run_dir, f"after_{gi.finding}",
+                    f"Finding {gi.finding} — same message, after the guard", d,
+                    caption="The unchanged reproducer message is delivered to the guarded "
+                            "build at the dashed line; it gets an error reply."))
+    elif inputs:
+        log("no guard build configured in target.json: fix proof skipped")
+
+    env = {"tool_at_run": _git(REPO),
+           "guest": tgt.run("uname -a").strip(),
+           "toolchain": _first_line(cov_runner.IN_CONTAINER, "qcc -V 2>&1 | grep -m1 gcc_ntox86_64 ; "
+                                                             "ntox86_64-gcc --version | head -1"),
+           "image": {"ifs.bin": sha256_file(_ifs_path())},
+           "binaries": {}}
+    for b in sorted({cfg.driver, cfg.confirm_buggy, cfg.confirm_twin, lane_b,
+                     spec.guard_binary if proofs else "", "rt_client", "pf_send", "pf_agent"}):
+        if b:
+            env["binaries"][b] = sha256_file(os.path.join(cov_runner.OUT_BIN, b))
+
+    with open(os.path.join(run_dir, "results.json"), "w", encoding="utf-8") as fh:
+        json.dump(result, fh, indent=2)
+    with open(os.path.join(run_dir, "proofs.json"), "w", encoding="utf-8") as fh:
+        json.dump(proofs, fh, indent=2)
+    with open(os.path.join(run_dir, "environment.json"), "w", encoding="utf-8") as fh:
+        json.dump(env, fh, indent=2)
+    if panels:
+        timeline.write_lanes_json(run_dir, panels)
+    return run_dir
+
+
+def _first_line(in_container: str, cmd: str) -> str:
+    try:
+        p = subprocess.run([in_container, cmd], capture_output=True, text=True, timeout=120)
+        return " | ".join(x.strip() for x in p.stdout.splitlines() if x.strip())[:300]
+    except Exception:
+        return ""
+
+
+def _ifs_path() -> str:
+    from .target import REPO
+    tdir = os.environ.get("PF_TARGET_DIR") or os.path.join(REPO, "qemu-target")
+    return os.path.join(tdir, "vm-x86_64", "output", "ifs.bin")
+
+
+def main(args) -> int:
+    from .target import REPO
+    if args.from_run:
+        run_dir = args.from_run
+        if os.path.isfile(run_dir):
+            run_dir = os.path.dirname(run_dir)
+    else:
+        run_dir = run_live(args.target, args.budget, args.execs, args.rt_runs)
+    rec = pack_from_run(os.path.abspath(run_dir), args.target, args.budget, args.out, repo=REPO)
+    print(f"{rec['verdict']}  (budget {args.budget} missed deadlines / message; {rec['label']})")
+    for r in rec["reasons"]:
+        print(" - " + r)
+    print(f"pack -> {args.out}/ (record.json, report.html, reproducers/)")
+    return rec["exit_code"]

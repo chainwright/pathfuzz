@@ -13,6 +13,8 @@ drivers/**/*.gcda
 # the QEMU guest image is a multi-GB build artefact (mkqnximage output);
 # it is built locally into qemu-target/ (PF_TARGET_DIR) and never committed.
 qemu-target/
+# driver cores pulled from the guest for the backtrace (large, regenerable)
+runs/*/cores/
 # core dumps (e.g. from the emulated host toolchain)
 core
 core.*
