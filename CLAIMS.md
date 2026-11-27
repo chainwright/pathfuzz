@@ -2,166 +2,172 @@
 
 Every number or assertion the project makes, tagged:
 
-- **[reproducible]** anyone can re-run it from this repo with no SDK and get the
-  same result.
-- **[live]** measured on the target (QNX 8.0 in QEMU, TCG, emulated) and captured
-  in a committed run. Absolute timings will differ on hardware.
-- **[vendor]** a figure or statement published by QNX/BlackBerry; cited, not ours.
-- **[not built]** explicitly not built; listed so no claim overreaches.
+- **[reproducible]** anyone can re-run it from this repo with no SDK and get
+  the same result.
+- **[live]** measured on the target (QNX 8.0 in QEMU, TCG, emulated) and
+  captured in a committed run. Absolute timings will differ on hardware.
+- **[needs SDK]** decided by `qcc` in the SDK container; no guest needed.
+- **[vendor]** published by QNX/BlackBerry; cited, not ours.
+- **[not built]**, **[not claimed]**: listed so no claim overreaches.
 
-All live results are from our own three test drivers, each with one planted
-defect, and from their clean twins. No unmodified SDP service has been run.
+Live results come from three test drivers we wrote, each with one planted
+defect, their clean twins, and one unmodified open-source driver. No service
+shipped in the SDP and no closed supplier binary has been run. All packs were
+measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
+
+## One caveat on every timing number
+
+- **[live]** In this emulator the 1 kHz client itself woke more than 1 ms late
+  on 1182 to 2068 of 3000 ticks per run (39 to 69 %) in the rows with a
+  supervisor; fewer where its loop was blocked for most of the run. Those
+  ticks are counted as `late_wakeups` and are not missed deadlines, because a
+  deadline is measured from issue to reply. `acceptance/*/record.json` →
+  `timing_note`, `bystander_table[].late_wakeups`.
+- **[vendor]** QNX 8.0 aligns timer expiry to a tick of 1 ms by default
+  (https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.prog/topic/timing.html,
+  read 27 Nov 2026). We attribute the late wake-ups to that tick together with
+  QEMU TCG. We did not separate the two.
 
 ## Novelty
 
-- **[not claimed]** First to fuzz QNX / first QNX message fuzzer. Prior art:
-  Plaskett & Geshev, QNXSecurity (IPCFuzz/MsgFuzz).
-- **[reproducible]** Message formats are derived from the driver's own header and
-  the layout and `devctl` codes are checked against `qcc`. `extractor.py`,
-  `layout.py`, `tests/test_layout.py`.
-- **[live]** Every distinct finding has a one-message `.c` reproducer that builds
-  with `qcc` and replays the verdict 3/3 on the planted driver and `ok` 3/3 on
-  the clean twin. `acceptance/sensor_rm/reproducers/`,
-  `acceptance/logbuf_rm/reproducers/`, `acceptance/ring_rm/reproducers/`,
-  `record.json` → `findings`.
+- **[not claimed]** First to fuzz QNX messages. Prior art: Plaskett and
+  Geshev, QNXSecurity (https://github.com/scriptingxss/QNXSecurity).
+- **[not claimed]** That a client cannot time out of a silent driver. It is
+  documented QNX behaviour and others have written it up.
 - **[live]** Bystander cost of one message, median and range over 10 runs,
-  against a quiet baseline. `acceptance/sensor_rm/record.json` → `bystander_table`.
-- **[live]** Two-lane per-tick timeline: the client of the driver under test
-  breaks at the message; the client of an independent driver has no failed
-  request. `acceptance/sensor_rm/timeline/`.
-- **[live, planted targets only]** Harden-and-prove with a guard: the generated
-  `pf_guard.h` makes every reproducer get an error reply while valid messages
-  still pass and the bystander stays inside the budget.
-  `acceptance/sensor_rm/record.json`, `acceptance/logbuf_rm/record.json` and
-  `acceptance/ring_rm/record.json` → `fix_proof`. Proved for these reproducers
-  on drivers we can rebuild; not a proof for all inputs.
-- **[live]** A guard for a bound the header cannot express: the `logbuf_rm`
-  window (`offset + nbytes <= 256`) is named once in `target.json`, and the
-  generated check avoids the overflowing sum. The tool does not discover such
-  a limit by itself. `acceptance/logbuf_rm/guards/pf_guard.h`. The same holds
-  for a single field against a named limit (`ring_rm`, `min_count <= 16`):
-  `acceptance/ring_rm/guards/pf_guard.h`.
-- **[live]** Recovery when a driver stops serving: under the harness watchdog
-  the driver was restarted in 10 of 10 runs and lane A of the timeline
-  recovers. `acceptance/sensor_rm/record.json` → `bystander_table[].recovery`,
-  `acceptance/sensor_rm/timeline/`. The watchdog is our test fixture, not PLMS
-  and not a production health monitor.
-- **[live]** The watchdog also recovers a frozen (`SIGSTOP`) driver, through
-  its rule for a heartbeat call that never returns; three runs.
-  `docs/WATCHDOG_SELFCHECK_2026-11-26.md`.
-- **[live]** A finding where the driver goes silent: the planted `ring_rm`
-  build receives a valid request and never answers it. Found by the campaign,
-  replayed 3/3, `ok` 3/3 on the clean twin, restarted by the watchdog in 10 of
-  10 runs. `acceptance/ring_rm/record.json`.
-- **[vendor]** Why a client cannot time out of that state: QNX 8.0
-  documentation on `_NTO_CHF_UNBLOCK`, `TimerTimeout()` and the resource-manager
-  unblock handling; pages and quotes in `docs/SILENT_DRIVER_2026-11-27.md`.
-- **[live]** What the documentation pages we read do not state, observed on
-  the guest: a client held by a silent resource manager is not removed by
-  `SIGKILL`, is not freed by closing or detaching the connection from another
-  thread, and a process holding a descriptor to that driver cannot exit; all
-  are released when the driver dies. Five variants, one observation each, in
-  the same note.
-- **[live]** The harness clients cannot be held by a silent driver. The
-  week-3 deadline meter, rebuilt from git history, stalls (no result two
-  seconds after its run should have ended); the current one finishes on time
-  and counts the misses. Twelve checks, `build/silent_selfcheck.sh`, output in
-  the same note.
-- **[live]** The change of meter does not visibly move the first driver's
-  numbers: 10 alternating pairs, quiet 2.5 vs 2 missed deadlines, "stops
-  serving" 44 vs 45. `build/meter_ab.sh`, same note. The `sensor_rm` and
-  `logbuf_rm` packs themselves were not re-measured.
+  against a quiet baseline. `acceptance/*/record.json` → `bystander_table`.
+- **[live, planted targets only]** A generated guard proved by replay: every
+  reproducer gets an error reply, valid messages still pass, the bystander
+  stays inside the budget. `record.json` → `fix_proof`. Not a proof for all
+  inputs.
+- **[needs SDK]** Message formats come from the driver's header, and layout
+  and `devctl` codes are compiled as `_Static_assert`s by `qcc` in every
+  coverage-guided run. `record.json` → `campaign.meta.layout_check`
+  (14 assertions for `sensor_rm`).
+- **[reproducible]** The layout arithmetic itself, including unions and nested
+  structs, against the host C compiler. `tests/test_layout.py`,
+  `tests/test_shapes.py`.
+
+## What ran, with counts (0 is published too)
+
+- **[live]** `sensor_rm`, 300 inputs, 42 edges: 12 raw findings, 11
+  reproduced, 2 distinct (the driver exits, attributed to `sensor_rm.c:75`;
+  the driver stops serving). Both come from the one planted defect.
+  `runs/cov_20261127-084359Z/`. Twin: 49 edges, 0 findings, `-085517Z`.
+- **[live]** `logbuf_rm`, 300 inputs, 30 edges: 1 raw, 1 reproduced (exits,
+  `logbuf_rm.c:76`). `-085652Z`. Twin: 31 edges, 0 findings, `-090109Z`.
+- **[live]** `ring_rm`, 300 inputs, 31 edges: 21 raw, 18 reproduced, 1
+  distinct (goes silent; no source line). `-090313Z`. Twin: 0, `-091345Z`.
+- **[live]** `eventfd_mgr` (third party, unmodified, not instrumented): 300
+  inputs without coverage feedback (222 writes, 112 reads, 114 opens, 133
+  closes), 0 findings, 0 held requests. `-091602Z`. One run.
+- **[live]** Every distinct finding replays 3/3 on the planted build and is
+  `ok` 3/3 on the clean twin.
+- **[live]** Verdicts at budget 5: three planted drivers REJECT, three twins
+  and `eventfd_mgr` ACCEPT. `acceptance/*/VERDICT.txt`.
+
+## Missed 1 ms deadlines of the bystander, median (range), 10 runs
+
+- **[live]** `sensor_rm`, stops serving: 42 (38–52) vs baseline 4 (0–8) with
+  the watchdog; 1972.5 (1964–1980) vs 5 (1–10) without, which is the rest of a
+  3 s run with no recovery. Exits: 11 (7–20) vs 3 (0–8). After the guard:
+  3.5 (1–7) vs 4, and 3 (1–4) vs 3.5.
+- **[live]** `logbuf_rm`, exits: 12.5 (9–16) vs 2 (0–6). After the guard:
+  3 (1–7) vs 1.5.
+- **[live]** `ring_rm`, goes silent: 118.5 (104–136) vs 4 (0–6) with the
+  watchdog; 1973.5 (1944–1980) vs 4 (1–13) without, the request still blocked
+  at the end of 10/10 runs. After the guard: 5 (0–9) vs 6.
+- **[live]** Valid messages: `sensor_config` 1 (0–5) vs 3; `logbuf_put`
+  5 (1–7) vs 2; `ring_config` 3.5 (2–13) vs 5.5. `eventfd_mgr` with only the
+  probe requests: 5 (2–8), no restart.
+- **[live]** Recovery, `sensor_rm` stops serving: declared stuck 30.8 ms
+  (27.4–37.4) after the message, answering 11.4 ms (9.5–13.2) after the kill,
+  bystander outage 41.1 ms (37.1–50.1). `ring_rm`: 99.1 ms (90.3–114.1),
+  18.2 ms (11.6–23.8), 116.8 ms (105.0–133.5). Restarted in 10 of 10 runs, no
+  restart in any baseline run. These follow from the watchdog settings
+  (10 ms / 20 ms / 3) and the emulator.
+
+## Harness and platform
+
+- **[live]** The watchdog recovers a frozen (`SIGSTOP`) driver through its
+  rule for a heartbeat call that never returns. Six runs, all outputs kept:
+  `docs/WATCHDOG_SELFCHECK_2026-11-27.md` (three earlier runs, one output
+  kept: `docs/WATCHDOG_SELFCHECK_2026-11-26.md`).
+- **[vendor]** Why a client cannot time out of a silent driver: QNX 8.0
+  documentation on `_NTO_CHF_UNBLOCK` and `TimerTimeout()`; pages and quotes
+  in `docs/SILENT_DRIVER_2026-11-27.md`.
+- **[live]** Observed on the guest, one observation each, not found in the
+  pages we read: such a client survives `SIGKILL`, is not freed by closing or
+  detaching the connection from another thread, a process holding a
+  descriptor to that driver cannot exit, and a process start from one that
+  holds such a connection is held too. Same note and `docs/DETAILS.md`.
+- **[live]** The harness clients cannot be held: twelve checks,
+  `build/silent_selfcheck.sh`, re-run with the iteration-5 tools (12 of 12).
+- **[live]** A standalone reproducer built with one `qcc` line shows its
+  outcome without the tool: exit 50 on the planted `ring_rm`, exit 10 on the
+  twin. `docs/TRANSCRIPTS_2026-11-27.md`.
+- **[needs SDK]** A header with unguarded SDP includes, a union, a nested
+  struct, `pid_t` and a length called `extent` is read as delivered; 20
+  assertions accepted by `qcc`. Same file, `build/extract_check.sh`.
 - **[live]** A QNX 8.0 image built with `mkqnximage --secpol=secure` confines
-  the demo driver: ten checks decided by execution, including a recorded
-  reproducer that no longer reaches the planted build from a non-allowed type,
-  and the same message still stopping it from an allowed type.
-  `docs/secpol_evidence_2026-11-26/`, `build/secpol_check.sh`.
-- **[reproducible]** The driver's part of that policy is generated from
-  `target.json` (`pathfuzz secpol`). Given the week-3 facts, its statements
-  equal the week-3 hand-written fragment. `tests/test_secpol.py`.
-- **[live]** Compiled on the same base, the two give the same policy binary
-  (same checksum). The image built from the generated fragment, with the one
-  ability the reworked clients need (`fork`), passes all ten checks.
-  `docs/secpol_evidence_2026-11-27/`.
-- **[live]** Bystander numbers on three images (no policy, policy recorded,
-  policy enforced), 10 runs per cell: quiet baseline 7 (3–15), 6.5 (2–11),
-  6.5 (3–13) missed deadlines; a valid message 5.5 (2–10), 6 (2–11),
-  6.5 (1–10). No cost of enforcement that this setup can resolve. The
-  "driver exits" row (20, 21.5, 25) is not like for like: the core dumper was
-  still running on the enforcing image. Same folder, `build/secpol_cost.sh`.
-- **[reproducible]** The guards are plain C: host tests compile them with every
-  compiler found (`cc`, `gcc`, `clang`) under `-Wall -Wextra -Werror` and run
-  them on the reproducer bytes and valid seeds. `tests/test_harden.py`,
-  `tests/test_window.py`. Run under GCC 14.2 and Clang 19.1 on Linux:
-  `docs/CI_LOCAL_2026-11-26.md`.
-- **[reproducible]** The acceptance verdict can be recomputed offline from the
-  recorded evidence. `pathfuzz accept --from-run`, `build/check_quickstart.sh`.
-- **[not built]** A policy in the acceptance pack, recovery (a watchdog) under
-  the policy, a review of the generated base policy, and a PLMS-supervised
-  restart (README, "Planned, not built").
+  the demo driver: ten checks decided by execution.
+  `docs/secpol_evidence_2026-11-27/`. Measured in iteration 4, not repeated.
+- **[live]** Bystander on three images (no policy, recorded, enforced), 10
+  runs per cell: quiet 7 (3–15), 6.5 (2–11), 6.5 (3–13). No cost of
+  enforcement this setup can resolve. Iteration 4, different steps than the
+  packs; the three images are compared with each other only.
+- **[reproducible]** The policy fragment is generated from `target.json`.
+  `tests/test_secpol.py`.
+- **[reproducible]** The guards are plain C, compiled by every host compiler
+  found and run on the reproducer bytes. `tests/test_harden.py`,
+  `tests/test_window.py`, `tests/test_block.py`.
+- **[reproducible]** The verdict of every committed pack is recomputed offline
+  from its run; a run of another target is refused.
+  `build/check_quickstart.sh`, `tests/test_reach.py`.
+- **[reproducible]** `pathfuzz.sarif` in the seven packs validates against
+  the OASIS SARIF 2.1.0 schema (checked 27 Nov 2026 with `jsonschema` against
+  the schema file downloaded from docs.oasis-open.org, SHA-256 `c3b4bb2d…682e`;
+  the schema is not committed). `tests/test_exports.py` repeats it when
+  `PF_SARIF_SCHEMA` points at the file.
 
-## Counts (0 is published too)
+## Need (not ours to prove)
 
-- **[live]** `sensor_rm`, 300 executed inputs: 12 raw findings, 11 reproduced,
-  2 distinct (one where the driver exits, attributed to `sensor_rm.c:75`; one
-  where it stops serving valid requests). Both come from the single planted
-  length defect. `runs/cov_20261127-043556Z/`. Clean twin: 0 findings,
-  `runs/cov_20261127-044617Z/`.
-- **[live]** `logbuf_rm`, 300 executed inputs: 1 raw finding, 1 reproduced (the
-  driver exits, attributed to `logbuf_rm.c:76`). `runs/cov_20261127-044748Z/`.
-  Clean twin: 0 findings, `runs/cov_20261127-045157Z/`.
-- **[live]** `ring_rm`, 300 executed inputs: 20 raw findings, 17 reproduced,
-  1 distinct (the driver goes silent; no source line, the process stays
-  alive). `runs/cov_20261127-060024Z/`. Clean twin: 0 findings,
-  `runs/cov_20261127-060850Z/`.
-- **[live]** `ring_rm`, driver goes silent: 117 missed 1 ms deadlines
-  (108–130) vs baseline 2.5 (2–7) under the watchdog; 1972 (1962–1979) vs 4
-  (1–8) without it, the request still blocked at the end of 10/10 runs. After
-  the guard: 2 (0–4) vs 2 (0–6). Recovery: declared stuck 97.0 ms (92.9–115.0)
-  after the message, answering again 17.8 ms (13.2–25.2) after the kill,
-  bystander outage 117.0 ms (105.6–128.3). Measured with the week-4 meter.
-- **[live]** `sensor_rm`, driver stops serving: 39.5 missed 1 ms deadlines
-  (36–49) vs baseline 3 (1–5) under the watchdog; 1969 (1956–1980) vs 2.5 (0–6)
-  without it. Driver exits: 15 (10–20) vs 4.5 (1–7). After the guard: 4 (0–15)
-  vs 2.5 and 4 (0–9) vs 2. Medians and ranges over 10 runs.
-- **[live]** `logbuf_rm`, driver exits: 15.5 (13–22) vs 5.5 (0–11). After the
-  guard: 2 (1–6) vs 3.
-- **[live]** Recovery of the "stops serving" finding, 10 runs: declared stuck
-  31.3 ms (28.2–38.2) after the message, answering again 9.4 ms (8.6–11.1)
-  after the kill, bystander outage 38.4 ms (34.9–45.6), no restart in the
-  baseline runs. These times follow from the watchdog settings (10 ms / 20 ms /
-  3) and the emulator.
-- **[live]** Verdicts at budget 5: all three planted drivers REJECT (exit 1),
-  all three clean twins ACCEPT (exit 0). `acceptance/*/VERDICT.txt`.
-- **[live]** Earlier runs (11 Nov spike, 26 Nov week 1, week 2) are kept in
-  `runs/` with their own numbers. The week-2 runs were taken without the
-  watchdog; their "stops answering" number (1971) matches this week's
-  no-watchdog reference (1969).
-- **[not built]** The remaining seven planned defect classes and a found/N
-  score (`docs/case_set_plan.md`; #1, #8 and a variant of #5 exist).
-- **[not built]** Third-party / unmodified-SDP target table. Any finding there is
-  reported privately to the vendor; public text says "N found, N reported".
-
-## Need / market (not ours to prove)
-
-- **[vendor]** QNX 8.0 System Security Guide: most resource-manager
-  vulnerabilities come from improper length checking and improper permission
-  checking; `devctl` `nbytes` should not be trusted for message length.
+- **[vendor]** QNX 8.0 System Security Guide, "Resource managers and
+  vulnerabilities": "Most vulnerabilities in resource managers belong to one
+  of the following two categories: improper length checking leading to buffer
+  overflows / improper permission checking".
+  https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/manual/res_managers.html
+  (page updated August 11, 2025; read 27 Nov 2026). The statement that
+  `nbytes` "is supplied by the client and cannot be trusted" is on the sibling
+  page `.../manual/message_checking.html`.
 - **[vendor]** CVE-2026-54436: heap-based buffer overflow in the io-char
-  library's `devctl` handler, QNX SDP 8.0/7.1/7.0, CWE-122, CVSS 7.4, published
-  10 Nov 2026 (BlackBerry KB support.blackberry.com/pkb/s/article/141341). Same
-  bug class as our planted case. We do not reproduce it.
-- **[vendor]** QNX runs in 275M+ vehicles (QNX press release, Counterpoint-
-  verified, Dec 2025). No public QNX developer count is asserted.
+  library's `DCMD_CHR_WAITINFO` `devctl()` handler, QNX SDP 8.0/7.1/7.0,
+  CWE-122, CVSS 7.4 (CNA BlackBerry), published 10 Nov 2026.
+  https://nvd.nist.gov/vuln/detail/CVE-2026-54436 . The vendor advisory
+  (KB 141341) sits behind a login; we read the CVE record, not the advisory.
+  Our planted case is a trusted-length overflow of a static buffer: the same
+  family, not the same CWE. We do not reproduce the CVE.
+- **[vendor]** "Debugging and testing is now the single biggest challenge
+  facing automotive software teams, cited by 44% of developers": QNX press
+  release of 21 Oct 2026 on its "Under the Hood: SDV Developer Report".
+  https://qnx.software/en/press-release/2026/qnx-research-finds-automotive-developers-spend-more-than-a-third-of-their-time-on-software-plumbing
+- **[vendor]** "QNX software is used in more than 275 million vehicles on the
+  road." https://qnx.software/en/about-qnx/our-story (read 27 Nov 2026).
+- **[vendor]** PLMS sends its heartbeat from inside the supervised process
+  (`fsp_plms_WatchdogHeartbeat()`), QNX 8.0 PLMS User's Guide,
+  https://www.qnx.com/developers/docs/8.0/com.qnx.doc.plms/topic/fsp_plms_watchdogheartbeat.html .
+  PLMS is in the installed SDP (`usr/sbin/plms` in the x86_64 target tree). QNX also has HAM
+  (https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.sys_arch/topic/ham_HAM.html);
+  we used neither.
 
 ## What the acceptance pack is not
 
 - **[not claimed]** A certificate, or a statement about any standard or
   regulation. It is a test record against a budget the user chose. An ACCEPT
-  bounds what the executed inputs found; it does not show the absence of defects.
+  bounds what the executed inputs found. `handling.json` uses CSAF/VEX field
+  names and is not a CSAF document.
 
-## AI use
+## Not built
 
-- **[not built]** A model labeller for header fields. No model is used in the
-  code. Field roles come from a deterministic name heuristic, which is what the
-  unit tests exercise.
+- **[not built]** See `docs/BUILT.md`, "Planned, not built". No model is used
+  in the code.

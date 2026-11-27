@@ -185,7 +185,7 @@ def bystander_rows(result: dict, budget: int) -> list:
                      "baseline_late_wakeups":
                          (c.get("baseline_stats") or {}).get("late_wakeups"),
                      "within_budget": None if ex is None else ex <= budget})
-        if c.get("blocked"):           # week 4: requests received and not answered
+        if c.get("blocked"):           # iteration 4: requests received and not answered
             rows[-1]["blocked"] = c["blocked"]
 
     for i, f in enumerate(result.get("findings", []) or [], 1):

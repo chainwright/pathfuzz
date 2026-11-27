@@ -1,6 +1,6 @@
 # A driver that goes silent, and what releases its clients (27 Nov 2026)
 
-Week 3 ended with an observation we had not checked against documentation: a
+Iteration 3 ended with an observation we had not checked against documentation: a
 client that is waiting for a reply from a frozen driver is not released by its
 own timeout. This note records what the QNX 8.0 documentation says, what we
 measured on the guest, and what changed in the harness because of it.
@@ -24,7 +24,7 @@ November 05, 2026" when read on 26 Nov 2026. Quotes are short and verbatim.
 | Does detaching the connection help? | `com.qnx.doc.neutrino.lib_ref/topic/c/connectdetach.html` | For a SEND-blocked client "the send fails and returns with an error." For a REPLY-blocked one "the kernel sends an unblock pulse to the server." |
 | What ends it? | `com.qnx.doc.neutrino.lib_ref/topic/m/msgsend.html` | `ESRCH`: "The server died while the calling thread was SEND-blocked or REPLY-blocked." |
 
-So the week-3 reading was right. Once a resource manager has received a
+So the iteration-3 reading was right. Once a resource manager has received a
 request, the sender waits for the server. A timeout, a signal or a detach turns
 into a pulse that a stuck server never reads.
 
@@ -88,7 +88,7 @@ killed.
 
 ## Self-check
 
-`build/silent_selfcheck.sh` rebuilds the week-3 `rt_client` from git history
+`build/silent_selfcheck.sh` rebuilds the iteration-3 `rt_client` from git history
 (commit `c2c37a1`) and runs both clients against the silent driver, with the
 minimised message of the committed finding (`acceptance/ring_rm/`). Each run is
 2 s with the message at 0.5 s. Run at 2026-11-27T06:10:32Z, complete output:
@@ -112,7 +112,7 @@ PROBE={"result":"timeout","errno":260,"ret_val":0,"bytes":16,"elapsed_us":652275
 PROBE_LEFT=REPLY 
 PROBE_LEFT_AFTER_DRIVER_KILL=0
 PASS the message itself gets a normal reply -- ok
-PASS week-3 rt_client stalls: still running 2 s after its 2 s run should have ended, no result -- alive=1 result bytes=0
+PASS iteration-3 rt_client stalls: still running 2 s after its 2 s run should have ended, no result -- alive=1 result bytes=0
 PASS its thread is REPLY-blocked on the driver -- REPLY
 PASS SIGKILL does not remove it while the driver is silent -- 1
 PASS it is gone once the driver is killed -- 1
@@ -137,7 +137,7 @@ exit=0
 
 ## Does the new meter move the earlier numbers?
 
-The packs of `sensor_rm` and `logbuf_rm` were measured with the week-3 meter
+The packs of `sensor_rm` and `logbuf_rm` were measured with the iteration-3 meter
 and were not re-measured. `build/meter_ab.sh` runs both meters on the same
 guest in alternating order: a quiet driver, and the committed "stops serving"
 message of `sensor_rm`, each under the watchdog, 10 runs per cell. Run at
@@ -145,9 +145,9 @@ message of `sensor_rm`, each under the watchdog, 10 runs per cell. Run at
 
 ```
 $ build/meter_ab.sh 10
-quiet week-3 meter  runs 10  missed [2, 3, 4, 4, 0, 1, 3, 2, 3, 2]  median 2.5 (range 0-4)  outage ms median 0  mean latency us median 169  blocked_ticks median n/a
+quiet iteration-3 meter  runs 10  missed [2, 3, 4, 4, 0, 1, 3, 2, 3, 2]  median 2.5 (range 0-4)  outage ms median 0  mean latency us median 169  blocked_ticks median n/a
 quiet current meter runs 10  missed [0, 2, 3, 2, 7, 1, 1, 6, 4, 0]  median 2 (range 0-7)  outage ms median 0  mean latency us median 173  blocked_ticks median 0
-stops week-3 meter  runs 10  missed [50, 48, 41, 41, 63, 43, 51, 45, 39, 37]  median 44 (range 37-63)  outage ms median 42.935  mean latency us median 157  blocked_ticks median n/a
+stops iteration-3 meter  runs 10  missed [50, 48, 41, 41, 63, 43, 51, 45, 39, 37]  median 44 (range 37-63)  outage ms median 42.935  mean latency us median 157  blocked_ticks median n/a
 stops current meter runs 10  missed [46, 39, 48, 41, 44, 46, 43, 48, 44, 47]  median 45 (range 39-48)  outage ms median 44.322  mean latency us median 165.5  blocked_ticks median 0
 ```
 
@@ -155,7 +155,7 @@ Read plainly: the medians differ by half a missed deadline when quiet and by
 one with the message, well inside the spread of either meter, and the new rule
 charged no extra period (`blocked_ticks` 0) because that driver fails fast.
 Both meters put the "stops serving" message at 44 to 45 missed deadlines in
-this session; the committed pack, measured the day before, has 39.5 (36–49).
+this session; the pack committed at that time, measured about 1.5 hours earlier in another session, had 39.5 (36–49). (The iteration-5 pack, measured with the current meter, has 42 (38–52).)
 That difference is between sessions, not between meters.
 
 Not checked: `logbuf_rm` and the "driver exits" finding with both meters side

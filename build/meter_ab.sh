@@ -1,14 +1,14 @@
 #!/bin/sh
-# Side by side: the week-3 rt_client (rebuilt from git history, commit c2c37a1)
+# Side by side: the iteration-3 rt_client (rebuilt from git history, commit c2c37a1)
 # and the current one, on the same guest, in alternating order.
 #
 #   build/meter_ab.sh [pairs]        (default 10; needs the sensor_rm binaries on
 #                                     the guest, as after a sensor_rm campaign)
 #
-# Why: in week 4 the 1 kHz meter moved its loop into a child process and began
+# Why: in iteration 4 the 1 kHz meter moved its loop into a child process and began
 # charging a failed request for every period it was outstanding. This check
 # asks whether that changes the numbers of the first driver, whose packs were
-# measured with the week-3 meter. Two conditions, driver under pf_watchdog
+# measured with the iteration-3 meter. Two conditions, driver under pf_watchdog
 # (10:20:3), 3 s runs:
 #   quiet   no message
 #   stops   the committed "stops serving" message of acceptance/sensor_rm at 1.0 s
@@ -33,7 +33,7 @@ for ln in sys.stdin.read().splitlines():
     p = ln.split(" ", 3)
     if p[0] == "AB" and len(p) == 4 and p[3].startswith("{"):
         rows.setdefault((p[1], p[2]), []).append(json.loads(p[3]))
-name = {"rt_client_w3": "week-3 meter", "rt_client_w4": "current meter"}
+name = {"rt_client_w3": "iteration-3 meter", "rt_client_w4": "current meter"}
 for cond in ("quiet", "stops"):
     for m in ("rt_client_w3", "rt_client_w4"):
         r = rows.get((cond, m), [])

@@ -10,14 +10,14 @@
     "period_us": 1000,
     "deadline_us": 1000,
     "max_missed_per_message": 5,
-    "from": "target.json",
+    "from": "--budget",
     "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
   },
   "label": "QEMU TCG, emulated",
-  "generated_utc": "2026-11-27T09:14:56Z",
+  "generated_utc": "2026-11-27T09:18:07Z",
   "tool": {
     "name": "pathfuzz",
-    "commit": "74bc8abd650dc7b5f37975efe740ac535929bb83",
+    "commit": "f227f2a0feeae2ef4e98db0cd8a7e37f67a42dd9",
     "dirty": false,
     "dirty_scope": "src drivers build targets"
   },
@@ -378,15 +378,15 @@
   "exports": {
     "sarif": {
       "file": "pathfuzz.sarif",
-      "sha256": "b36f5ec3b6c6b541f5f5341caedb03e5f4dfd3a07011c3a48f2d40f9ac000e2c"
+      "sha256": "75f5fb49065d7bb3ecbbd266dfbad3df111fa79fa89bcc4f93570a9e2916718c"
     },
     "junit": {
       "file": "junit.xml",
-      "sha256": "801502cab00b8525742ea072d89a259d57281a9b383f2ce74d45eb45d9e86e1c"
+      "sha256": "f8c60ab0a5b50f851ad5f6a618a794a09e6f012cd72107fa585fb8deea9bcf87"
     },
     "handling": {
       "file": "handling.json",
-      "sha256": "f48f0ab2866207c0d023426c80a755889543d22fffe9581fa30e9842757c977c"
+      "sha256": "8450bc12a8b38de243df1c3e4a75ce81d4711a0124bdb2e354a996caafd536a8"
     }
   }
 }

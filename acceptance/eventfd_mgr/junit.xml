@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="pathfuzz.eventfd_mgr" tests="2" failures="0" errors="0" skipped="0" timestamp="2026-11-27T09:18:06Z">
+  <properties>
+    <property name="verdict" value="ACCEPT"/>
+    <property name="budget" value="5"/>
+    <property name="measured_on" value="QEMU TCG, emulated"/>
+  </properties>
+  <testcase classname="pathfuzz.eventfd_mgr" name="no finding in 300 executed inputs"/>
+  <testcase classname="pathfuzz.eventfd_mgr" name="valid message: probe requests only (nothing else delivered): bystander inside the budget of 5">
+    <system-out>Bystander cost: median 5 missed 1 ms deadlines (range 2-8) against a quiet baseline of 5; excess 0, budget 5.</system-out>
+  </testcase>
+</testsuite>

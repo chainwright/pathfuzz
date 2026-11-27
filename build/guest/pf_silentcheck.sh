@@ -6,7 +6,7 @@
 # The message makes the planted driver go silent: the next valid request is
 # received and never answered. Four parts, each on a fresh driver, 2 s runs
 # with the message at 0.5 s:
-#   1. the week-3 rt_client (built from git history), no supervisor
+#   1. the iteration-3 rt_client (built from git history), no supervisor
 #   2. the current rt_client, no supervisor
 #   3. the current rt_client, driver under pf_watchdog
 #   4. pf_send as the probe
@@ -24,7 +24,7 @@ clean() {
 }
 state_of() { pidin -p $1 2>/dev/null | awk 'NR>1 {printf "%s ", $5}'; }
 
-# --- 1: the week-3 client -------------------------------------------------
+# --- 1: the iteration-3 client -------------------------------------------------
 clean
 ./$BIN $DEV 2>/dev/null &
 DRV=$!

@@ -79,7 +79,7 @@ class WindowViolationTests(unittest.TestCase):
         self.lay = layouts()["logbuf_put"]
 
     def test_no_length_contract_is_broken(self):
-        # the defect is not the length field: the week-2 check finds nothing here
+        # the defect is not the length field: the iteration-2 check finds nothing here
         self.assertEqual(self.h.violations(self.lay, WRAP), [])
 
     def test_wrapping_window_is_a_violation(self):

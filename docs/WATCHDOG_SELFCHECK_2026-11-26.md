@@ -18,7 +18,7 @@ What the run shows:
   state a client timeout becomes a request to the server to release the
   client, and a frozen server does not serve it. We did not confirm this
   against kernel documentation in this session; the observation stands either
-  way. (Checked the next day: the QNX 8.0 documentation says the same. Sources
+  way. (Checked about two hours later, in the next session: the QNX 8.0 documentation says the same. Sources
   and a planted driver that produces the case: `SILENT_DRIVER_2026-11-27.md`.)
 - The watchdog therefore recovers through its second rule: the same heartbeat
   call seen still pending on two checks a deadline apart. It kills the driver,

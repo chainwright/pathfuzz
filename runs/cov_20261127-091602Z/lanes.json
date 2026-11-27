@@ -1,0 +1,55 @@
+{
+  "label": "QEMU TCG, emulated",
+  "panels": [
+    {
+      "tag": "quiet",
+      "title": "No message \u2014 build as delivered",
+      "caption": "No message is delivered; the 1 kHz client runs alone.",
+      "event_ns": null,
+      "send": {},
+      "driver_exits": [],
+      "supervisor": {
+        "config": {
+          "path": "/dev/eventfd",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        },
+        "restarts": 0,
+        "restarts_before_message": 0,
+        "cause": null,
+        "detect_ms": null,
+        "restart_ms": null,
+        "restore_ms": null,
+        "misses_before_kill": null,
+        "blocked_call": false,
+        "miss_rc": [],
+        "exit_status": [],
+        "restart_ns": [],
+        "first_spawn_ns": 3405479265000,
+        "stray_misses": 0
+      },
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_quiet_A.log",
+          "summary": {
+            "ok": 2999,
+            "late": 1,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 1,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 1,
+            "late_wakeups": 1691
+          }
+        }
+      ]
+    }
+  ]
+}

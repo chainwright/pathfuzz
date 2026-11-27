@@ -1,8 +1,16 @@
 # For judges
 
 A map from each judging criterion to where the evidence lives. Numbers are
-tagged in `CLAIMS.md`; what is built vs planned is listed in the README
-("Built today" / "Planned, not built") and must match this file.
+tagged in `CLAIMS.md`; what is built and what is planned is listed in
+`docs/BUILT.md` and must match this file.
+
+| Criterion | Open first | Then |
+|---|---|---|
+| Technological Implementation | `acceptance/sensor_rm/report.html` | `src/pathfuzz/`, `drivers/common/`, `docs/TRANSCRIPTS_2026-11-27.md` |
+| Design | `README.md` (first screen), `targets/README.md` | `acceptance/sensor_rm/` (the whole pack) |
+| Potential Impact | README "Why it matters" | `acceptance/eventfd_mgr/`, `acceptance/*/handling.json` |
+| Innovation | README table, `docs/DETAILS.md` | `docs/SILENT_DRIVER_2026-11-27.md` |
+| QNX evidence | `EVIDENCE.md` "Measured live" | `acceptance/*/record.json`, `runs/` |
 
 ## Category
 
@@ -19,11 +27,13 @@ what it blocks; the driver's part of that policy is generated from
 ## Technological Implementation
 *How well is it built; how effectively does it use QNX 8.0?*
 
-- Reads resource-manager message structs from a driver's C header (so far: our
-  three planted drivers) and drives the `devctl`, `io_write` and `io_read` message
-  paths over several connections — QNX-specific surfaces, not a generic socket.
+- Reads resource-manager message structs from a driver's C header as delivered
+  (unions, nested structs, the SDP's own typedefs) and drives the `devctl`,
+  `io_write` and `io_read` message paths over several connections. A driver
+  without a header is driven by op-sequence seeds.
 - Computes the byte layout and `devctl` command codes from the header and
-  **checks them against `qcc`** with a generated `_Static_assert` file.
+  compiles them as `_Static_assert`s with `qcc` in every coverage-guided run
+  (recorded per run: `campaign.meta.layout_check`).
 - Coverage-guided: `qcc -fsanitize-coverage=trace-pc` + our own edge runtime
   (`drivers/common/cov_rt.c`), favoured corpus, field-aware havoc, stateful
   sequences, run by an on-target agent (`drivers/common/pf_agent.c`).
@@ -34,7 +44,10 @@ what it blocks; the driver's part of that policy is generated from
   resource manager fault at start-up and are not used (`docs/ASAN_OPEN_ITEM.md`).
 - Bystander cost: a 1 kHz SCHED_FIFO client measures missed deadlines per
   message, median and range over 10 runs against a quiet baseline, and logs
-  every tick for a two-lane timeline (`drivers/common/rt_client.c`,
+  every tick for a two-lane timeline. Under QEMU TCG that client itself woke
+  more than 1 ms late on 39 to 69 % of its ticks; those ticks are counted
+  separately and are not missed deadlines (README, "What the committed runs
+  found") (`drivers/common/rt_client.c`,
   `src/pathfuzz/timeline.py`).
 - Harden and prove: a guard is generated from the finding and the layout, or
   from a window bound named in `target.json`, compiled into the driver and
@@ -49,7 +62,7 @@ what it blocks; the driver's part of that policy is generated from
   says a REPLY-blocked client waits for the server whatever its timeout, and on
   the guest such a client also survived `SIGKILL`. The deadline meter, the
   sender and the campaign agent were rebuilt so that a silent driver cannot
-  hold them, and a self-check runs last week's meter next to the new one
+  hold them, and a self-check runs the iteration-3 meter next to the new one
   (`docs/SILENT_DRIVER_2026-11-27.md`, `build/silent_selfcheck.sh`).
 - Security policy: a second image built with `mkqnximage --secpol`, a policy
   fragment for the driver generated from `target.json` (`pathfuzz secpol`),
@@ -57,10 +70,10 @@ what it blocks; the driver's part of that policy is generated from
   policy off, recorded and enforced (`build/secpol_check.sh`,
   `build/secpol_cost.sh`, `docs/secpol_evidence_2026-11-27/`).
 - Builds with `qcc` (GCC 12.2) for QNX 8.0; runs the target in QEMU.
-- 202 host unit tests, no SDK needed. The CI workflow re-checks the committed
+- 270 host unit tests, no SDK needed. The CI workflow re-checks the committed
   evidence offline. It has been run locally: with `act`, both Python legs
-  green, and in a container with GCC 14.2 and Clang 19.1. It has not run on
-  GitHub yet (`docs/CI_LOCAL_2026-11-27.md`).
+  green, and in a container with GCC 14.2 and Clang 19.1 (both in iteration 4,
+  with 202 tests). It has not run on GitHub yet (`docs/CI_LOCAL_2026-11-27.md`).
 - `-> src/pathfuzz/`, `drivers/`, `build/`, `EVIDENCE.md`.
 
 ## Design
@@ -70,28 +83,37 @@ what it blocks; the driver's part of that policy is generated from
   message, price against a neighbour, propose a guard, prove it, hand over a
   record with a verdict (`pathfuzz extract | campaign | report | timeline | secpol |
   accept`).
-- `pathfuzz accept --target target.json --budget N` exits 0 / 1 / 2 and writes
-  one folder: `record.json`, a one-page `report.html`, reproducers, the guard,
-  raw tick logs. Open `acceptance/sensor_rm/report.html` to see it.
-- Results are published per target, including the three zero-finding twins.
-- One-message `.c` reproducers run unchanged on a QNX 8.0 target, without this
-  tool.
+- `pathfuzz accept --target target.json` exits 0 / 1 / 2 and writes one
+  folder: `record.json`, a one-page `report.html`, reproducers, the guard, raw
+  tick logs, `pathfuzz.sarif`, `junit.xml`, `handling.json`. Open
+  `acceptance/sensor_rm/report.html` to see it.
+- `pathfuzz campaign --dry-run --target <file>` shows what a live run would
+  use and contacts nothing.
+- Results are published per target, including the zero-finding ones: three
+  clean twins and one third-party driver.
+- A one-message `.c` reproducer, built with one `qcc` line and run by hand on
+  the guest, shows the outcome without this tool
+  (`docs/TRANSCRIPTS_2026-11-27.md`).
 - `-> README.md`, `acceptance/`, `src/pathfuzz/{accept,html_report}.py`.
 
 ## Potential Impact
 *A real problem in a market QNX serves; why a real-time foundation matters.*
 
-- QNX's own security guide names length/permission checking as the main
-  resource-manager risk; CVE-2026-54436 (QNX SDP 8.0, io-char `devctl`, published
-  10 Nov 2026) is exactly this bug class. QNX ships in 275M+ vehicles plus
-  medical, rail, industrial (vendor figure; see `CLAIMS.md`).
+- QNX's own security guide names length and permission checking as the two
+  main sources of resource-manager vulnerabilities. CVE-2026-54436 (QNX SDP
+  8.0, io-char `devctl`, published 10 Nov 2026) is a heap overflow from the
+  same family as our planted case, a length trusted from the message; not the
+  same CWE. In QNX's own developer report, debugging and testing is the
+  biggest challenge named, by 44% of developers. QNX software is in more than
+  275 million vehicles (vendor figure). Links: `CLAIMS.md`.
 - The cost metric states the consequence for a real-time client. In the
-  committed runs one 16-byte message cost the neighbouring 1 kHz loop 15 missed
-  deadlines when the driver exited. When the driver stopped serving it cost
-  1969 with no supervisor and 39.5 with the watchdog restarting it, against
-  baselines of 2.5 to 4.5 (QEMU TCG, emulated). When the third driver went
-  silent it cost 117 with the watchdog and 1972 without. The price of having
-  no health monitor is in the same table as the price of the defect.
+  committed runs one 16-byte message cost the neighbouring 1 kHz loop 11 missed
+  deadlines when the driver exited. When the driver stopped serving it cost 42
+  with the watchdog restarting it, against baselines of 3 to 5 (QEMU TCG,
+  emulated). When the third driver went silent it cost 118.5 with the
+  watchdog. With no supervisor both cost the rest of the 3 s run (about 1970).
+  The price of having no health monitor is in the same table as the price of
+  the defect.
 - The silent case is the one a plain client timeout does not cover on QNX. A
   loop that calls such a driver directly does not miss deadlines; it stops,
   and it cannot be killed until the driver is. The tool measures that case
@@ -101,21 +123,27 @@ what it blocks; the driver's part of that policy is generated from
 - The acceptance pack is aimed at the hand-off between a driver supplier and
   an integrator: a budget, a verdict, and the evidence behind it. It is a test
   record, not a certificate.
-- Scope today: our own three drivers, one planted defect each, and their clean
-  twins. No unmodified SDP service has been run.
+- The pack carries SARIF, JUnit and a per-finding handling record, so the
+  result can go into a code-scanning view, a CI system and a supplier ticket
+  without being retyped.
+- Scope today: our own three drivers, one planted defect each, their clean
+  twins, and one unmodified open-source driver from BlackBerry QNX (300
+  inputs, 0 findings, no coverage feedback). No SDP service has been run.
 - `-> EVIDENCE.md`, `CLAIMS.md`, `acceptance/`.
 
 ## Innovation & AI Creativity
 *Creative, non-obvious use of QNX; genuine understanding.*
 
-- Prior art acknowledged (QNXSecurity). What differs: a compiler-proved layout
-  from the header, a one-message standalone reproducer, the real-time cost of
-  one message to a healthy neighbour, and a generated guard that is proved by
-  replay rather than asserted. The security-policy check ends by showing its
+- Prior art acknowledged (QNXSecurity; other entries in this contest test
+  resource managers too). What we lead with is the real-time cost of one
+  message to a healthy neighbour, in missed deadlines, next to the cost of
+  having no supervisor. Then a one-message standalone reproducer and a
+  generated guard that is proved by replay rather than asserted. The security-policy check ends by showing its
   own limit: the same message still stops the driver when an allowed client
-  sends it. The silent-driver work started from an observation we could not
-  explain in week 3, was checked against the QNX documentation, and ended in a
-  planted case, a harness fix and a test that shows the old harness failing.
+  sends it. That a client cannot time out of a silent driver is documented
+  QNX behaviour and not our finding; our part is a harness that measures that
+  case instead of stopping in it, and a test that shows the earlier harness
+  stopping.
 - No AI model is used today; field roles come from a deterministic name
   heuristic (what the unit tests pin). A model-assisted labeller is planned
   (`docs/format_extractor_design.md` §AI role).
@@ -123,6 +151,6 @@ what it blocks; the driver's part of that policy is generated from
 ## Reproduce it yourself
 
 - No SDK: `make test`, the commands at the top of the README, and
-  `build/check_quickstart.sh` (it rebuilds all six acceptance packs from the
+  `build/check_quickstart.sh` (it rebuilds all seven packs from the
   recorded runs and requires the same verdicts).
 - With the SDK: `docs/build_plan.md` and `docs/spike_go_no_go.md`.

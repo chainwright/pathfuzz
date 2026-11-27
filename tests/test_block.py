@@ -310,7 +310,7 @@ class SelfCheckTests(unittest.TestCase):
                       read(os.path.join(REPO, "build", "meter_ab.sh")))
         doc = read(os.path.join(REPO, "docs", "SILENT_DRIVER_2026-11-27.md"))
         for cond in ("quiet", "stops"):
-            for meter in ("week-3 meter", "current meter"):
+            for meter in ("iteration-3 meter", "current meter"):
                 self.assertRegex(doc, r"(?m)^%s +%s +runs 10 " % (cond, meter))
 
 

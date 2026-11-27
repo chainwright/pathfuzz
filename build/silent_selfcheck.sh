@@ -12,7 +12,7 @@
 # the server a pulse (sources in docs/SILENT_DRIVER_2026-11-27.md). The planted
 # ring_rm build receives the next valid request and never answers it. What this
 # check shows, one PASS/FAIL line per fact, exit 1 on any FAIL:
-#   - the week-3 rt_client (rebuilt here from git history, commit c2c37a1)
+#   - the iteration-3 rt_client (rebuilt here from git history, commit c2c37a1)
 #     stalls: no result 2 s after its run should have ended, thread state
 #     REPLY, not removed by SIGKILL, gone once the driver is killed;
 #   - the current rt_client finishes on time, counts the missed deadlines and
@@ -53,7 +53,7 @@ if "ERROR" in kv:
 old_send, new, wd, probe = js("OLD_SEND"), js("NEW_RT"), js("WD_RT"), js("PROBE")
 verdict(old_send.get("result") == "ok", "the message itself gets a normal reply", old_send.get("result"))
 verdict(kv.get("OLD_ALIVE_2S_AFTER_END") == "1" and kv.get("OLD_RESULT_BYTES") == "0",
-        "week-3 rt_client stalls: still running 2 s after its 2 s run should have ended, no result",
+        "iteration-3 rt_client stalls: still running 2 s after its 2 s run should have ended, no result",
         "alive=%s result bytes=%s" % (kv.get("OLD_ALIVE_2S_AFTER_END"), kv.get("OLD_RESULT_BYTES")))
 verdict("REPLY" in kv.get("OLD_STATE", ""), "its thread is REPLY-blocked on the driver", kv.get("OLD_STATE", "").strip())
 verdict(kv.get("OLD_SURVIVES_SIGKILL") == "1", "SIGKILL does not remove it while the driver is silent", kv.get("OLD_SURVIVES_SIGKILL"))

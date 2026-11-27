@@ -21,15 +21,19 @@ echo "1/7 unit tests"
 $PY -m unittest discover -s tests >/dev/null 2>&1 || fail "make test"
 
 echo "2/7 extract a header"
-$PY -m pathfuzz.cli extract tests/fixtures/sensor_msg.h >/tmp/pf_q_extract.txt \
+$PY -m pathfuzz.cli extract drivers/sensor_rm/sensor_msg.h >/tmp/pf_q_extract.txt \
   || fail "extract exited nonzero"
-grep -q "_sensor_devctl" /tmp/pf_q_extract.txt || fail "extract did not list the devctl message"
+grep -q "message sensor_config" /tmp/pf_q_extract.txt || fail "extract did not list the devctl message"
 grep -q "length" /tmp/pf_q_extract.txt || fail "extract did not label a length field"
 
 echo "3/7 dry-run the campaign (list the variants, no target)"
-$PY -m pathfuzz.cli campaign --dry-run tests/fixtures/sensor_msg.h >/tmp/pf_q_dry.txt \
-  || fail "campaign --dry-run exited nonzero"
+$PY -m pathfuzz.cli campaign --dry-run --target targets/sensor_rm.json >/tmp/pf_q_dry.txt \
+  || fail "campaign --dry-run --target exited nonzero"
 grep -q "candidate messages" /tmp/pf_q_dry.txt || fail "dry-run printed no candidates"
+grep -q "nothing was built, pushed or sent" /tmp/pf_q_dry.txt || fail "dry-run did not say it stayed dry"
+$PY -m pathfuzz.cli campaign --dry-run tests/fixtures/can_msg.h >/tmp/pf_q_dry.txt \
+  || fail "campaign --dry-run on a header with a union exited nonzero"
+grep -q "message can_set_filter" /tmp/pf_q_dry.txt || fail "dry-run did not lay out the union header"
 
 echo "4/7 render a committed run"
 RUN=$(ls -d runs/campaign_*/results.json 2>/dev/null | head -1)
@@ -39,8 +43,8 @@ grep -q "sensor_rm_p1_noasan" /tmp/pf_q_report.txt || fail "report did not rende
 grep -q "None reported" /tmp/pf_q_report.txt && fail "report says 'None reported' for a run with a finding"
 
 echo "5/7 one-page HTML report of a committed coverage-guided run"
-COV=$(ls -d runs/cov_*/results.json 2>/dev/null | tail -1)
-[ -n "$COV" ] || fail "no committed coverage-guided results.json"
+COV=runs/cov_20261127-084359Z/results.json      # the run the README names
+[ -f "$COV" ] || fail "no committed coverage-guided results.json"
 $PY -m pathfuzz.cli report "$COV" --html /tmp/pf_q_report.html >/dev/null || fail "report --html exited nonzero"
 grep -q "<svg" /tmp/pf_q_report.html || fail "HTML report has no coverage chart"
 grep -q "QEMU TCG, emulated" /tmp/pf_q_report.html || fail "HTML report lost the emulation label"
@@ -49,18 +53,19 @@ echo "6/7 re-check the committed acceptance evidence offline (no target)"
 # Each committed pack names the run it was built from; rebuild the pack from
 # that run's recorded evidence and require the same verdict and exit code.
 for T in sensor_rm:1:REJECT sensor_rm_twin:0:ACCEPT logbuf_rm:1:REJECT logbuf_rm_twin:0:ACCEPT \
-         ring_rm:1:REJECT ring_rm_twin:0:ACCEPT; do
+         ring_rm:1:REJECT ring_rm_twin:0:ACCEPT eventfd_mgr:0:ACCEPT; do
   name=${T%%:*}; rest=${T#*:}; want=${rest%%:*}; word=${rest#*:}
   REC=acceptance/$name/record.json
   [ -f "$REC" ] || fail "no committed acceptance record for $name"
   ACC_RUN=$($PY -c "import json,sys; print(json.load(open(sys.argv[1]))['campaign']['run'])" "$REC")
   rc=0
   rm -rf /tmp/pf_q_acceptance
-  $PY -m pathfuzz.cli accept --target targets/$name.json --budget 5 \
+  $PY -m pathfuzz.cli accept --target targets/$name.json \
       --from-run "$ACC_RUN" --out /tmp/pf_q_acceptance >/tmp/pf_q_accept.txt || rc=$?
   [ "$rc" -eq "$want" ] || fail "accept on $name should exit $want ($word), got $rc"
   grep -q "^$word" /tmp/pf_q_accept.txt || fail "accept on $name did not print $word"
   [ -f /tmp/pf_q_acceptance/record.json ] || fail "accept wrote no record.json for $name"
+  [ -f /tmp/pf_q_acceptance/pathfuzz.sarif ] || fail "accept wrote no SARIF for $name"
 done
 
 echo "7/7 the two-lane timeline of the committed run shows lane A recovering"

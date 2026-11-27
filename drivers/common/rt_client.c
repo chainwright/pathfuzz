@@ -40,7 +40,7 @@
  * (a timeout while SEND-blocked, or a blocked request released because the
  * driver was killed) is charged for the periods it covered: each is a missed
  * deadline and an 'f' tick, and the loop resumes at the current period
- * (`blocked_ticks` in the result). Before week 4 such a request counted as one
+ * (`blocked_ticks` in the result). Before iteration 4 such a request counted as one
  * miss and the loop ran late; no committed run of the first two drivers
  * contains one, because they fail fast.
  *

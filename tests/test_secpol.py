@@ -4,9 +4,9 @@ The confinement itself is proved live by build/secpol_check.sh against the
 enforcing image; these tests keep the policy fragment, the check script and
 the recorded evidence consistent with what the docs say.
 
-Since week 4 the fragment is generated from target.json (`pathfuzz secpol`).
-The week-3 hand-written file is kept only as a fixture: the generator, given
-the week-3 facts, must produce the same rules."""
+Since iteration 4 the fragment is generated from target.json (`pathfuzz secpol`).
+The iteration-3 hand-written file is kept only as a fixture: the generator, given
+the iteration-3 facts, must produce the same rules."""
 
 import os
 import re

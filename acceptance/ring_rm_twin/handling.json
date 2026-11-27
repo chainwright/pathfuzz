@@ -4,10 +4,10 @@
     "title": "Handling record for ring_rm_twin",
     "tracking": {
       "id": "PF-ring_rm_twin-20261127-091345Z",
-      "generated_utc": "2026-11-27T09:14:56Z",
+      "generated_utc": "2026-11-27T09:18:07Z",
       "generator": {
         "name": "pathfuzz",
-        "commit": "74bc8abd650dc7b5f37975efe740ac535929bb83"
+        "commit": "f227f2a0feeae2ef4e98db0cd8a7e37f67a42dd9"
       }
     },
     "notes": [
@@ -41,7 +41,7 @@
     "period_us": 1000,
     "deadline_us": 1000,
     "max_missed_per_message": 5,
-    "from": "target.json",
+    "from": "--budget",
     "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
   },
   "summary": "0 findings in 300 executed inputs",

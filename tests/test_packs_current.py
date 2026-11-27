@@ -56,5 +56,31 @@ class CommittedPacks(unittest.TestCase):
         self.assertEqual(dirty, {False})
 
 
+class ThirdPartyPack(unittest.TestCase):
+    def test_the_open_source_target_is_published_with_its_provenance(self):
+        with open(os.path.join(REPO, "acceptance", "eventfd_mgr", "record.json")) as fh:
+            rec = json.load(fh)
+        t = rec["target"]
+        self.assertEqual(t["origin"], "third-party")
+        self.assertEqual(t["licence"], "Apache-2.0")
+        self.assertRegex(t["upstream"]["commit"], "^[0-9a-f]{40}$")
+        self.assertFalse(t["upstream"]["modified"])
+        self.assertEqual(rec["findings"], {"count": 0, "disclosure": "private"})
+        self.assertEqual(rec["campaign"]["meta"]["execs"], 300)
+        self.assertIn("without coverage feedback", rec["campaign"]["meta"]["mode"])
+        self.assertFalse(rec["environment"]["tool_at_run"]["dirty"])
+        self.assertTrue(rec["bystander_table"])           # the quiet row is public
+        self.assertFalse(os.path.exists(os.path.join(REPO, "acceptance", "eventfd_mgr",
+                                                     "reproducers")))
+
+    def test_no_third_party_source_is_in_the_repository(self):
+        import subprocess
+        out = subprocess.run(["git", "-C", REPO, "ls-files"], capture_output=True,
+                             text=True).stdout.split()
+        if not out:
+            self.skipTest("not a git checkout")
+        self.assertFalse([f for f in out if "eventfd-mgr" in f or "shim-demo" in f])
+
+
 if __name__ == "__main__":
     unittest.main()

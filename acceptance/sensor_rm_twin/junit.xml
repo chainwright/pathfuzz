@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="pathfuzz.sensor_rm_twin" tests="2" failures="0" errors="0" skipped="0" timestamp="2026-11-27T08:56:27Z">
+<testsuite name="pathfuzz.sensor_rm_twin" tests="2" failures="0" errors="0" skipped="0" timestamp="2026-11-27T09:18:07Z">
   <properties>
     <property name="verdict" value="ACCEPT"/>
     <property name="budget" value="5"/>

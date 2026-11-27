@@ -10,15 +10,15 @@ folder carries the UTC date. Scripts: `build/make_secpol_image.sh`,
 `pathfuzz secpol --target targets/sensor_rm.json` writes the four `pf_*` types
 and their rules from the `secpol` block of the target file.
 `make_secpol_image.sh secure` calls it; there is no hand-written fragment in
-the build any more. The week-3 file is kept as a test fixture
+the build any more. The iteration-3 file is kept as a test fixture
 (`tests/fixtures/pathfuzz_w3_handwritten.secpol`).
 
-- Same facts, same policy. Fed the week-3 facts, the generator's output and the
-  week-3 hand-written fragment compile, on the same base, to the same binary:
+- Same facts, same policy. Fed the iteration-3 facts, the generator's output and the
+  iteration-3 hand-written fragment compile, on the same base, to the same binary:
   `cksum` 2619087352, 6832 bytes, `cmp` identical (`03_policy_identity.log`;
   `tests/test_secpol.py` compares the statements on every test run).
 - The facts changed this week. The harness clients now send through a child
-  process (`docs/SILENT_DRIVER_2026-11-27.md`). With the week-3 policy the new
+  process (`docs/SILENT_DRIVER_2026-11-27.md`). With the iteration-3 policy the new
   `pf_send` stopped at `fork: Operation not permitted` and 7 of the 10 checks
   failed (`00_week3_policy_new_client_host.log`). The generation image was rebuilt, the new binaries were run under
   their types, and `secpolgenerate` recorded `fork` for `pf_client_t`
@@ -90,7 +90,7 @@ What it does not show:
 
 ## Files
 
-- `00_week3_policy_new_client_host.log`: the week-3 policy meeting the new client.
+- `00_week3_policy_new_client_host.log`: the iteration-3 policy meeting the new client.
 - `01_build_gen.log`, `01b_generation_run_guest.log`, `01c_generator_output.secpol`:
   the generation image, the run that exercised the new binaries on it, and the
   generator's raw output.
@@ -101,5 +101,5 @@ What it does not show:
   run's result line as the guest printed it.
 
 Host paths in the logs were shortened to `<repo>` and `<workdir>`. The base policy
-(`build/secpol/base_generated.secpol`) is the week-3 file, unchanged; it was not
+(`build/secpol/base_generated.secpol`) is the iteration-3 file, unchanged; it was not
 reviewed for least privilege.
