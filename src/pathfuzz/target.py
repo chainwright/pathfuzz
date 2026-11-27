@@ -45,6 +45,29 @@ def _parse(out: str) -> tuple[dict, list]:
     return kv, drv
 
 
+def parse_lanes_output(out: str) -> dict:
+    """Split `pf_trial.sh lanes` output into KEY=VALUE records and tick logs."""
+    head, logs, cur = [], {}, None
+    for line in out.splitlines():
+        if line.startswith("@@TICKS "):
+            cur = line.split()[1]
+            logs[cur] = []
+        elif line.startswith("@@END"):
+            cur = None
+        elif cur is not None:
+            logs[cur].append(line)
+        else:
+            head.append(line)
+    kv, drv = _parse("\n".join(head))
+
+    def js(k):
+        return json.loads(kv[k]) if kv.get(k, "").startswith("{") else None
+
+    return {"ticks": {k: "\n".join(v) + "\n" for k, v in logs.items()},
+            "rt_client": js("RT"), "rt_client_b": js("RT_B"), "send": js("SEND"),
+            "driver_exits": kv.get("DRIVER_EXITS_DURING_RUN", "").split(), "raw_head": head}
+
+
 class QemuTarget:
     def __init__(self, timeout_s: float = 60.0) -> None:
         self.timeout_s = timeout_s
@@ -88,6 +111,16 @@ class QemuTarget:
         exits = kv.get("DRIVER_EXITS_DURING_RUN", "").split()
         return {"rt_client": rt, "send": send, "driver_exits": exits,
                 "drvlog": drv, "raw": out}
+
+    def lanes(self, driver: str, dcmd: Optional[int], raw: Optional[bytes],
+              lane_b_driver: str, secs: float = 3.0, send_at: float = 1.0) -> dict:
+        """Two 1 kHz loops with per-tick logs (pf_trial.sh lanes). Returns the
+        raw tick-log text per lane plus the send record; timeline.py parses it."""
+        hexs = raw.hex() if raw is not None else "-"
+        dc = f"{dcmd:08x}" if dcmd is not None else "0"
+        out = self.run(f"sh {GUEST_DIR}/pf_trial.sh lanes {driver} {dc} {hexs} "
+                       f"{secs} {send_at} {lane_b_driver}", timeout=secs + 90)
+        return parse_lanes_output(out)
 
     def as_case(self, msg: Message, t: TrialOutput) -> CaseResult:
         detail = []

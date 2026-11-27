@@ -109,6 +109,18 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_timeline(args: argparse.Namespace) -> int:
+    from . import timeline
+    panels = timeline.load_panels(args.lanes)
+    color = sys.stdout.isatty() and not args.no_color
+    print(timeline.render_terminal(panels, color=color))
+    if args.html:
+        with open(args.html, "w", encoding="utf-8") as fh:
+            fh.write(timeline.render_page(panels))
+        print(f"wrote {args.html}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="pathfuzz")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -137,6 +149,12 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--html", metavar="OUT.html",
                    help="write the one-page HTML report instead of printing Markdown")
     r.set_defaults(func=_cmd_report)
+
+    t = sub.add_parser("timeline", help="draw the per-tick deadline timeline of a run")
+    t.add_argument("lanes", help="a lanes.json written by a live run (tick logs beside it)")
+    t.add_argument("--html", metavar="OUT.html", help="also write the SVG timeline page")
+    t.add_argument("--no-color", action="store_true", help="plain ASCII strip")
+    t.set_defaults(func=_cmd_timeline)
 
     return p
 

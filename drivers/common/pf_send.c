@@ -67,8 +67,11 @@ int main(int argc, char **argv) {
                      res = "server_gone"; code = 30; break;
     default:         res = "error_reply"; code = 10; break;
     }
+    /* t0_ns: CLOCK_MONOTONIC at the send, so the host can place this message on
+     * the same clock as rt_client's per-tick log. */
     printf("{\"result\":\"%s\",\"errno\":%d,\"ret_val\":%d,\"bytes\":%d,"
-           "\"elapsed_us\":%llu}\n", res, rc, ret_val, len, (unsigned long long)dt);
+           "\"elapsed_us\":%llu,\"t0_ns\":%llu}\n", res, rc, ret_val, len,
+           (unsigned long long)dt, (unsigned long long)t0);
     close(fd);
     return code;
 }
