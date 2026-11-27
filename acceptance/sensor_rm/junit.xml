@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="pathfuzz.sensor_rm" tests="7" failures="4" errors="0" skipped="0" timestamp="2026-11-27T08:54:55Z">
+  <properties>
+    <property name="verdict" value="REJECT"/>
+    <property name="budget" value="5"/>
+    <property name="measured_on" value="QEMU TCG, emulated"/>
+  </properties>
+  <testcase classname="pathfuzz.sensor_rm" name="finding 1: driver stops serving">
+    <failure message="One request left the driver unable to serve valid requests.">reproducer reproducers/repro_1.c; Bystander cost: median 42 missed 1 ms deadlines (range 38-52) against a quiet baseline of 4; excess 38, budget 5.</failure>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_rm" name="finding 2: driver exits">
+    <failure message="One request made the driver process exit.">reproducer reproducers/repro_2.c; Bystander cost: median 11 missed 1 ms deadlines (range 7-20) against a quiet baseline of 3; excess 8, budget 5.</failure>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_rm" name="finding 1 (hang): bystander inside the budget of 5">
+    <failure message="excess 38 over budget 5">Bystander cost: median 42 missed 1 ms deadlines (range 38-52) against a quiet baseline of 4; excess 38, budget 5.</failure>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_rm" name="finding 2 (crash): bystander inside the budget of 5">
+    <failure message="excess 8 over budget 5">Bystander cost: median 11 missed 1 ms deadlines (range 7-20) against a quiet baseline of 3; excess 8, budget 5.</failure>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_rm" name="valid message: sensor_config: bystander inside the budget of 5">
+    <system-out>Bystander cost: median 1 missed 1 ms deadlines (range 0-5) against a quiet baseline of 3; excess 0, budget 5.</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_rm" name="finding 1: guard proved by replay">
+    <system-out>replay on the guarded build: ['rejected (errno 22), driver answering', 'rejected (errno 22), driver answering', 'rejected (errno 22), driver answering']; valid seeds 2/2</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_rm" name="finding 2: guard proved by replay">
+    <system-out>replay on the guarded build: ['rejected (errno 22), driver answering', 'rejected (errno 22), driver answering', 'rejected (errno 22), driver answering']; valid seeds 2/2</system-out>
+  </testcase>
+</testsuite>

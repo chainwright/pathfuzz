@@ -34,6 +34,27 @@ class CommittedPacks(unittest.TestCase):
                 rec = json.load(fh)
             self.assertEqual(rec["not_built"], accept.NOT_BUILT, name)
 
+    def test_committed_packs_carry_them(self):
+        for name in PACKS:
+            for f in ("pathfuzz.sarif", "junit.xml", "handling.json"):
+                self.assertTrue(os.path.isfile(os.path.join(REPO, "acceptance", name, f)),
+                                f"{name}/{f}")
+
+
+    def test_all_packs_share_one_tool_commit_and_one_meter(self):
+        commits, dirty = set(), set()
+        for name in PACKS:
+            with open(os.path.join(REPO, "acceptance", name, "record.json")) as fh:
+                rec = json.load(fh)
+            commits.add(rec["environment"]["tool_at_run"]["commit"])
+            dirty.add(rec["environment"]["tool_at_run"]["dirty"])
+            for row in rec["bystander_table"]:
+                self.assertTrue("blocked" in row, f"{name}: a row from the earlier meter")
+            self.assertEqual(rec["campaign"]["meta"]["layout_check"]["checked_by"],
+                             "qcc -c (_Static_assert)", name)
+        self.assertEqual(len(commits), 1)
+        self.assertEqual(dirty, {False})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,161 @@
+{
+  "label": "QEMU TCG, emulated",
+  "panels": [
+    {
+      "tag": "before_1",
+      "title": "Finding 1 (hang) \u2014 build as delivered",
+      "caption": "One malformed message is delivered to the driver under test at the dashed line. The watchdog saw 3 heartbeats in a row fail (one every 10 ms, 20 ms to reply), declared the driver stuck 95.298 ms after the message, killed it and started it again; it was answering 113.99 ms after the message.",
+      "event_ns": 3133195200000,
+      "send": {
+        "result": "ok",
+        "errno": 0,
+        "ret_val": 0,
+        "bytes": 16,
+        "elapsed_us": 112,
+        "t0_ns": 3133195200000
+      },
+      "driver_exits": [],
+      "supervisor": {
+        "config": {
+          "path": "/dev/ring",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        },
+        "restarts": 1,
+        "restarts_before_message": 0,
+        "cause": "watchdog",
+        "detect_ms": 95.298,
+        "restart_ms": 18.641,
+        "restore_ms": 113.99,
+        "misses_before_kill": 3,
+        "blocked_call": false,
+        "miss_rc": [
+          260
+        ],
+        "exit_status": [],
+        "restart_ns": [
+          3133297547000
+        ],
+        "first_spawn_ns": 3132139252000,
+        "stray_misses": 0
+      },
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_before_1_A.log",
+          "summary": {
+            "ok": 2885,
+            "late": 5,
+            "fail": 110,
+            "broke": true,
+            "recovered": true,
+            "failed_ticks": 110,
+            "late_ticks": 4,
+            "outage_ms": 110.3,
+            "first_fail_ms": 1042.215,
+            "ticks": 3000,
+            "missed": 115,
+            "late_wakeups": 1222
+          }
+        },
+        {
+          "name": "B",
+          "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
+          "log": "ticks_before_1_B.log",
+          "summary": {
+            "ok": 2998,
+            "late": 2,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 2,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 2,
+            "late_wakeups": 1598
+          }
+        }
+      ]
+    },
+    {
+      "tag": "after_1",
+      "title": "Finding 1 \u2014 same message, after the guard",
+      "caption": "The unchanged reproducer message is delivered to the guarded build at the dashed line; it gets an error reply.",
+      "event_ns": 3211295193000,
+      "send": {
+        "result": "error_reply",
+        "errno": 22,
+        "ret_val": 0,
+        "bytes": 16,
+        "elapsed_us": 453,
+        "t0_ns": 3211295193000
+      },
+      "driver_exits": [],
+      "supervisor": {
+        "config": {
+          "path": "/dev/ring",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        },
+        "restarts": 0,
+        "restarts_before_message": 0,
+        "cause": null,
+        "detect_ms": null,
+        "restart_ms": null,
+        "restore_ms": null,
+        "misses_before_kill": null,
+        "blocked_call": false,
+        "miss_rc": [],
+        "exit_status": [],
+        "restart_ns": [],
+        "first_spawn_ns": 3210238975000,
+        "stray_misses": 0
+      },
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_after_1_A.log",
+          "summary": {
+            "ok": 2997,
+            "late": 3,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 2,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 3,
+            "late_wakeups": 1204
+          }
+        },
+        {
+          "name": "B",
+          "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
+          "log": "ticks_after_1_B.log",
+          "summary": {
+            "ok": 2997,
+            "late": 3,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 3,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 3,
+            "late_wakeups": 1252
+          }
+        }
+      ]
+    }
+  ]
+}

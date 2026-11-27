@@ -1,0 +1,37 @@
+# History: the iterations, with their real dates
+
+Earlier texts in this repository called the work steps "week 1" to "week 4".
+They were not calendar weeks. They were work sessions on two days, and the
+labels have been changed to "iteration N" everywhere. This table is the map.
+Times are UTC, taken from the commit dates and from the run folder names.
+
+| iteration | when (UTC) | commits | what it added |
+|---|---|---|---|
+| spike | 11 Nov 2026, 13:55–15:19 | `978129c`..`4b4e15a` | go/no-go: one malformed message faults a driver on QNX 8.0 in QEMU; one-message reproducer; 1 kHz bystander. Record: `docs/SPIKE_RESULT_2026-11.md` |
+| 1 | 26 Nov, 18:35–20:01 | `c4d3df2`..`c98fdfb` | coverage runtime and on-target agent, coverage-guided loop, minimise and reproduce every finding, crash backtrace, `target.json` |
+| 2 | 27 Nov, 03:03–03:41 | `0458183`..`6dc6e32` | HTML report, per-tick two-lane timeline, guard generated and proved by replay, `pathfuzz accept` |
+| 3 | 27 Nov, 03:57–05:04 | `08d373b`..`c2c37a1` | harness watchdog and recovery statistics, second demo driver (`logbuf_rm`), security-policy image with a ten-point check |
+| 4 | 27 Nov, 05:59–06:44 | `7a6e0c2`..`b5f4252` | third demo driver that goes silent (`ring_rm`), harness clients that cannot be held, policy fragment generated from `target.json`, CI file run locally with `act` |
+| 5 | 27 Nov, from 08:02 | `5a9e936`.. | the fixes after an internal review: late wake-ups disclosed, qcc layout check in the coverage-guided path, header shapes of real drivers, binary-only and headerless targets, one unmodified open-source target, SARIF / JUnit / handling record, all packs re-measured with one meter |
+
+Iterations 1 to 5 span about 15 hours of wall-clock time on 26 and 27
+November 2026. Nothing here was iterated over calendar weeks.
+
+Where a note says "the iteration-3 meter" it means `rt_client.c` as it was at
+commit `c2c37a1`: the 1 kHz loop ran in the measuring process itself. The
+current meter (from `3d9912f`) runs the loop in a child process and charges
+every period that a failed request covered.
+
+The run folders in `runs/` from before iteration 5 are kept as they were
+recorded, with their own numbers:
+
+- `spike_*`, `campaign_20261111-*`: the spike.
+- `cov_20261126-195528Z`: iteration 1.
+- `cov_20261127-032543Z`, `-033452Z`: iteration 2, taken without the watchdog.
+- `cov_20261127-043556Z`, `-044617Z`, `-044748Z`, `-045157Z`: iteration 3
+  (`sensor_rm`, `logbuf_rm` and twins), the iteration-3 meter.
+- `cov_20261127-060024Z`, `-060850Z`: iteration 4 (`ring_rm` and twin), the
+  current meter.
+
+The acceptance packs in `acceptance/` are from iteration 5: all of them were
+measured in one session with the current meter (`EVIDENCE.md` names the runs).

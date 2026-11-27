@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="pathfuzz.logbuf_rm" tests="4" failures="2" errors="0" skipped="0" timestamp="2026-11-27T09:00:48Z">
+  <properties>
+    <property name="verdict" value="REJECT"/>
+    <property name="budget" value="5"/>
+    <property name="measured_on" value="QEMU TCG, emulated"/>
+  </properties>
+  <testcase classname="pathfuzz.logbuf_rm" name="finding 1: driver exits">
+    <failure message="One request made the driver process exit.">reproducer reproducers/repro_1.c; Bystander cost: median 12.5 missed 1 ms deadlines (range 9-16) against a quiet baseline of 2; excess 10.5, budget 5.</failure>
+  </testcase>
+  <testcase classname="pathfuzz.logbuf_rm" name="finding 1 (crash): bystander inside the budget of 5">
+    <failure message="excess 10.5 over budget 5">Bystander cost: median 12.5 missed 1 ms deadlines (range 9-16) against a quiet baseline of 2; excess 10.5, budget 5.</failure>
+  </testcase>
+  <testcase classname="pathfuzz.logbuf_rm" name="valid message: logbuf_put: bystander inside the budget of 5">
+    <system-out>Bystander cost: median 5 missed 1 ms deadlines (range 1-7) against a quiet baseline of 2; excess 3, budget 5.</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.logbuf_rm" name="finding 1: guard proved by replay">
+    <system-out>replay on the guarded build: ['rejected (errno 22), driver answering', 'rejected (errno 22), driver answering', 'rejected (errno 22), driver answering']; valid seeds 2/2</system-out>
+  </testcase>
+</testsuite>

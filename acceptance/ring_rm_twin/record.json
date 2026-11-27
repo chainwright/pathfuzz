@@ -10,21 +10,36 @@
     "period_us": 1000,
     "deadline_us": 1000,
     "max_missed_per_message": 5,
+    "from": "target.json",
     "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
   },
   "label": "QEMU TCG, emulated",
-  "generated_utc": "2026-11-27T08:07:02Z",
+  "generated_utc": "2026-11-27T09:14:56Z",
   "tool": {
     "name": "pathfuzz",
-    "commit": "5a9e936aa08acf8bd6fa20df45eb41a0f55fd861",
+    "commit": "74bc8abd650dc7b5f37975efe740ac535929bb83",
     "dirty": false,
     "dirty_scope": "src drivers build targets"
   },
   "environment": {
     "tool_at_run": {
-      "commit": "3d9912fe0887f52cf5cc8860cf4cd6bce2e99019",
+      "commit": "74bc8abd650dc7b5f37975efe740ac535929bb83",
       "dirty": false,
       "dirty_scope": "src drivers build targets"
+    },
+    "inputs": {
+      "target_json": {
+        "file": "targets/ring_rm_twin.json",
+        "sha256": "443b6ad40dd557cd44fd2023de8e2fb3004c32ebb27908f1695760834013c160"
+      },
+      "seeds": {
+        "file": "drivers/ring_rm/seeds.json",
+        "sha256": "5d76b14c7a568619fc2020aa4f5dbcf70d410f58c994cd0affdf9e10a7bc68f0"
+      },
+      "header": {
+        "file": "drivers/ring_rm/ring_msg.h",
+        "sha256": "cb004576a68606eba448eae3b3e97ea1389a612ab8b10a725ccb4a6a80acabc8"
+      }
     },
     "supervisor": {
       "kind": "pf_watchdog",
@@ -38,57 +53,96 @@
       "ifs.bin": "422e49f08132745ce2639bc8112e6b28e72500af043cf7a12bb728e0dce46f16"
     },
     "binaries": {
-      "pf_agent": "811b58c6c3a97587d30676c65426f30376f8b9b24072cfc05758b8378ed14640",
-      "pf_send": "a82f9fa7a5b7388ef17f2b77243ee144eea5617433f599d7f3b9fc2a63dd758d",
-      "pf_watchdog": "bdcde05088c3c35ae8d809d3ebbdbb9d26f82a613d77b2e1992e584ff7862977",
+      "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+      "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+      "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
       "ring_rm_cov": "5b25747af45360587dea39774eeb4feefc8f0ca0a94f5bfb395388eea33a538c",
       "ring_rm_noasan": "8c4750208c8257daa320692390ce8a5e74069ae649e39fc9ef1a564c12c39d22",
-      "rt_client": "328e67fdeedb445158f2402e6b01caf5ea7ff3c7fa3608a7792905913413cb4d"
+      "rt_client": "5bf9ab0fda2d6ffeeaceb4d9dad989c5f1181fbc604216717412fdacb6818d2b"
     }
   },
   "target": {
     "name": "ring_rm_twin",
     "device_path": "/dev/ring",
+    "origin": "clean twin",
+    "licence": "Apache-2.0",
+    "upstream": null,
     "target_json": {
       "file": "targets/ring_rm_twin.json",
-      "sha256": "b6eb7e04b9eca1b7ef37ea6502880e3124da94e958534e07c0668adcc9204780"
+      "sha256": "443b6ad40dd557cd44fd2023de8e2fb3004c32ebb27908f1695760834013c160"
     },
     "header": {
       "file": "drivers/ring_rm/ring_msg.h",
-      "sha256": "778938354ad730171512edddf7c1c5425c0a7ab79db829ada4a0c900884fa908"
+      "sha256": "cb004576a68606eba448eae3b3e97ea1389a612ab8b10a725ccb4a6a80acabc8"
     },
     "seeds": {
       "file": "drivers/ring_rm/seeds.json",
       "sha256": "5d76b14c7a568619fc2020aa4f5dbcf70d410f58c994cd0affdf9e10a7bc68f0"
     },
+    "inputs_at_run": {
+      "target_json": {
+        "file": "targets/ring_rm_twin.json",
+        "sha256": "443b6ad40dd557cd44fd2023de8e2fb3004c32ebb27908f1695760834013c160"
+      },
+      "seeds": {
+        "file": "drivers/ring_rm/seeds.json",
+        "sha256": "5d76b14c7a568619fc2020aa4f5dbcf70d410f58c994cd0affdf9e10a7bc68f0"
+      },
+      "header": {
+        "file": "drivers/ring_rm/ring_msg.h",
+        "sha256": "cb004576a68606eba448eae3b3e97ea1389a612ab8b10a725ccb4a6a80acabc8"
+      }
+    },
+    "inputs_check": "header, seeds and target file are the ones the run used (SHA-256)",
     "binaries": {
-      "pf_agent": "811b58c6c3a97587d30676c65426f30376f8b9b24072cfc05758b8378ed14640",
-      "pf_send": "a82f9fa7a5b7388ef17f2b77243ee144eea5617433f599d7f3b9fc2a63dd758d",
-      "pf_watchdog": "bdcde05088c3c35ae8d809d3ebbdbb9d26f82a613d77b2e1992e584ff7862977",
+      "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+      "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+      "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
       "ring_rm_cov": "5b25747af45360587dea39774eeb4feefc8f0ca0a94f5bfb395388eea33a538c",
       "ring_rm_noasan": "8c4750208c8257daa320692390ce8a5e74069ae649e39fc9ef1a564c12c39d22",
-      "rt_client": "328e67fdeedb445158f2402e6b01caf5ea7ff3c7fa3608a7792905913413cb4d"
+      "rt_client": "5bf9ab0fda2d6ffeeaceb4d9dad989c5f1181fbc604216717412fdacb6818d2b"
     }
   },
   "campaign": {
-    "run": "runs/cov_20261127-060850Z",
+    "run": "runs/cov_20261127-091345Z",
     "meta": {
-      "started_utc": "20261127-060850Z",
+      "started_utc": "20261127-091345Z",
       "label": "QEMU TCG, emulated",
       "target": "ring_rm_twin",
       "mode": "coverage-guided",
       "execs": 300,
-      "elapsed_s": 17.5,
-      "execs_per_s": 17.1,
+      "elapsed_s": 17.7,
+      "execs_per_s": 16.9,
       "edges_covered": 31,
       "corpus": 9,
       "ops_by_kind": {
-        "devctl": 324,
+        "devctl": 331,
         "io_read": 5,
-        "io_write": 7,
+        "io_write": 3,
         "close": 4
       },
       "rt_cost_runs": 10,
+      "layout_check": {
+        "checked_by": "qcc -c (_Static_assert)",
+        "assertions": 13,
+        "formats": [
+          "ring_config",
+          "ring_read"
+        ],
+        "devctl_codes": [
+          "config",
+          "read"
+        ]
+      },
+      "header_read": "header as delivered, with the system headers it includes",
+      "skipped_formats": [],
+      "device_path": "/dev/ring",
+      "probe": {
+        "kind": "c0100572",
+        "payload_hex": "00000000000000000000000000000000"
+      },
+      "read_only": false,
+      "held_requests": 0,
       "core_dumper": "stopped (system dumper is not running during the campaign or the bystander measurements)",
       "supervisor": {
         "kind": "pf_watchdog",
@@ -96,12 +150,15 @@
       },
       "raw_findings": 0,
       "reproduced_findings": 0,
-      "distinct_defects": 0
+      "distinct_defects": 0,
+      "origin": "clean twin",
+      "licence": "Apache-2.0",
+      "upstream": null
     },
     "operations_by_path": {
-      "devctl": 324,
+      "devctl": 331,
       "io_read": 5,
-      "io_write": 7,
+      "io_write": 3,
       "close": 4
     },
     "targets": {
@@ -111,35 +168,34 @@
         "crash": 0,
         "hang": 0,
         "timeout": 0,
-        "with_reproducer": 0
+        "with_reproducer": 0,
+        "label": "clean twin (Apache-2.0)"
       }
     },
-    "negative_controls": {
-      "clean twin: 0 findings in confirm": true
-    },
+    "negative_controls": {},
     "coverage_curve_exec_edges": [
       [
         1,
         21
       ],
       [
-        2,
+        3,
         24
       ],
       [
-        5,
+        4,
         25
       ],
       [
-        6,
+        5,
         26
       ],
       [
-        9,
+        6,
         27
       ],
       [
-        10,
+        9,
         28
       ],
       [
@@ -151,7 +207,7 @@
         30
       ],
       [
-        44,
+        24,
         31
       ]
     ]
@@ -159,14 +215,14 @@
   "findings": [],
   "timing_note": {
     "late_wakeups_per_run": {
-      "min": 1157,
-      "max": 1902,
-      "median_of_row_medians": 1505.5,
+      "min": 1214,
+      "max": 1849,
+      "median_of_row_medians": 1629.5,
       "rows": 2
     },
     "ticks_per_run": 3000,
-    "share_of_ticks": "39-63 %",
-    "text": "Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on 1157 to 1902 of 3000 ticks per run (39-63 % of the ticks; median of the row medians 1505.5). A missed deadline is a request that failed or took longer than 1 ms from issue to reply. A period in which the client's own loop woke more than 1 ms after its slot is counted separately (late_wakeups) and is not counted as missed: the slot was already over before a request was issued, and the driver had no part in that. The threshold is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+    "share_of_ticks": "40-62 %",
+    "text": "Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on 1214 to 1849 of 3000 ticks per run (40-62 % of the ticks; median of the row medians 1629.5). A missed deadline is a request that failed or took longer than 1 ms from issue to reply. A period in which the client's own loop woke more than 1 ms after its slot is counted separately (late_wakeups) and is not counted as missed: the slot was already over before a request was issued, and the driver had no part in that. The threshold is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
   },
   "bystander_table": [
     {
@@ -175,22 +231,22 @@
       "runs": 10,
       "missed_deadlines": {
         "n": 10,
-        "median": 2.5,
-        "min": 0,
-        "max": 6
+        "median": 3.5,
+        "min": 1,
+        "max": 8
       },
       "baseline_missed_deadlines": {
         "n": 10,
-        "median": 2,
-        "min": 1,
-        "max": 5
+        "median": 4,
+        "min": 0,
+        "max": 9
       },
-      "excess_median": 0.5,
+      "excess_median": 0,
       "max_block_us": {
         "n": 10,
-        "median": 1819.5,
-        "min": 840,
-        "max": 3686
+        "median": 1701,
+        "min": 1193,
+        "max": 4049
       },
       "max_outage_ms": {
         "n": 10,
@@ -219,7 +275,7 @@
         "false_alarms_before_message": 0,
         "baseline_restarts": 0,
         "config": {
-          "path": "/dev/pf_sensor",
+          "path": "/dev/ring",
           "period_ms": 10,
           "deadline_ms": 20,
           "max_miss": 3
@@ -227,15 +283,15 @@
       },
       "late_wakeups": {
         "n": 10,
-        "median": 1486.5,
-        "min": 1158,
-        "max": 1857
+        "median": 1678.5,
+        "min": 1214,
+        "max": 1849
       },
       "baseline_late_wakeups": {
         "n": 10,
-        "median": 1524.5,
-        "min": 1157,
-        "max": 1902
+        "median": 1580.5,
+        "min": 1322,
+        "max": 1790
       },
       "within_budget": true,
       "blocked": {
@@ -255,7 +311,7 @@
     {
       "tag": "valid",
       "title": "Valid message (ring_config) \u2014 build as delivered",
-      "event_ns": 883540568170,
+      "event_ns": 3303240861000,
       "driver_exits": [],
       "lanes": [
         {
@@ -274,29 +330,29 @@
             "first_fail_ms": null,
             "ticks": 3000,
             "missed": 3,
-            "late_wakeups": 1271
+            "late_wakeups": 1225
           },
-          "sha256": "0671661270c37da68116a5634d9deaf2c74d6a98118fb5ac0823b0c19ea2e5e9"
+          "sha256": "4bdd5e2bfa8f7de07cf335b6094931b4ef1275ed3aed280e0f886fefb7e57789"
         },
         {
           "name": "B",
           "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
           "log": "ticks_valid_B.log",
           "summary": {
-            "ok": 2997,
-            "late": 3,
+            "ok": 2998,
+            "late": 2,
             "fail": 0,
             "broke": false,
             "recovered": false,
             "failed_ticks": 0,
-            "late_ticks": 3,
+            "late_ticks": 2,
             "outage_ms": null,
             "first_fail_ms": null,
             "ticks": 3000,
-            "missed": 3,
-            "late_wakeups": 1370
+            "missed": 2,
+            "late_wakeups": 1377
           },
-          "sha256": "bb4f66283270e3859c242fa56e6d0542350c0c9732f18b6ff089f9d0368ba8b7"
+          "sha256": "6cb8b8bfc054c85432aef50bf82ed19e9d55ed4f90de897b3b0c8abfff9363d2"
         }
       ]
     }
@@ -318,5 +374,19 @@
     "sanitizer (ASan/UBSan) oracle",
     "runs against unmodified SDP services",
     "hardware timing (all numbers are emulated)"
-  ]
+  ],
+  "exports": {
+    "sarif": {
+      "file": "pathfuzz.sarif",
+      "sha256": "b36f5ec3b6c6b541f5f5341caedb03e5f4dfd3a07011c3a48f2d40f9ac000e2c"
+    },
+    "junit": {
+      "file": "junit.xml",
+      "sha256": "801502cab00b8525742ea072d89a259d57281a9b383f2ce74d45eb45d9e86e1c"
+    },
+    "handling": {
+      "file": "handling.json",
+      "sha256": "f48f0ab2866207c0d023426c80a755889543d22fffe9581fa30e9842757c977c"
+    }
+  }
 }

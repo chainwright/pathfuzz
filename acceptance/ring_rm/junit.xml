@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="pathfuzz.ring_rm" tests="4" failures="2" errors="0" skipped="0" timestamp="2026-11-27T09:13:24Z">
+  <properties>
+    <property name="verdict" value="REJECT"/>
+    <property name="budget" value="5"/>
+    <property name="measured_on" value="QEMU TCG, emulated"/>
+  </properties>
+  <testcase classname="pathfuzz.ring_rm" name="finding 1: driver stops serving">
+    <failure message="After one request the driver received a valid request and never answered it.">reproducer reproducers/repro_1.c; Bystander cost: median 118.5 missed 1 ms deadlines (range 104-136) against a quiet baseline of 4; excess 114.5, budget 5.</failure>
+  </testcase>
+  <testcase classname="pathfuzz.ring_rm" name="finding 1 (hang): bystander inside the budget of 5">
+    <failure message="excess 114.5 over budget 5">Bystander cost: median 118.5 missed 1 ms deadlines (range 104-136) against a quiet baseline of 4; excess 114.5, budget 5.</failure>
+  </testcase>
+  <testcase classname="pathfuzz.ring_rm" name="valid message: ring_config: bystander inside the budget of 5">
+    <system-out>Bystander cost: median 3.5 missed 1 ms deadlines (range 2-13) against a quiet baseline of 5.5; excess 0, budget 5.</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.ring_rm" name="finding 1: guard proved by replay">
+    <system-out>replay on the guarded build: ['rejected (errno 22), driver answering', 'rejected (errno 22), driver answering', 'rejected (errno 22), driver answering']; valid seeds 2/2</system-out>
+  </testcase>
+</testsuite>

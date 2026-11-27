@@ -1,0 +1,101 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "pathfuzz",
+          "semanticVersion": "0.0.0",
+          "version": "74bc8abd650d",
+          "rules": [
+            {
+              "id": "PF001",
+              "name": "driver-exits",
+              "shortDescription": {
+                "text": "One request made the driver process exit."
+              },
+              "fullDescription": {
+                "text": "The resource manager process ended on a signal after a single malformed request. Clients of the device lose service until it is restarted."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "PF002",
+              "name": "driver-stops-serving",
+              "shortDescription": {
+                "text": "One request left the driver unable to serve valid requests."
+              },
+              "fullDescription": {
+                "text": "After a single malformed request the process stays alive but a valid request is answered with an error or not at all."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "PF003",
+              "name": "driver-goes-silent",
+              "shortDescription": {
+                "text": "After one request the driver received a valid request and never answered it."
+              },
+              "fullDescription": {
+                "text": "The sender of the unanswered request stays blocked until the driver is restarted; its own timeout does not release it."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "PF010",
+              "name": "bystander-budget-exceeded",
+              "shortDescription": {
+                "text": "One request cost a neighbouring 1 kHz client more missed deadlines than the budget allows."
+              },
+              "fullDescription": {
+                "text": "Median missed 1 ms deadlines with the request, minus the quiet baseline, is over the stated budget."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "PF100",
+              "name": "third-party-findings-count",
+              "shortDescription": {
+                "text": "Findings in third-party code: count only."
+              },
+              "fullDescription": {
+                "text": "Details are disclosed privately to the owner of the code."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "id": "pathfuzz/sensor_rm_twin/runs/cov_20261127-085517Z"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "endTimeUtc": "2026-11-27T08:56:27Z"
+        }
+      ],
+      "results": [],
+      "properties": {
+        "verdict": "ACCEPT",
+        "exitCode": 0,
+        "budget": 5,
+        "measuredOn": "QEMU TCG, emulated",
+        "timingNote": "Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on 1182 to 1944 of 3000 ticks per run (39-65 % of the ticks; median of the row medians 1712). A missed deadline is a request that failed or took longer than 1 ms from issue to reply. A period in which the client's own loop woke more than 1 ms after its slot is counted separately (late_wakeups) and is not counted as missed: the slot was already over before a request was issued, and the driver had no part in that. The threshold is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule.",
+        "executedInputs": 300,
+        "note": "A test record against a stated budget; not a certificate."
+      }
+    }
+  ]
+}

@@ -5,19 +5,19 @@
       "tag": "valid",
       "title": "Valid message (sensor_config) \u2014 build as delivered",
       "caption": "A valid message is delivered at the dashed line.",
-      "event_ns": 725328188261,
+      "event_ns": 2194347193000,
       "send": {
         "result": "ok",
         "errno": 0,
         "ret_val": 0,
         "bytes": 80,
-        "elapsed_us": 1762,
-        "t0_ns": 725328188261
+        "elapsed_us": 202,
+        "t0_ns": 2194347193000
       },
       "driver_exits": [],
       "supervisor": {
         "config": {
-          "path": "/dev/pf_sensor",
+          "path": "/dev/sensor",
           "period_ms": 10,
           "deadline_ms": 20,
           "max_miss": 3
@@ -29,10 +29,11 @@
         "restart_ms": null,
         "restore_ms": null,
         "misses_before_kill": null,
+        "blocked_call": false,
         "miss_rc": [],
         "exit_status": [],
         "restart_ns": [],
-        "first_spawn_ns": 724268574566,
+        "first_spawn_ns": 2193296913000,
         "stray_misses": 0
       },
       "lanes": [
@@ -41,40 +42,40 @@
           "role": "1 kHz client of the driver under test",
           "log": "ticks_valid_A.log",
           "summary": {
-            "ok": 2999,
-            "late": 1,
+            "ok": 2996,
+            "late": 4,
             "fail": 0,
             "broke": false,
             "recovered": false,
             "failed_ticks": 0,
-            "late_ticks": 1,
+            "late_ticks": 4,
             "outage_ms": null,
             "first_fail_ms": null,
             "ticks": 3000,
-            "missed": 1,
-            "late_wakeups": 1882
+            "missed": 4,
+            "late_wakeups": 1893
           },
-          "sha256": "353f720afa475073014635bcdf0684265f6ba0a8d0d59ecfc780782b9494165b"
+          "sha256": "6448adc7b790da4252adc19f9ac21ea2dfd25294225287e522084a63439de9c7"
         },
         {
           "name": "B",
           "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
           "log": "ticks_valid_B.log",
           "summary": {
-            "ok": 3000,
-            "late": 0,
+            "ok": 2998,
+            "late": 2,
             "fail": 0,
             "broke": false,
             "recovered": false,
             "failed_ticks": 0,
-            "late_ticks": 0,
+            "late_ticks": 2,
             "outage_ms": null,
             "first_fail_ms": null,
             "ticks": 3000,
-            "missed": 0,
-            "late_wakeups": 1867
+            "missed": 2,
+            "late_wakeups": 1840
           },
-          "sha256": "0088eab3d783d2aeb252cdb5a72041ee01a989c4f0542258b0e2464b7b941f1c"
+          "sha256": "a42565fc85e8bc38703c07dbea60a3b3d5ac95aef86282c2ecd101560d77426b"
         }
       ]
     }

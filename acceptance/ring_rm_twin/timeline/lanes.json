@@ -5,19 +5,19 @@
       "tag": "valid",
       "title": "Valid message (ring_config) \u2014 build as delivered",
       "caption": "A valid message is delivered at the dashed line.",
-      "event_ns": 883540568170,
+      "event_ns": 3303240861000,
       "send": {
         "result": "ok",
         "errno": 0,
         "ret_val": 0,
         "bytes": 16,
-        "elapsed_us": 144,
-        "t0_ns": 883540568170
+        "elapsed_us": 128,
+        "t0_ns": 3303240861000
       },
       "driver_exits": [],
       "supervisor": {
         "config": {
-          "path": "/dev/pf_sensor",
+          "path": "/dev/ring",
           "period_ms": 10,
           "deadline_ms": 20,
           "max_miss": 3
@@ -33,7 +33,7 @@
         "miss_rc": [],
         "exit_status": [],
         "restart_ns": [],
-        "first_spawn_ns": 882470487146,
+        "first_spawn_ns": 3302150619000,
         "stray_misses": 0
       },
       "lanes": [
@@ -53,29 +53,29 @@
             "first_fail_ms": null,
             "ticks": 3000,
             "missed": 3,
-            "late_wakeups": 1271
+            "late_wakeups": 1225
           },
-          "sha256": "0671661270c37da68116a5634d9deaf2c74d6a98118fb5ac0823b0c19ea2e5e9"
+          "sha256": "4bdd5e2bfa8f7de07cf335b6094931b4ef1275ed3aed280e0f886fefb7e57789"
         },
         {
           "name": "B",
           "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
           "log": "ticks_valid_B.log",
           "summary": {
-            "ok": 2997,
-            "late": 3,
+            "ok": 2998,
+            "late": 2,
             "fail": 0,
             "broke": false,
             "recovered": false,
             "failed_ticks": 0,
-            "late_ticks": 3,
+            "late_ticks": 2,
             "outage_ms": null,
             "first_fail_ms": null,
             "ticks": 3000,
-            "missed": 3,
-            "late_wakeups": 1370
+            "missed": 2,
+            "late_wakeups": 1377
           },
-          "sha256": "bb4f66283270e3859c242fa56e6d0542350c0c9732f18b6ff089f9d0368ba8b7"
+          "sha256": "6cb8b8bfc054c85432aef50bf82ed19e9d55ed4f90de897b3b0c8abfff9363d2"
         }
       ]
     }

@@ -1,0 +1,647 @@
+{
+  "meta": {
+    "started_utc": "20261127-084359Z",
+    "label": "QEMU TCG, emulated",
+    "target": "sensor_rm",
+    "mode": "coverage-guided",
+    "execs": 300,
+    "elapsed_s": 18.0,
+    "execs_per_s": 16.6,
+    "edges_covered": 42,
+    "corpus": 9,
+    "ops_by_kind": {
+      "devctl": 327,
+      "io_read": 15,
+      "io_write": 43,
+      "close": 4
+    },
+    "rt_cost_runs": 10,
+    "layout_check": {
+      "checked_by": "qcc -c (_Static_assert)",
+      "assertions": 14,
+      "formats": [
+        "sensor_config",
+        "sensor_read"
+      ],
+      "devctl_codes": [
+        "config",
+        "read"
+      ]
+    },
+    "header_read": "header as delivered, with the system headers it includes",
+    "skipped_formats": [],
+    "device_path": "/dev/sensor",
+    "probe": {
+      "kind": "c0100552",
+      "payload_hex": "00000000010000000400000000000000"
+    },
+    "read_only": false,
+    "held_requests": 0,
+    "core_dumper": "stopped (system dumper is not running during the campaign or the bystander measurements)",
+    "supervisor": {
+      "kind": "pf_watchdog",
+      "setting": "10:20:3"
+    },
+    "raw_findings": 12,
+    "reproduced_findings": 11,
+    "distinct_defects": 2,
+    "origin": "planted",
+    "licence": "Apache-2.0",
+    "upstream": null
+  },
+  "coverage": {
+    "curve_exec_edges": [
+      [
+        1,
+        23
+      ],
+      [
+        5,
+        24
+      ],
+      [
+        9,
+        25
+      ],
+      [
+        15,
+        31
+      ],
+      [
+        24,
+        32
+      ],
+      [
+        38,
+        33
+      ],
+      [
+        40,
+        34
+      ],
+      [
+        44,
+        39
+      ],
+      [
+        45,
+        42
+      ]
+    ]
+  },
+  "targets": {
+    "sensor_rm_p1_noasan": {
+      "sent": 300,
+      "findings": 2,
+      "crash": 1,
+      "hang": 1,
+      "timeout": 0,
+      "with_reproducer": 2,
+      "label": "planted (Apache-2.0)"
+    },
+    "sensor_rm_noasan": {
+      "sent": 300,
+      "findings": 0,
+      "crash": 0,
+      "hang": 0,
+      "timeout": 0,
+      "with_reproducer": 0,
+      "label": "clean twin (Apache-2.0)"
+    }
+  },
+  "negative_controls": {
+    "clean twin: 0 findings in confirm": true
+  },
+  "findings": [
+    {
+      "target": "sensor_rm_p1_noasan",
+      "format_name": "sensor_config",
+      "mutation": "coverage-guided finding (truncated 80->16 bytes)",
+      "verdict": "hang",
+      "orig_bytes": 80,
+      "min_bytes": 16,
+      "min_hex": "43530100ffffffff0404000081000000",
+      "dcmd": "0x80500551",
+      "reproducer": "runs/cov_20261127-084359Z/repro_1.c",
+      "replay_target": [
+        "hang",
+        "hang",
+        "hang"
+      ],
+      "replay_twin": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "rt_cost": {
+        "runs": 10,
+        "missed_deadlines": "38-52",
+        "failed_requests": "35-49",
+        "max_block_us": "2025-6222",
+        "max_outage_ms": "37.125-50.077",
+        "driver_exits": [],
+        "stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 42,
+            "min": 38,
+            "max": 52
+          },
+          "failed": {
+            "n": 10,
+            "median": 38.5,
+            "min": 35,
+            "max": 49
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 2919.5,
+            "min": 2025,
+            "max": 6222
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 41.148,
+            "min": 37.125,
+            "max": 50.077
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1463,
+            "min": 1279,
+            "max": 1861
+          }
+        },
+        "outage_open_at_end_runs": 0,
+        "blocked": {
+          "ticks": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "runs_with_blocked_request": 0,
+          "blocked_at_end_runs": 0
+        },
+        "recovery": {
+          "runs": 10,
+          "runs_restarted": 10,
+          "runs_still_out_at_end": 0,
+          "cause": [
+            "watchdog"
+          ],
+          "heartbeat_errnos": [
+            2,
+            9,
+            25
+          ],
+          "detect_ms": {
+            "n": 10,
+            "median": 30.784,
+            "min": 27.428,
+            "max": 37.386
+          },
+          "restart_ms": {
+            "n": 10,
+            "median": 11.425,
+            "min": 9.469,
+            "max": 13.242
+          },
+          "restore_ms": {
+            "n": 10,
+            "median": 42.242,
+            "min": 38.508,
+            "max": 50.722
+          },
+          "false_alarms_before_message": 0,
+          "baseline_restarts": 0,
+          "config": {
+            "path": "/dev/sensor",
+            "period_ms": 10,
+            "deadline_ms": 20,
+            "max_miss": 3
+          }
+        },
+        "baseline_missed_deadlines": "0-8",
+        "baseline_stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 4,
+            "min": 0,
+            "max": 8
+          },
+          "failed": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 1631.5,
+            "min": 962,
+            "max": 3186
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1777.5,
+            "min": 1394,
+            "max": 1900
+          }
+        },
+        "excess_missed_median": 38
+      },
+      "backtrace": null,
+      "sequence": null,
+      "sender": null,
+      "rt_cost_no_watchdog": {
+        "runs": 10,
+        "missed_deadlines": "1964-1980",
+        "failed_requests": "1963-1977",
+        "max_block_us": "1501-2815",
+        "max_outage_ms": "1961.505-1975.426",
+        "driver_exits": [],
+        "stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 1972.5,
+            "min": 1964,
+            "max": 1980
+          },
+          "failed": {
+            "n": 10,
+            "median": 1971,
+            "min": 1963,
+            "max": 1977
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 1823.5,
+            "min": 1501,
+            "max": 2815
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 1970.251,
+            "min": 1961.505,
+            "max": 1975.426
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1536,
+            "min": 1210,
+            "max": 1816
+          }
+        },
+        "outage_open_at_end_runs": 10,
+        "blocked": {
+          "ticks": {
+            "n": 10,
+            "median": 76.5,
+            "min": 61,
+            "max": 154
+          },
+          "runs_with_blocked_request": 10,
+          "blocked_at_end_runs": 0
+        },
+        "recovery": null,
+        "baseline_missed_deadlines": "1-10",
+        "baseline_stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 5,
+            "min": 1,
+            "max": 10
+          },
+          "failed": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 2107.5,
+            "min": 1069,
+            "max": 4476
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1840.5,
+            "min": 1366,
+            "max": 2068
+          }
+        },
+        "excess_missed_median": 1967.5
+      }
+    },
+    {
+      "target": "sensor_rm_p1_noasan",
+      "format_name": "sensor_config",
+      "mutation": "coverage-guided finding (truncated 80->16 bytes)  (+9 more inputs, same site)",
+      "verdict": "crash",
+      "orig_bytes": 80,
+      "min_bytes": 16,
+      "min_hex": "4353010000000000ffffff7f00000000",
+      "dcmd": "0x80500551",
+      "reproducer": "runs/cov_20261127-084359Z/repro_2.c",
+      "replay_target": [
+        "crash",
+        "crash",
+        "crash"
+      ],
+      "replay_twin": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "rt_cost": {
+        "runs": 10,
+        "missed_deadlines": "7-20",
+        "failed_requests": "3-9",
+        "max_block_us": "1444-8061",
+        "max_outage_ms": "5.071-10.523",
+        "driver_exits": [
+          "exit=139"
+        ],
+        "stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 11,
+            "min": 7,
+            "max": 20
+          },
+          "failed": {
+            "n": 10,
+            "median": 7,
+            "min": 3,
+            "max": 9
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 2435.5,
+            "min": 1444,
+            "max": 8061
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 8.938,
+            "min": 5.071,
+            "max": 10.523
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1576.5,
+            "min": 1319,
+            "max": 1923
+          }
+        },
+        "outage_open_at_end_runs": 0,
+        "blocked": {
+          "ticks": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "runs_with_blocked_request": 0,
+          "blocked_at_end_runs": 0
+        },
+        "recovery": {
+          "runs": 10,
+          "runs_restarted": 10,
+          "runs_still_out_at_end": 0,
+          "cause": [
+            "exit"
+          ],
+          "heartbeat_errnos": [
+            9
+          ],
+          "detect_ms": null,
+          "restart_ms": {
+            "n": 10,
+            "median": 10.643,
+            "min": 6.885,
+            "max": 12.753
+          },
+          "restore_ms": {
+            "n": 10,
+            "median": 11.855,
+            "min": 7.829,
+            "max": 14.588
+          },
+          "false_alarms_before_message": 0,
+          "baseline_restarts": 0,
+          "config": {
+            "path": "/dev/sensor",
+            "period_ms": 10,
+            "deadline_ms": 20,
+            "max_miss": 3
+          }
+        },
+        "baseline_missed_deadlines": "0-8",
+        "baseline_stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 3,
+            "min": 0,
+            "max": 8
+          },
+          "failed": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 2280.5,
+            "min": 874,
+            "max": 5892
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1613,
+            "min": 1273,
+            "max": 1922
+          }
+        },
+        "excess_missed_median": 8
+      },
+      "backtrace": [
+        "#0 memcpy () at libc/public/private/x86_64/memcpy.si:95",
+        "#1 0x0000001f85c52e1d in do_config (msg=0x5f18c7d9e8 <__main_arena+2664>, ctp=0x5f18c7d940 <__main_arena+2496>) at sensor_rm/sensor_rm.c:75",
+        "#2 sensor_devctl (ctp=0x5f18c7d940 <__main_arena+2496>, msg=0x5f18c7d9e8 <__main_arena+2664>, ocb=<optimized out>) at sensor_rm/sensor_rm.c:178",
+        "#3 0x0000005f18c2e217 in _resmgr_invoke_handler (ctp=ctp@entry=0x5f18c7d940 <__main_arena+2496>, msg=msg@entry=0x5f18c7d9e8 <__main_arena+2664>, bindp=bindp@entry=0x5f18c7e2d0 <__main_arena+4944>, func=0x1f85c52da0 <sensor_devctl>, locked=locked@entry=0x4701d88b84) at libc/resmgr/_resmgr_io_handler.c:68",
+        "#4 0x0000005f18c2e46c in _resmgr_io_handler (ctp=ctp@entry=0x5f18c7d940 <__main_arena+2496>, msg=msg@entry=0x5f18c7d9e8 <__main_arena+2664>, bindp=bindp@entry=0x5f18c7e2d0 <__main_arena+4944>) at libc/resmgr/_resmgr_io_handler.c:308",
+        "#5 0x0000005f18c2e008 in _resmgr_handler (ctp=0x5f18c7d940 <__main_arena+2496>) at libc/resmgr/_resmgr_handler.c:198",
+        "#6 0x0000005f18c16489 in _resmgr_msg_handler (ctp=<optimized out>, code=<optimized out>, flags=<optimized out>, handle=<optimized out>) at libc/dispatch/resmgr.c:311",
+        "#7 0x0000001f85c53055 in main (argc=<optimized out>, argv=<optimized out>) at sensor_rm/sensor_rm.c:216"
+      ],
+      "sequence": null,
+      "sender": null,
+      "source": {
+        "file": "sensor_rm/sensor_rm.c",
+        "line": 75,
+        "function": "do_config",
+        "excerpt": [
+          [
+            73,
+            "#endif",
+            false
+          ],
+          [
+            74,
+            "    /* PLANT_1: `nbytes` from the message is trusted as-is. */",
+            false
+          ],
+          [
+            75,
+            "    memcpy(cfg_data, cfg->data, cfg->nbytes);",
+            true
+          ],
+          [
+            76,
+            "    dev.cfg_len = cfg->nbytes;",
+            false
+          ],
+          [
+            77,
+            "",
+            false
+          ]
+        ]
+      }
+    }
+  ],
+  "valid_message_costs": [
+    {
+      "name": "sensor_config",
+      "dcmd": "0x80500551",
+      "rt_cost": {
+        "runs": 10,
+        "missed_deadlines": "0-5",
+        "failed_requests": "0",
+        "max_block_us": "844-3936",
+        "max_outage_ms": "0.0",
+        "driver_exits": [],
+        "stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 1,
+            "min": 0,
+            "max": 5
+          },
+          "failed": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 1283,
+            "min": 844,
+            "max": 3936
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1760.5,
+            "min": 1277,
+            "max": 1939
+          }
+        },
+        "outage_open_at_end_runs": 0,
+        "blocked": {
+          "ticks": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "runs_with_blocked_request": 0,
+          "blocked_at_end_runs": 0
+        },
+        "recovery": {
+          "runs": 10,
+          "runs_restarted": 0,
+          "runs_still_out_at_end": 0,
+          "cause": [],
+          "heartbeat_errnos": [
+            3,
+            9
+          ],
+          "detect_ms": null,
+          "restart_ms": null,
+          "restore_ms": null,
+          "false_alarms_before_message": 0,
+          "baseline_restarts": 0,
+          "config": {
+            "path": "/dev/sensor",
+            "period_ms": 10,
+            "deadline_ms": 20,
+            "max_miss": 3
+          }
+        },
+        "baseline_missed_deadlines": "1-9",
+        "baseline_stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 3,
+            "min": 1,
+            "max": 9
+          },
+          "failed": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 1769,
+            "min": 1165,
+            "max": 3483
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1879,
+            "min": 1277,
+            "max": 1933
+          }
+        },
+        "excess_missed_median": 0
+      }
+    }
+  ]
+}
