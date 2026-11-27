@@ -18,7 +18,8 @@ What the run shows:
   state a client timeout becomes a request to the server to release the
   client, and a frozen server does not serve it. We did not confirm this
   against kernel documentation in this session; the observation stands either
-  way.
+  way. (Checked the next day: the QNX 8.0 documentation says the same. Sources
+  and a planted driver that produces the case: `SILENT_DRIVER_2026-11-27.md`.)
 - The watchdog therefore recovers through its second rule: the same heartbeat
   call seen still pending on two checks a deadline apart. It kills the driver,
   starts a new one, and a valid probe is answered again.
@@ -31,8 +32,9 @@ What the run shows:
 What it means for the numbers elsewhere: a 1 kHz client that is already
 REPLY-blocked on a silent driver is not freed by its own timeout either. In
 that case the bystander's outage lasts until something kills the driver. The
-priced "driver stops serving" finding is not that case, and no finding in this
-repository is; the self-check is the only place the silent case is exercised.
+priced "driver stops serving" finding is not that case, and at the time of
+this run no finding in the repository was. Since 27 Nov the `ring_rm` finding
+is exactly that case, and the 1 kHz client no longer depends on its timeout.
 
 A first attempt of this check failed for a setup reason (the probe on the guest
 belonged to the other demo driver, which answers it with an error). The script

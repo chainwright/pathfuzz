@@ -7,7 +7,7 @@ proposes a guard, and proves by replay that the guard works.**
 Point it at a resource manager and its message header. It reads the message
 layout from the header (checked against `qcc`), runs a coverage-guided loop of
 malformed messages against the driver, and for anything that makes the driver
-exit or stop serving it:
+exit, stop serving or go silent it:
 
 1. shrinks the message to the smallest one that still reproduces it and writes
    a standalone `.c` you can build with `qcc` and run without the tool;
@@ -46,12 +46,18 @@ missed deadlines per message, 10 runs per row):
 | the same message with no watchdog (reference) | 1969 (1956–1980) | 2.5 (0–6) | n/a |
 | `sensor_rm` finding 2: driver exits | 15 (10–20) | 4.5 (1–7) | 4 (0–9) |
 | `logbuf_rm` finding 1: driver exits | 15.5 (13–22) | 5.5 (0–11) | 2 (1–6) |
+| `ring_rm` finding 1: driver goes silent, the watchdog restarts it | 117 (108–130) | 2.5 (2–7) | 2 (0–4) |
+| the same message with no watchdog (reference) | 1972 (1962–1979) | 4 (1–8) | n/a |
 | a valid `sensor_config` message | 2 (0–6) | 3.5 (0–7) | n/a |
 | a valid `logbuf_put` message | 2.5 (1–5) | 2 (0–8) | n/a |
+| a valid `ring_config` message | 3.5 (2–10) | 2.5 (1–7) | n/a |
 
-Verdict for both drivers as delivered: REJECT. The same command on the clean
-twin of each (`acceptance/sensor_rm_twin/`, `acceptance/logbuf_rm_twin/`): 0
-findings, ACCEPT.
+Verdict for all three drivers as delivered: REJECT. The same command on the
+clean twin of each (`acceptance/sensor_rm_twin/`, `acceptance/logbuf_rm_twin/`,
+`acceptance/ring_rm_twin/`): 0 findings, ACCEPT.
+
+The `ring_rm` rows were measured a day later than the others, with the
+reworked deadline meter described under "When a driver goes silent".
 
 The drivers under test are our own, each with one planted defect. See "Honest
 scope".
@@ -67,7 +73,7 @@ scope".
 pip install -e .            # then: pathfuzz extract ...   (needs pip >= 21.3)
 # or, with no install at all:
 PYTHONPATH=src python3 -m pathfuzz.cli ...
-make test                   # 157 stdlib-unittest tests, no SDK
+make test                   # 202 stdlib-unittest tests, no SDK
 ./build/check_quickstart.sh # the block above, checked end to end
 ```
 
@@ -84,6 +90,10 @@ A finding is decided by execution, never by a field label or a model guess:
   there is no core and no source line. In the committed finding the driver does
   not block: its state is damaged and it answers every valid request with an
   error (errno 2 or 25 as seen by the watchdog's heartbeat).
+- **goes silent** (also `hang` in the records): the driver receives a valid
+  request and never answers it. The probe's sender is left waiting, and the
+  harness reports that instead of waiting with it. `ring_rm` is the committed
+  case.
 
 A finding is reported only once it has a one-message reproducer. Every distinct
 finding in a run is minimised and replayed; inputs that hit the same crash site
@@ -157,11 +167,73 @@ the supervised process to send the heartbeat itself through `libplms`. A
 driver handed over as a binary does not do that, so the harness probes from
 outside. `pf_watchdog` is a test fixture standing in for a health monitor.
 
-`build/watchdog_selfcheck.sh` tests the fixture on a case the demo drivers do
-not produce: a healthy driver frozen with `SIGSTOP`. No heartbeat fails there.
-The call stays REPLY-blocked and its timeout does not bring it back, so only
-the "call never returned" rule recovers the driver (118 to 128 ms in three
-runs). Record: `docs/WATCHDOG_SELFCHECK_2026-11-26.md`.
+`build/watchdog_selfcheck.sh` tests the fixture on a healthy driver frozen with
+`SIGSTOP`. No heartbeat fails there. The call stays REPLY-blocked and its
+timeout does not bring it back, so only the "call never returned" rule
+recovers the driver (118 to 128 ms in three runs). Record:
+`docs/WATCHDOG_SELFCHECK_2026-11-26.md`.
+
+## When a driver goes silent
+
+The third demo driver, `ring_rm`, buffers samples and answers a read once
+`min_count` of them are there. The planted build stores `min_count` as it
+arrives. A value above the ring's capacity can never be met, so the next read
+is received and never answered, and every later request queues behind it. The
+message that sets the value gets a normal reply. The request that hangs is
+somebody else's valid one.
+
+This case needed a fix in the harness first. On QNX a client whose request has
+already been received is not released by its own timeout. The resource-manager
+library creates its channel with `_NTO_CHF_UNBLOCK`, so a timeout or a signal
+only sends the server a pulse, and the client waits until the server replies.
+That is documented behaviour; `docs/SILENT_DRIVER_2026-11-27.md` lists the
+pages. On the guest we also saw what those pages do not spell out: `kill -9`
+does not remove such a client, closing or detaching the connection from
+another thread does not free it, and a process that only holds an open
+descriptor to the silent driver cannot exit. Everything is released when the
+driver dies.
+
+So the week-3 deadline meter, which called the driver from its own loop with a
+50 ms timeout, would have stalled on this driver and reported nothing. The
+harness clients were rebuilt so that they cannot be held:
+
+- `rt_client` runs the 1 kHz loop in a child process. The parent owns the
+  result, has no connection to the driver, and always finishes on time. Every
+  period from a blocked request until requests are answered again is a missed
+  deadline.
+- `pf_send` sends through a child and reports `"blocked": true`.
+- `pf_agent` kills the driver when one of its calls is held, and reports the
+  input as a hang.
+
+`build/silent_selfcheck.sh` shows both sides live. The week-3 meter, rebuilt
+from git history, is still running two seconds after its run should have
+ended, in state `REPLY`, and survives `SIGKILL`. The current one finishes on
+time with 1475 of 2000 deadlines counted as missed and the request marked as
+still blocked. Under the watchdog the driver is restarted and the same client
+is answered again 113 ms after the message. Twelve checks, all passing; the
+output is in the note above.
+
+For the `ring_rm` finding, over 10 runs (`acceptance/ring_rm/record.json`):
+
+| | median (range) |
+|---|---:|
+| message to "declared stuck" | 97.0 ms (92.9–115.0) |
+| driver killed to answering again | 17.8 ms (13.2–25.2) |
+| outage seen by the 1 kHz bystander | 117.0 ms (105.6–128.3) |
+| runs where the driver was restarted | 10 of 10 |
+| restarts in the quiet baseline runs | 0 |
+
+Detection takes about three times as long as for `sensor_rm`. There the broken
+driver answers at once with an error, and three errors are counted in 30 ms.
+Here each heartbeat has to run into its 20 ms timeout first. Without the
+watchdog the bystander's request is still blocked at the end of all 10 runs:
+1972 missed deadlines.
+
+The change of meter did not move the earlier numbers in a way we can see:
+`build/meter_ab.sh` ran the old and the new meter side by side on `sensor_rm`,
+10 alternating pairs, and got 2.5 against 2 missed deadlines on a quiet driver
+and 44 against 45 with the "stops serving" message. The packs of the first two
+drivers were not re-measured.
 
 ## Harden and prove
 
@@ -203,17 +275,28 @@ if (m->offset > LOGBUF_CAPACITY || m->nbytes > LOGBUF_CAPACITY - m->offset)
 It was proved the same way: reproducer rejected 3/3, both valid seeds accepted,
 bystander cost 2 (1–6) against a baseline of 3.
 
+The `ring_rm` finding breaks a third kind of bound: one field against a limit
+that lives in the driver. `target.json` names it (`"kind": "max"`), and the
+guard is one comparison, `m->min_count > RING_CAPACITY`, again with a
+`_Static_assert` that the header agrees with the number. Proved: reproducer
+rejected 3/3, both valid seeds accepted, bystander cost 2 (0–4) against a
+baseline of 2.
+
 What this is not: a proof for all inputs, or a fix for a driver you cannot
 rebuild. A finding that breaks no contract the header or `target.json` can
-express gets no guard and is reported as not covered.
+express gets no guard and is reported as not covered. The `ring_rm` guard
+removes the trigger; the wait inside the handler is still there.
 
 ## Confinement with a security policy
 
 A guard needs the source. For a driver you cannot rebuild, QNX security
 policies can at least narrow who may reach it. `build/make_secpol_image.sh`
 builds a second QNX 8.0 image the SDP's own way (`mkqnximage --secpol=develop`
-to record what the booted system needs, then `--secpol=secure --policy=...`),
-with a hand-written fragment for the demo driver (`build/secpol/pathfuzz.secpol`).
+to record what the booted system needs, then `--secpol=secure --policy=...`).
+The part of the policy that concerns the driver is generated:
+`pathfuzz secpol --target targets/sensor_rm.json` writes the types and rules
+from the `secpol` block of the target file (the path the driver attaches, the
+abilities recorded for the binaries, the launcher type).
 `build/secpol_check.sh` then decides ten checks by execution on the booted
 image. Everything runs as uid 0; only the policy type differs.
 
@@ -230,13 +313,40 @@ image. Everything runs as uid 0; only the policy type differs.
 The last check is the limit, shown on purpose: a policy narrows who can send a
 message. It does not repair the handler. The same script fails on the
 non-enforcing image, which is how we know the refusals come from the policy.
-Logs: `docs/secpol_evidence_2026-11-26/`.
+Logs: `docs/secpol_evidence_2026-11-26/` (week 3, hand-written fragment) and
+`docs/secpol_evidence_2026-11-27/` (generated fragment, all ten checks pass).
+
+Until week 4 the fragment was written by hand. Given the same facts, the
+generator's output compiles to the same policy binary as that file did (same
+checksum). Then the facts changed: the reworked clients send through a child
+process, the week-3 policy refused the `fork`, and seven of the ten checks
+failed. The recording image was rebuilt, `secpolgenerate` listed `fork` for
+the client type, and that one ability went into `target.json`.
+
+Does enforcement cost the allowed client anything? `build/secpol_cost.sh` runs
+the same bystander steps on three images, 10 runs per cell, with a plain
+restart loop as the supervisor on all of them:
+
+| missed 1 ms deadlines in 3 s, median (range) | no policy | policy recorded, not enforced | policy enforced |
+|---|---:|---:|---:|
+| no message | 7 (3–15) | 6.5 (2–11) | 6.5 (3–13) |
+| a valid `sensor_config` message | 5.5 (2–10) | 6 (2–11) | 6.5 (1–10) |
+| the recorded "driver exits" message, planted build | 20 (16–26) | 21.5 (17–28) | 25 (18–28) |
+
+With no message and with a valid one, the medians lie within one missed
+deadline of each other and the ranges overlap. This setup cannot resolve a
+cost of enforcement for the allowed client. The last row is not like for like:
+on the enforcing image the system core dumper was still running after the
+script's attempt to stop it (we take the policy to be the reason), while it
+was stopped on the other two. No watchdog ran under the
+policy. Details and limits: `docs/secpol_evidence_2026-11-27/README.md`.
 
 ## The acceptance pack
 
 ```sh
 pathfuzz accept --target targets/sensor_rm.json --budget 5      # live; exit 0 / 1 / 2
 pathfuzz accept --target targets/logbuf_rm.json --budget 5
+pathfuzz accept --target targets/ring_rm.json --budget 5
 ```
 
 writes `acceptance/` with:
@@ -267,10 +377,11 @@ here is what happens after a finding: it is priced against a real-time
 neighbour, handed over as a standalone `.c`, and closed with a guard that is
 proved by replay.
 
-Every result in this repository comes from our own two test drivers and their
-clean twins. `drivers/sensor_rm/` has one planted length-handling defect, and
-`drivers/logbuf_rm/` has one planted window check that wraps. No unmodified
-SDP service has been run yet.
+Every result in this repository comes from our own three test drivers and
+their clean twins. `drivers/sensor_rm/` has one planted length-handling defect,
+`drivers/logbuf_rm/` has one planted window check that wraps, and
+`drivers/ring_rm/` has one planted wait that can be made endless. No
+unmodified SDP service has been run yet.
 
 ### Built today (ran on QNX 8.0 in QEMU, x86_64, TCG)
 
@@ -291,7 +402,8 @@ SDP service has been run yet.
    to four connections (`sequence.py`); the `io_*` handlers are real and
    bounds-checked.
 5. **Oracles by execution**: crash with a `dumper` core and gdb backtrace to a
-   source line (`backtrace.py`), and hang by probe timeout.
+   source line (`backtrace.py`), and hang by a probe that fails, times out or
+   is left unanswered.
 6. **Every distinct finding minimised** to a one-message `.c`, replayed on a
    fresh driver and on the clean twin (`confirm.py`, `minimiser.py`).
 7. **Bystander cost, median and range**, against a quiet baseline, for every
@@ -301,13 +413,14 @@ SDP service has been run yet.
    memory and writes the log after the loop; the host draws a terminal strip
    and an SVG timeline (`timeline.py`, `pathfuzz timeline`).
 9. **Harden and prove**: guard emitted from the finding and the layout (length
-   contracts) or from a window contract named in `target.json`, proved by
-   replay on the rebuilt driver (`harden.py`).
+   contracts) or from a window or limit contract named in `target.json`,
+   proved by replay on the rebuilt driver (`harden.py`).
 10. **One-page HTML report** (`html_report.py`, `pathfuzz report --html`).
 11. **Acceptance pack and verdict** (`accept.py`, `pathfuzz accept`), live or
     re-evaluated offline from a recorded run.
 12. **`target.json`** so the same engine runs against another header-based
-    resource manager (`targetspec.py`, `targets/`). Two drivers run through it.
+    resource manager (`targetspec.py`, `targets/`). Three drivers run through
+    it.
 13. **Recovery when a driver stops serving**: the harness watchdog, recovery
     statistics per finding, a no-watchdog reference, the restart marked on the
     timeline (`pf_watchdog.c`, `watchdog.py`), and a live self-check of the
@@ -318,48 +431,68 @@ SDP service has been run yet.
 15. **A security-policy image that confines the demo driver**, built with
     `mkqnximage --secpol`, and a ten-point live check of what it blocks
     (`build/make_secpol_image.sh`, `build/secpol_check.sh`, `build/secpol/`).
+    The driver's part of the policy is generated from `target.json`
+    (`secpol.py`, `pathfuzz secpol`).
 16. **Host checks under GCC and Clang**: the guard compile tests build with
     every host compiler found, and `build/check_host_gcc.sh` runs the suite in
-    a Linux container (`docs/CI_LOCAL_2026-11-26.md`).
+    a Linux container (`docs/CI_LOCAL_2026-11-26.md`,
+    `docs/CI_LOCAL_2026-11-27.md`).
+17. **A third planted defect class, a driver that goes silent**
+    (`drivers/ring_rm/`): found by the campaign, replayed 3/3, clean on the
+    twin, priced with and without the watchdog, guarded, proved, REJECT; twin
+    ACCEPT.
+18. **Harness clients a silent driver cannot hold**: the deadline meter, the
+    sender and the campaign agent (`rt_client.c`, `pf_send.c`, `pf_agent.c`),
+    with a live self-check against the week-3 meter
+    (`build/silent_selfcheck.sh`, `docs/SILENT_DRIVER_2026-11-27.md`).
+19. **The bystander measured under the security policy**: the same steps on
+    an image without a policy, with the policy recorded and with it enforced
+    (`build/secpol_cost.sh`, `docs/secpol_evidence_2026-11-27/`).
 
 ### Planned, not built
 
 These do not exist in code. They are not part of any claim above.
 
-- **Generating the security policy.** The policy fragment is hand-written for
-  the demo driver. The tool does not derive one from `target.json`, and the
-  acceptance pack does not include one. The bystander cost was not measured on
-  the policy image, and only the non-instrumented builds ran under it.
+- **A policy in the acceptance pack, and recovery under the policy.** The
+  generated fragment is not part of the pack. The ability lists in
+  `target.json` are copied by hand from what `secpolgenerate` recorded; the
+  tool does not run that step. The base policy for the image's own services
+  was not reviewed for least privilege. No watchdog ran on the policy image
+  (it would need a type and rules of its own), and only the non-instrumented
+  `sensor_rm` builds ran there.
 - **PLMS-supervised restart.** Not used, for the reason given above. A driver
   that links `libplms` and sends its own heartbeat could be supervised that
   way; we have not built or measured it.
-- **A finding where the driver goes silent.** Neither demo driver blocks. The
-  silent case is exercised only by the watchdog self-check, where a client that
-  is already waiting for a reply is not freed by its own timeout.
+- **A reproducer that survives its own message being held.** The standalone
+  `.c` reproducers send one message with a plain timeout. For the `ring_rm`
+  finding that message is answered normally. If the reproducer's own message
+  were the one left unanswered, it would wait until the driver is killed.
 - **Budget overrun as a finding inside the campaign loop.** The budget is
   applied to findings and to the valid seed messages. Messages that neither
   crash nor hang the driver are not priced one by one.
-- **Guards beyond length and window contracts.** The generator covers a length
-  or count field against the array it governs and against the bytes received,
-  and an offset+length window whose limit you name in `target.json`. It does
-  not find such a limit by itself, and state-dependent checks and the `io_*`
-  paths are not generated.
+- **Guards beyond length, window and limit contracts.** The generator covers a
+  length or count field against the array it governs and against the bytes
+  received, and an offset+length window or a single field whose limit you name
+  in `target.json`. It does not find such a limit by itself, and
+  state-dependent checks and the `io_*` paths are not generated.
 - **A CI gate with SARIF/JUnit output.** The hosted CI workflow runs the unit
   tests and re-checks the committed evidence; it has no QNX and no QEMU. It has
-  never run on GitHub (nothing is pushed). Locally `act` ran it: the Python 3.12
-  leg passed, the 3.9 leg stopped inside `setup-python` on the arm64 runner
-  image, and the same steps pass on 3.9 in a plain container
-  (`docs/CI_LOCAL_2026-11-26.md`).
+  never run on GitHub (nothing is pushed). Locally `act` ran the pinned file
+  and both legs passed, Python 3.9 and 3.12, 202 tests and the quickstart in
+  each (`docs/CI_LOCAL_2026-11-27.md`). That is a container on this machine
+  with a community runner image, on arm64; it is not the hosted runner.
 - **ASan / UBSan oracle.** Unusable in this setup (`docs/ASAN_OPEN_ITEM.md`).
 - **`trace-cmp` / cmplog.** The runtime accepts the callbacks and ignores them.
 - **AI header labeller.** No model is used anywhere. Field roles come from a
   deterministic name heuristic, which is what the unit tests pin.
 - **Unmodified SDP services and third-party drivers.** Not run. This needs a
   headerless raw mode and the private-disclosure flow (`targets/README.md`).
-- **More planted defect classes.** Two of the ten planned cases exist
-  (`docs/case_set_plan.md`, #1 and #8): a trusted length and a wrapping window
-  check, both on `devctl`. The first shows up as two findings because a
-  moderate overrun damages the driver's state and a large one faults.
+- **More planted defect classes.** Three of the ten planned cases exist
+  (`docs/case_set_plan.md`): a trusted length (#1), a wrapping window check
+  (#8) and a value that makes a wait endless (our variant of #5: the driver
+  blocks instead of looping), all on `devctl`. The first shows up as two
+  findings because a moderate overrun damages the driver's state and a large
+  one faults.
 - **Hardware timing.** Every number here is from an emulator.
 
 ## Why it matters
@@ -381,7 +514,8 @@ a deadline", and that is the number Pathfuzz reports.
 ## Measured (QEMU TCG, emulated)
 
 From `acceptance/*/record.json` (runs `runs/cov_20261127-043556Z`, `-044617Z`,
-`-044748Z`, `-045157Z`; 10 runs per bystander measurement):
+`-044748Z`, `-045157Z`, and for `ring_rm` `-060024Z`, `-060850Z`; 10 runs per
+bystander measurement):
 
 - `sensor_rm` campaign: 300 executed inputs in 19.0 s (15.8/s, a fresh driver
   per input), 42 edges, 12 raw findings, 11 reproduced, 2 distinct. Clean twin:
@@ -396,14 +530,28 @@ From `acceptance/*/record.json` (runs `runs/cov_20261127-043556Z`, `-044617Z`,
   outage 14.6 ms (12.4–17.8). Attributed to `sensor_rm.c:75`.
 - `logbuf_rm`, driver exits (finding 1): 15.5 missed (13–22) against 5.5
   (0–11); outage 14.4 ms (11.2–25.3). Attributed to `logbuf_rm.c:76`.
-- After the guards: all three reproducers rejected 3/3 with `EINVAL`, the valid
+- `ring_rm` campaign: 300 inputs in 34.1 s (8.8/s; an input that silences the
+  driver costs the agent 0.8 s before it gives up), 31 edges, 20 raw findings,
+  17 reproduced, 1 distinct. Clean twin: 300 inputs in 17.5 s, 31 edges, 0
+  findings.
+- `ring_rm`, driver goes silent (finding 1): 117 missed deadlines (108–130)
+  against a baseline of 2.5 (2–7) with the watchdog; bystander outage 117.0 ms
+  (105.6–128.3). With no watchdog: 1972 (1962–1979), the request still blocked
+  at the end of 10/10 runs. No source line: the process stays alive.
+- After the guards: all four reproducers rejected 3/3 with `EINVAL`, the valid
   seeds accepted; missed deadlines 4 (0–15) and 4 (0–9) on `sensor_rm`, 2 (1–6)
-  on `logbuf_rm`, against baselines of 2.5, 2 and 3.
+  on `logbuf_rm`, 2 (0–4) on `ring_rm`, against baselines of 2.5, 2, 3 and 2.
+- On the security-policy images (`docs/secpol_evidence_2026-11-27/`, different
+  steps, see there): quiet baseline 7 (3–15) with no policy, 6.5 (2–11) with
+  the policy recorded, 6.5 (3–13) with it enforced.
 - Measurement conditions that matter: the driver runs under `pf_watchdog`
   (10 ms / 20 ms / 3), and the system core dumper is stopped. With the dumper
   running, a faulting driver took about 35 to 47 ms to exit instead of about
   3, because the core is written first (two trial runs, not part of the
   committed evidence).
+- The `ring_rm` packs were measured with the week-4 meter, the other four with
+  the week-3 one. Side by side on `sensor_rm` the two agree (quiet 2 against
+  2.5, "stops serving" 45 against 44; `docs/SILENT_DRIVER_2026-11-27.md`).
 
 The guest runs under QEMU/TCG on Apple silicon with no hardware acceleration.
 Absolute milliseconds will differ on hardware or under KVM. The result is the
@@ -423,24 +571,26 @@ src/pathfuzz/
   minimiser.py confirm.py backtrace.py   shrink, reproduce, attribute, price
   timeline.py    per-tick deadline log -> terminal strip + SVG timeline
   watchdog.py    supervisor event log -> recovery statistics
-  harden.py      finding -> guard (length / window contract) -> proof by replay
+  harden.py      finding -> guard (length / window / limit contract) -> proof by replay
+  secpol.py      target.json -> security-policy fragment for the driver
   html_report.py one-page HTML report
   accept.py      acceptance pack + ACCEPT/REJECT exit code
   report.py      Markdown report, bystander statistics
   targetspec.py  target.json
-  cli.py         extract / campaign / report / timeline / accept
+  cli.py         extract / campaign / report / timeline / accept / secpol
 tests/           unit tests (stdlib unittest)
-drivers/         two test drivers (planted defect + clean twin each), agent,
+drivers/         three test drivers (planted defect + clean twin each), agent,
                  clients, pf_watchdog
 targets/         target.json files
 runs/            committed live runs (results, reproducers, tick logs)
-acceptance/      committed acceptance packs (2 planted: REJECT, 2 twins: ACCEPT)
+acceptance/      committed acceptance packs (3 planted: REJECT, 3 twins: ACCEPT)
 build/           qcc / mkqnximage / QEMU scripts; check_quickstart.sh,
-                 check_host_gcc.sh, watchdog_selfcheck.sh
-build/secpol/    security policy for the demo driver; ../secpol_check.sh
+                 check_host_gcc.sh, watchdog_selfcheck.sh, silent_selfcheck.sh,
+                 meter_ab.sh
+build/secpol/    base policy and guest scripts; ../secpol_check.sh, ../secpol_cost.sh
 tools/qnx-build/ the build container recipe
 docs/            design notes, coverage note, spike result, secpol evidence,
-                 watchdog self-check, local CI record
+                 watchdog self-check, silent-driver note, local CI records
 JUDGES.md EVIDENCE.md CLAIMS.md
 ```
 
@@ -460,16 +610,23 @@ build/qemu_run.sh start && build/qemu_run.sh wait
 pathfuzz campaign --target targets/sensor_rm.json --execs 300 --rt-runs 10
 pathfuzz accept   --target targets/sensor_rm.json --budget 5
 build/watchdog_selfcheck.sh           # optional: the supervisor on a frozen driver
+pathfuzz accept   --target targets/ring_rm.json --budget 5
+build/silent_selfcheck.sh             # optional: the clients on a silent driver
 build/qemu_run.sh stop
 
 # the security-policy image is a separate VM (see build/secpol/README.md)
-build/make_secpol_image.sh secure
+pathfuzz secpol --target targets/sensor_rm.json   # the generated fragment, to read
+build/make_secpol_image.sh secure                 # generates it again and builds the image
 PF_VM_DIR=$PF_TARGET_DIR/vm-x86_64-secpol PF_SSH_PORT=10023 build/qemu_run.sh start
 build/secpol_check.sh
+build/secpol_cost.sh typed secure                 # bystander numbers on that image
 ```
 
-A full `accept` takes about ten minutes on `sensor_rm`, four on `logbuf_rm` and
-under two on a clean twin here, most of it the repeated 3 s bystander
+Run timing measurements with one guest up; a second running guest raises the
+quiet baseline.
+
+A full `accept` takes about ten minutes on `sensor_rm`, nine on `ring_rm`, four
+on `logbuf_rm` and under two on a clean twin here, most of it the repeated 3 s bystander
 measurements. The QEMU image is a build artefact of a few hundred MB, built
 locally and never committed.
 

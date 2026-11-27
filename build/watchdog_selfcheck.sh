@@ -15,7 +15,8 @@
 #     client is REPLY-blocked at once; from there a client-side timeout only asks
 #     the server to release the client, and a frozen server does not. (Observed
 #     26 Nov 2026: no "miss" event at all, the watchdog thread shown as REPLY by
-#     pidin. The explanation is our reading of the QNX unblock rules.)
+#     pidin. The QNX documentation says the same; sources in
+#     docs/SILENT_DRIVER_2026-11-27.md.)
 #   - the watchdog therefore has to notice the call that never returned, kill
 #     the driver, start a new one, and a valid probe must be answered again.
 # One PASS/FAIL line per fact, exit 1 on any FAIL. This is a check of the test

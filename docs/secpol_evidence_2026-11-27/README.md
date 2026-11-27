@@ -73,9 +73,10 @@ What it does not show:
   acceptance packs (2 to 5.5). The steps differ (shell loop instead of the
   watchdog, the path is looked at through `ls` first) and the session differs.
   Compare the columns with each other, not with the packs.
-- The "driver exits" row is not like for like. On the enforcing image the root
-  login may not stop the system core dumper, so it was running there and
-  stopped on the other two (`info.dumper` in each record). The 4 to 5 extra
+- The "driver exits" row is not like for like. On the enforcing image the
+  system core dumper was still running after the script's attempt to stop it
+  (we take the policy to be the reason; not examined), and it was stopped on
+  the other two (`info.dumper` in each record). The 4 to 5 extra
   missed deadlines in that cell may come from that, from the policy, or from
   noise; this run does not separate them.
 - The policy image and the standard image are two different `mkqnximage`

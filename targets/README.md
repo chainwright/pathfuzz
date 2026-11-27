@@ -12,6 +12,10 @@ targets/<name>.json` runs the coverage-guided loop against it (see
   checks its offset+length window with a 32-bit sum that can wrap. It carries a
   `contracts` entry so the guard generator knows the window limit.
 - `logbuf_rm_twin.json` — its clean twin as a target of its own.
+- `ring_rm.json` — the third demo driver: a sample ring whose planted build
+  accepts a wait threshold it can never meet and then goes silent. It carries
+  a `contracts` entry of kind `max`.
+- `ring_rm_twin.json` — its clean twin as a target of its own.
 
 Fields added for week 2:
 
@@ -32,12 +36,26 @@ Fields added for week 3:
   call that never returns, it kills the driver and starts it again. Leave the
   block out to get the plain restart-on-exit loop, where a driver that stops
   serving stays down until the run ends. Recovery times depend on these values.
-- `contracts`: bounds the message struct cannot express. One kind exists,
+- `contracts`: bounds the message struct cannot express. The first kind is
   `window`: `{"format": "logbuf_put", "kind": "window", "offset": "offset",
   "length": "nbytes", "limit": 256, "limit_name": "LOGBUF_CAPACITY"}` says that
   `offset + nbytes` must stay within 256. A finding that breaks it gets a guard
   that asks the question without a sum that can overflow; `limit_name` makes the
   guard assert at compile time that the header agrees with the number.
+
+Fields added for week 4:
+
+- `contracts`, kind `max`: `{"format": "ring_config", "kind": "max", "field":
+  "min_count", "limit": 16, "limit_name": "RING_CAPACITY"}` says that one field
+  must not exceed a limit that lives in the driver. The guard is one comparison
+  plus the same compile-time assert.
+- `secpol`: the facts for the security-policy fragment that `pathfuzz secpol`
+  writes: `attach_path` (the path the driver registers), `control_path` (a
+  second path for the check's control type), `type_prefix`, `launcher_type`,
+  `driver_abilities`, `client_abilities`, `client_connects`. The ability lists
+  are what `secpolgenerate` recorded for your binaries on the recording image
+  (`build/secpol/README.md`); the tool does not guess them. Only
+  `sensor_rm.json` has the block.
 
 To test your own driver, copy `sensor_rm.json`, point `header`/`device_path`/
 `seeds` at yours, set `build` to compile it instrumented
