@@ -146,8 +146,13 @@ class PackTests(unittest.TestCase):
         rec = self.a.pack_from_run(RUN, tj, 5, self.out, repo=REPO)
         self.assertEqual(rec["findings"], {"count": 2, "disclosure": "private"})
         self.assertFalse(os.path.exists(os.path.join(self.out, "reproducers")))
-        with open(os.path.join(self.out, "report.html")) as fh:
-            self.assertNotIn("4353010000000000ffffff7f", fh.read())
+        self.assertFalse([r for r in rec["bystander_table"] if r["kind"] != "valid"])
+        self.assertEqual(rec["timeline"], [])
+        for f in os.listdir(self.out):
+            p = os.path.join(self.out, f)
+            if os.path.isfile(p):
+                with open(p) as fh:
+                    self.assertNotIn("4353010000000000ffffff7f", fh.read(), f)
 
     def test_cli_exit_codes(self):
         from pathfuzz.cli import main

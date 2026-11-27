@@ -474,10 +474,15 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
         n = len(findings_rec)
         findings_out = {"count": n, "disclosure": "private"}
         shown["findings"] = []
-        proofs_shown, timeline_html = [], ""
-        note = (f"{n} finding(s) in vendor code: counts only. Details are disclosed "
-                "privately to the vendor.")
-        verdict["reasons"].append(note)
+        proofs_shown = []
+        if n:                       # timelines of a finding show when it happened
+            timeline_html = ""
+            verdict["reasons"].append(
+                f"{n} finding(s) in third-party code: counts only. Details go to the owner "
+                "of the code first.")
+        else:
+            verdict["reasons"].append("Third-party code: this pack would give counts only; "
+                                      "there is nothing to disclose.")
     else:
         findings_out = findings_rec
 
@@ -510,9 +515,11 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
                          (result.get("coverage") or {}).get("curve_exec_edges")},
         "findings": findings_out,
         "timing_note": timing_note(result),
-        "bystander_table": [] if private else bystander_rows(result, budget),
+        # a private pack keeps the rows that say nothing about a finding
+        "bystander_table": [r for r in bystander_rows(result, budget)
+                            if not private or r["kind"] == "valid"],
         "fix_proof": [] if private else proof_rec,
-        "timeline": [] if private else timeline_rec,
+        "timeline": [] if (private and findings_rec) else timeline_rec,
         "limits": limits_for(env, result),
         "not_built": NOT_BUILT,
     }
