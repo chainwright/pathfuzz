@@ -206,8 +206,12 @@ def _git(repo: str) -> dict:
             return p.stdout.strip() if p.returncode == 0 else None
         except Exception:
             return None
-    st = run("status", "--porcelain", "--untracked-files=no")   # tracked files only
-    return {"commit": run("rev-parse", "HEAD"), "dirty": bool(st) if st is not None else None}
+    # "dirty" = uncommitted changes to the tool or the target sources (tracked
+    # files under these paths); evidence folders being rewritten do not count.
+    st = run("status", "--porcelain", "--untracked-files=no", "--",
+             "src", "drivers", "build", "targets")
+    return {"commit": run("rev-parse", "HEAD"), "dirty": bool(st) if st is not None else None,
+            "dirty_scope": "src drivers build targets"}
 
 
 def _load(path: str, default):
