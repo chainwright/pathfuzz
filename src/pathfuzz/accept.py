@@ -69,6 +69,9 @@ LIMITS = [
     "The restart supervisor is a shell loop that restarts a process that exited. A driver "
     "that stays alive but stops answering is not restarted, so its outage lasts to the end "
     "of the measured run.",
+    "The quiet baseline moves by a few missed deadlines from one set of runs to the next "
+    "under emulation. A budget smaller than that noise cannot be resolved by this setup; "
+    "the recorded ranges show how large it was in this run.",
     "One architecture (x86_64) and one guest image were tested.",
 ]
 
