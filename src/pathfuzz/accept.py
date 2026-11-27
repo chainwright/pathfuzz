@@ -203,7 +203,7 @@ def _git(repo: str) -> dict:
             return p.stdout.strip() if p.returncode == 0 else None
         except Exception:
             return None
-    st = run("status", "--porcelain")
+    st = run("status", "--porcelain", "--untracked-files=no")   # tracked files only
     return {"commit": run("rev-parse", "HEAD"), "dirty": bool(st) if st is not None else None}
 
 
@@ -245,7 +245,7 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
 
     # reproducers: one standalone .c per finding, hashed
     findings_rec, shown = [], json.loads(json.dumps(result))
-    if not private:
+    if not private and result.get("findings"):
         os.makedirs(os.path.join(out, "reproducers"), exist_ok=True)
     for i, f in enumerate(result.get("findings", []) or [], 1):
         src = os.path.join(repo, f.get("reproducer") or "")

@@ -44,14 +44,21 @@ grep -q "<svg" /tmp/pf_q_report.html || fail "HTML report has no coverage chart"
 grep -q "QEMU TCG, emulated" /tmp/pf_q_report.html || fail "HTML report lost the emulation label"
 
 echo "6/6 re-check the committed acceptance evidence offline (no target)"
-ACC_RUN=$(dirname "$COV")
-rc=0
-rm -rf /tmp/pf_q_acceptance
-$PY -m pathfuzz.cli accept --target targets/sensor_rm.json --budget 5 \
-    --from-run "$ACC_RUN" --out /tmp/pf_q_acceptance >/tmp/pf_q_accept.txt || rc=$?
-[ "$rc" -eq 1 ] || fail "accept on the planted driver should exit 1 (REJECT), got $rc"
-grep -q "^REJECT" /tmp/pf_q_accept.txt || fail "accept did not print REJECT"
-[ -f /tmp/pf_q_acceptance/record.json ] || fail "accept wrote no record.json"
+# Each committed pack names the run it was built from; rebuild the pack from
+# that run's recorded evidence and require the same verdict and exit code.
+for T in sensor_rm:1:REJECT sensor_rm_twin:0:ACCEPT; do
+  name=${T%%:*}; rest=${T#*:}; want=${rest%%:*}; word=${rest#*:}
+  REC=acceptance/$name/record.json
+  [ -f "$REC" ] || fail "no committed acceptance record for $name"
+  ACC_RUN=$($PY -c "import json,sys; print(json.load(open(sys.argv[1]))['campaign']['run'])" "$REC")
+  rc=0
+  rm -rf /tmp/pf_q_acceptance
+  $PY -m pathfuzz.cli accept --target targets/$name.json --budget 5 \
+      --from-run "$ACC_RUN" --out /tmp/pf_q_acceptance >/tmp/pf_q_accept.txt || rc=$?
+  [ "$rc" -eq "$want" ] || fail "accept on $name should exit $want ($word), got $rc"
+  grep -q "^$word" /tmp/pf_q_accept.txt || fail "accept on $name did not print $word"
+  [ -f /tmp/pf_q_acceptance/record.json ] || fail "accept wrote no record.json for $name"
+done
 
 rm -f /tmp/pf_q_extract.txt /tmp/pf_q_dry.txt /tmp/pf_q_report.txt /tmp/pf_q_report.html /tmp/pf_q_accept.txt
 rm -rf /tmp/pf_q_acceptance
