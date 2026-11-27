@@ -67,3 +67,28 @@ header read: header as delivered, with the system headers it includes
 qcc check: qcc -c (_Static_assert) - 20 assertions, all accepted
 EXTRACT CHECK OK
 ```
+
+## 3. The no-SDK commands in a bare virtual environment
+
+27 Nov 2026, a fresh `git clone` of commit `a7ec53b`, a new `python3 -m venv`
+(Python 3.9, stock pip 21.2.4), nothing installed but `pycparser`:
+
+```
+$ python3 -m pip install pycparser
+$ export PYTHONPATH=src
+$ python3 -m pathfuzz.cli extract drivers/sensor_rm/sensor_msg.h          -> message sensor_config ...
+$ python3 -m pathfuzz.cli campaign --dry-run --target targets/sensor_rm.json -> dry run: nothing was built, pushed or sent
+$ python3 -m pathfuzz.cli report runs/cov_20261127-084359Z/results.json --html r.html -> wrote r.html
+$ python3 -m pathfuzz.cli timeline acceptance/sensor_rm/timeline/lanes.json -> Lane B: 2999 on time · 1 late · 0 failed
+$ python3 -m pathfuzz.cli accept --target targets/sensor_rm.json --from-run runs/cov_20261127-084359Z --out /tmp/acc
+REJECT  (budget 5 missed deadlines / message, from target.json; QEMU TCG, emulated)
+$ python3 -m pip install --upgrade pip && python3 -m pip install -e . && pathfuzz --help
+usage: pathfuzz [-h] {extract,campaign,report,accept,timeline,secpol} ...
+$ make test                     -> Ran 270 tests, OK (skipped=1)
+$ ./build/check_quickstart.sh   -> QUICKSTART OK
+```
+
+The lines after `->` are the last or first line of each command's output, not
+the whole output. In this environment `pip install -e .` also returned 0 with
+the stock pip 21.2.4 before the upgrade; the review that asked for the upgrade
+line saw it fail on its machine, so the line stays.
