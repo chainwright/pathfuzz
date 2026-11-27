@@ -3,7 +3,7 @@
     python3 -m pathfuzz.cli extract  <preprocessed_header.h>   [--json]
     python3 -m pathfuzz.cli campaign --dry-run <preprocessed_header.h> [--seeds s.json]
     python3 -m pathfuzz.cli campaign --run     (live: needs SDK + a running guest)
-    python3 -m pathfuzz.cli report   <results.json>
+    python3 -m pathfuzz.cli report   <results.json> [--html out.html]
 
 `extract` and `campaign --dry-run` and `report` need only Python 3 + pycparser.
 `campaign --run` needs the QNX SDP toolchain (build/build_in_container.sh) and a
@@ -92,6 +92,18 @@ def _cmd_campaign(args: argparse.Namespace) -> int:
 
 def _cmd_report(args: argparse.Namespace) -> int:
     from .report import load_results_json, render_report
+    if args.html:
+        from .html_report import write_html
+        from .target import REPO
+        with open(args.results, encoding="utf-8") as fh:
+            result = json.load(fh)
+        if "targets" not in result or "steps" in result:
+            print("report --html needs a campaign results.json (runs/cov_*/ or "
+                  "runs/campaign_*/).", file=sys.stderr)
+            return 2
+        write_html(args.html, result, repo=REPO)
+        print(f"wrote {args.html}")
+        return 0
     summaries, findings, meta = load_results_json(args.results)
     print(render_report(summaries, findings, meta))
     return 0
@@ -122,6 +134,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     r = sub.add_parser("report", help="render the honest report from a results.json")
     r.add_argument("results", help="a results.json from a spike or campaign run")
+    r.add_argument("--html", metavar="OUT.html",
+                   help="write the one-page HTML report instead of printing Markdown")
     r.set_defaults(func=_cmd_report)
 
     return p

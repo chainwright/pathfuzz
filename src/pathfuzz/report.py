@@ -18,7 +18,7 @@ Two entry points:
       spike/campaign results.json so `python3 -m pathfuzz.cli report` renders
       a real run with no SDK.
 
-The HTML renderer (PLAN §03-05.12) comes later. This module has no SDK
+The one-page HTML renderer lives in html_report.py. This module has no SDK
 dependency and is unit-testable on synthetic results.
 """
 
@@ -123,6 +123,20 @@ def _rng(vals: list) -> str:
     return str(lo) if lo == hi else f"{lo}-{hi}"
 
 
+def _num(x):
+    return int(x) if float(x).is_integer() else round(float(x), 3)
+
+
+def _stat(vals: list) -> Optional[dict]:
+    """n / median / min / max of the per-run values (None when nothing ran)."""
+    import statistics
+    vals = [v for v in vals if v is not None]
+    if not vals:
+        return None
+    return {"n": len(vals), "median": _num(statistics.median(vals)),
+            "min": _num(min(vals)), "max": _num(max(vals))}
+
+
 def rt_cost_summary(finding_runs: list, baseline_runs: Optional[list] = None) -> dict:
     """Compact per-finding real-time cost from the raw `cost` runs.
 
@@ -142,8 +156,17 @@ def rt_cost_summary(finding_runs: list, baseline_runs: Optional[list] = None) ->
         "driver_exits": sorted({e for r in (finding_runs or [])
                                 for e in (r.get("driver_exits") or [])}),
     }
+    keys = ("missed_deadlines", "failed", "max_block_us", "max_outage_ms", "late_wakeups")
+    out["stats"] = {k: _stat(pick(finding_runs, k)) for k in keys}
     if baseline_runs is not None:
         out["baseline_missed_deadlines"] = _rng(pick(baseline_runs, "missed_deadlines"))
+        out["baseline_stats"] = {k: _stat(pick(baseline_runs, k)) for k in keys}
+        m = out["stats"]["missed_deadlines"]
+        b = out["baseline_stats"]["missed_deadlines"]
+        if m and b:
+            # The budget is charged on the median excess over the quiet baseline,
+            # so emulator noise present in both is not billed to the message.
+            out["excess_missed_median"] = max(0, _num(m["median"] - b["median"]))
     return out
 
 
