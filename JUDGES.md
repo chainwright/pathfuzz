@@ -9,14 +9,16 @@ tagged in `CLAIMS.md`; what is built vs planned is listed in the README
 Developer Tooling & Host Tools — a host tool (macOS/Linux) that tests software
 targeting QNX 8.0. Also entered for the bonus **Best use of QNX-specific
 Technologies** (resource managers, native message passing, `devctl` handlers,
-`dumper` cores, SCHED_FIFO timing). The harden step is a source-level guard
-proved by replay. A `secpol`-based variant is not built and not claimed.
+`dumper` cores, SCHED_FIFO timing, kernel timeouts, security policies). The
+harden step is a source-level guard proved by replay. Separately, a QNX 8.0
+image built with `mkqnximage --secpol=secure` confines the demo driver and a
+live check shows what it blocks; that policy is hand-written, not generated.
 
 ## Technological Implementation
 *How well is it built; how effectively does it use QNX 8.0?*
 
 - Reads resource-manager message structs from a driver's C header (so far: our
-  planted driver) and drives the `devctl`, `io_write` and `io_read` message
+  two planted drivers) and drives the `devctl`, `io_write` and `io_read` message
   paths over several connections — QNX-specific surfaces, not a generic socket.
 - Computes the byte layout and `devctl` command codes from the header and
   **checks them against `qcc`** with a generated `_Static_assert` file.
@@ -24,18 +26,29 @@ proved by replay. A `secpol`-based variant is not built and not claimed.
   (`drivers/common/cov_rt.c`), favoured corpus, field-aware havoc, stateful
   sequences, run by an on-target agent (`drivers/common/pf_agent.c`).
 - Oracles by execution: crash (abnormal exit; `dumper` core → `ntox86_64-gdb`
-  backtrace to a source line) and hang (probe timeout). ASan builds of the
+  backtrace to a source line) and "stops serving" (a valid probe is no longer
+  answered correctly). ASan builds of the
   resource manager fault at start-up and are not used (`docs/ASAN_OPEN_ITEM.md`).
 - Bystander cost: a 1 kHz SCHED_FIFO client measures missed deadlines per
   message, median and range over 10 runs against a quiet baseline, and logs
   every tick for a two-lane timeline (`drivers/common/rt_client.c`,
   `src/pathfuzz/timeline.py`).
-- Harden and prove: a guard is generated from the finding and the layout,
-  compiled into the driver and proved by replaying the unchanged reproducer
-  (`src/pathfuzz/harden.py`).
+- Harden and prove: a guard is generated from the finding and the layout, or
+  from a window bound named in `target.json`, compiled into the driver and
+  proved by replaying the unchanged reproducer (`src/pathfuzz/harden.py`).
+- Recovery: a supervisor written for QNX (`posix_spawn`, `sigtimedwait`,
+  `TimerTimeout` on the heartbeat) restarts a driver that exits or stops
+  serving; every step is on the monotonic clock of the tick logs
+  (`drivers/common/pf_watchdog.c`). Its live self-check documents a QNX detail:
+  a client already REPLY-blocked on a frozen driver is not freed by its own
+  timeout (`docs/WATCHDOG_SELFCHECK_2026-11-26.md`).
+- Security policy: a second image built with `mkqnximage --secpol`, a policy
+  fragment for the driver, and ten checks decided on the booted system
+  (`build/secpol_check.sh`, `docs/secpol_evidence_2026-11-26/`).
 - Builds with `qcc` (GCC 12.2) for QNX 8.0; runs the target in QEMU.
-- 105 host unit tests, no SDK needed; hosted CI re-checks the committed
-  evidence offline.
+- 157 host unit tests, no SDK needed. The CI workflow re-checks the committed
+  evidence offline; it has been run locally (GCC 14.2 and Clang 19.1 in a
+  container, and with `act`), not yet on GitHub (`docs/CI_LOCAL_2026-11-26.md`).
 - `-> src/pathfuzz/`, `drivers/`, `build/`, `EVIDENCE.md`.
 
 ## Design
@@ -48,7 +61,7 @@ proved by replay. A `secpol`-based variant is not built and not claimed.
 - `pathfuzz accept --target target.json --budget N` exits 0 / 1 / 2 and writes
   one folder: `record.json`, a one-page `report.html`, reproducers, the guard,
   raw tick logs. Open `acceptance/sensor_rm/report.html` to see it.
-- Results are published per target, including the zero-finding twin.
+- Results are published per target, including the two zero-finding twins.
 - One-message `.c` reproducers run unchanged on a QNX 8.0 target, without this
   tool.
 - `-> README.md`, `acceptance/`, `src/pathfuzz/{accept,html_report}.py`.
@@ -61,16 +74,18 @@ proved by replay. A `secpol`-based variant is not built and not claimed.
   10 Nov 2026) is exactly this bug class. QNX ships in 275M+ vehicles plus
   medical, rail, industrial (vendor figure; see `CLAIMS.md`).
 - The cost metric states the consequence for a real-time client. In the
-  committed run one 16-byte message cost the neighbouring 1 kHz loop 24 missed
-  deadlines when the driver exited and 1971 when it stopped answering, against
-  a baseline of 4 (QEMU TCG, emulated).
+  committed runs one 16-byte message cost the neighbouring 1 kHz loop 15 missed
+  deadlines when the driver exited. When the driver stopped serving it cost
+  1969 with no supervisor and 39.5 with the watchdog restarting it, against
+  baselines of 2.5 to 4.5 (QEMU TCG, emulated). The price of having no health
+  monitor is in the same table as the price of the defect.
 - The second lane puts a number on process isolation: a loop that talks to a
   different driver had no failed request while the driver under test was down.
 - The acceptance pack is aimed at the hand-off between a driver supplier and
   an integrator: a budget, a verdict, and the evidence behind it. It is a test
   record, not a certificate.
-- Scope today: our own driver with one planted defect and its clean twin. No
-  unmodified SDP service has been run.
+- Scope today: our own two drivers, one planted defect each, and their clean
+  twins. No unmodified SDP service has been run.
 - `-> EVIDENCE.md`, `CLAIMS.md`, `acceptance/`.
 
 ## Innovation & AI Creativity
@@ -79,7 +94,9 @@ proved by replay. A `secpol`-based variant is not built and not claimed.
 - Prior art acknowledged (QNXSecurity). What differs: a compiler-proved layout
   from the header, a one-message standalone reproducer, the real-time cost of
   one message to a healthy neighbour, and a generated guard that is proved by
-  replay rather than asserted.
+  replay rather than asserted. The security-policy check ends by showing its
+  own limit: the same message still stops the driver when an allowed client
+  sends it.
 - No AI model is used today; field roles come from a deterministic name
   heuristic (what the unit tests pin). A model-assisted labeller is planned
   (`docs/format_extractor_design.md` §AI role).
@@ -87,6 +104,6 @@ proved by replay. A `secpol`-based variant is not built and not claimed.
 ## Reproduce it yourself
 
 - No SDK: `make test`, the commands at the top of the README, and
-  `build/check_quickstart.sh` (it rebuilds both acceptance packs from the
+  `build/check_quickstart.sh` (it rebuilds all four acceptance packs from the
   recorded runs and requires the same verdicts).
 - With the SDK: `docs/build_plan.md` and `docs/spike_go_no_go.md`.
