@@ -190,6 +190,17 @@ def rt_cost_summary(finding_runs: list, baseline_runs: Optional[list] = None) ->
     out["stats"] = {k: _stat(pick(finding_runs, k)) for k in keys}
     out["outage_open_at_end_runs"] = sum(
         1 for r in (finding_runs or []) if (r.get("rt_client") or {}).get("outage_open_at_end"))
+    # week 4: requests the driver received and did not answer (rt_client's
+    # blocked_ticks / blocked_at_end). Absent for runs of the earlier client.
+    bt = pick(finding_runs, "blocked_ticks")
+    if any(v is not None for v in bt):
+        out["blocked"] = {
+            "ticks": _stat(bt),
+            "runs_with_blocked_request": sum(1 for v in bt if v),
+            "blocked_at_end_runs": sum(
+                1 for r in (finding_runs or [])
+                if (r.get("rt_client") or {}).get("blocked_at_end")),
+        }
     out["recovery"] = _recovery(finding_runs, baseline_runs)
     if baseline_runs is not None:
         out["baseline_missed_deadlines"] = _rng(pick(baseline_runs, "missed_deadlines"))

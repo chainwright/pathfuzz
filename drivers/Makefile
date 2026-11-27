@@ -10,7 +10,7 @@ CFLAGS   = -V$(VARIANT) -Wall -Wextra -O1 -g -fno-omit-frame-pointer
 ASAN     = -fsanitize=address -lasan
 COV      = -fsanitize-coverage=trace-pc   # GCC edge callback (qcc has no trace-pc-guard)
 
-.PHONY: all cov clean guarded logbuf logbuf_guarded
+.PHONY: all cov clean guarded logbuf logbuf_guarded ring ring_guarded
 all: $(OUT)/sensor_rm $(OUT)/sensor_rm_noasan $(OUT)/sensor_rm_p1 $(OUT)/sensor_rm_p1_noasan $(OUT)/pf_send $(OUT)/rt_client $(OUT)/pf_watchdog
 
 # coverage-guided loop pieces: instrumented driver + twin (linked with our
@@ -59,6 +59,27 @@ logbuf_guarded: | $(OUT)
 	@test -n "$(GUARD_H)" || { echo "usage: make logbuf_guarded GUARD_H=/abs/pf_guard.h"; exit 2; }
 	$(CC) $(CFLAGS) -DPLANT_2 -DPF_GUARD_H='"$(GUARD_H)"' -o $(OUT)/logbuf_rm_p2_guarded logbuf_rm/logbuf_rm.c
 
+# third demo driver (ring_rm): planted case #3 stores a wait threshold it can
+# never meet, so the driver goes silent; the clean twin refuses the value.
+RING = ring_rm/ring_rm.c ring_rm/ring_msg.h
+ring: $(OUT)/ring_rm_noasan $(OUT)/ring_rm_p3_noasan $(OUT)/ring_rm_cov $(OUT)/ring_rm_p3_cov
+
+$(OUT)/ring_rm_noasan: $(RING) | $(OUT)
+	$(CC) $(CFLAGS) -o $@ ring_rm/ring_rm.c
+
+$(OUT)/ring_rm_p3_noasan: $(RING) | $(OUT)
+	$(CC) $(CFLAGS) -DPLANT_3 -o $@ ring_rm/ring_rm.c
+
+$(OUT)/ring_rm_cov: $(RING) $(OUT)/cov_rt.o | $(OUT)
+	$(CC) $(CFLAGS) $(COV) -o $@ ring_rm/ring_rm.c $(OUT)/cov_rt.o
+
+$(OUT)/ring_rm_p3_cov: $(RING) $(OUT)/cov_rt.o | $(OUT)
+	$(CC) $(CFLAGS) $(COV) -DPLANT_3 -o $@ ring_rm/ring_rm.c $(OUT)/cov_rt.o
+
+ring_guarded: | $(OUT)
+	@test -n "$(GUARD_H)" || { echo "usage: make ring_guarded GUARD_H=/abs/pf_guard.h"; exit 2; }
+	$(CC) $(CFLAGS) -DPLANT_3 -DPF_GUARD_H='"$(GUARD_H)"' -o $(OUT)/ring_rm_p3_guarded ring_rm/ring_rm.c
+
 $(OUT):
 	mkdir -p $(OUT)
 
@@ -90,4 +111,5 @@ clean:
 	rm -f $(OUT)/sensor_rm $(OUT)/sensor_rm_noasan $(OUT)/sensor_rm_p1 $(OUT)/sensor_rm_p1_noasan $(OUT)/pf_send $(OUT)/rt_client $(OUT)/pf_watchdog
 	rm -f $(OUT)/sensor_rm_p1_guarded
 	rm -f $(OUT)/logbuf_rm_noasan $(OUT)/logbuf_rm_p2_noasan $(OUT)/logbuf_rm_cov $(OUT)/logbuf_rm_p2_cov $(OUT)/logbuf_rm_p2_guarded
+	rm -f $(OUT)/ring_rm_noasan $(OUT)/ring_rm_p3_noasan $(OUT)/ring_rm_cov $(OUT)/ring_rm_p3_cov $(OUT)/ring_rm_p3_guarded
 	rm -f $(OUT)/sensor_rm_cov $(OUT)/sensor_rm_p1_cov $(OUT)/pf_agent $(OUT)/cov_read $(OUT)/cov_rt.o

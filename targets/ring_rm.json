@@ -1,0 +1,20 @@
+{
+  "name": "ring_rm",
+  "header": "drivers/ring_rm/ring_msg.h",
+  "device_path": "/dev/ring",
+  "seeds": "drivers/ring_rm/seeds.json",
+  "dcmd_macros": {"config": "DCMD_RING_CONFIG", "read": "DCMD_RING_READ"},
+  "build": "make -C drivers cov && make -C drivers all && make -C drivers ring",
+  "instrument": true,
+  "driver_instrumented": "ring_rm_p3_cov",
+  "confirm_buggy": "ring_rm_p3_noasan",
+  "confirm_twin": "ring_rm_noasan",
+  "bystander_b": "ring_rm_noasan",
+  "guard": {"build": "make -C drivers ring_guarded GUARD_H={guard_h}", "binary": "ring_rm_p3_guarded"},
+  "contracts": [
+    {"format": "ring_config", "kind": "max", "field": "min_count",
+     "limit": 16, "limit_name": "RING_CAPACITY"}
+  ],
+  "watchdog": {"period_ms": 10, "deadline_ms": 20, "max_miss": 3},
+  "budget": {"period_us": 1000, "max_missed_per_message": 5}
+}

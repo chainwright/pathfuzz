@@ -21,6 +21,14 @@
  * any field label. Build: qcc ... -o pf_agent pf_agent.c   (NOT instrumented;
  * only the driver is instrumented and writes the shared map).
  *
+ * A driver that goes silent: a request the driver has received and does not
+ * answer keeps its sender REPLY-blocked whatever the sender's kernel timeout
+ * says (the resource-manager channel has _NTO_CHF_UNBLOCK; see
+ * docs/SILENT_DRIVER_2026-11-27.md), and open()/close() on such a driver block
+ * as well. The agent owns the driver, so a second thread watches every call
+ * into it: one that is still outstanding after STUCK_NS gets the driver
+ * killed, which releases the call. The sequence is then reported as a hang.
+ *
  * usage: pf_agent <driver> <path> <batch|-> [probe-dcmd-hex probe-hex [respawn_every]]
  *
  * respawn_every: force a fresh driver every N sequences (default 1). A planted
@@ -31,6 +39,7 @@
  */
 #include <errno.h>
 #include <fcntl.h>
+#include <pthread.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdint.h>
@@ -66,6 +75,31 @@ static uint64_t now_ns(void) {
     return (uint64_t)ts.tv_sec * 1000000000ull + ts.tv_nsec;
 }
 
+/* Every call into the driver is bracketed by call_begin()/call_end(). */
+#define STUCK_NS (800ull * 1000000ull)     /* past the 500 ms kernel timeout */
+static volatile uint64_t g_call_since;     /* 0 = no call into the driver in flight */
+static volatile int g_stuck;               /* the driver was killed to release a call */
+static volatile pid_t g_watch_pid = -1;    /* the driver the watcher may kill */
+
+static void call_begin(void) { g_call_since = now_ns(); }
+static void call_end(void)   { g_call_since = 0; }
+
+static void *stuck_watch(void *arg) {
+    (void)arg;
+    for (;;) {
+        struct timespec ts = { 0, 50000000L };
+        nanosleep(&ts, NULL);
+        uint64_t since = g_call_since;
+        pid_t pid = g_watch_pid;
+        if (since && pid > 0 && now_ns() - since > STUCK_NS) {
+            g_stuck = 1;
+            g_call_since = 0;              /* one kill per stuck call */
+            kill(pid, SIGKILL);
+        }
+    }
+    return NULL;
+}
+
 static int map_cov(void) {
     const char *name = getenv("PF_COV_SHM"); if (!name) name = "/pf_cov";
     for (int i = 0; i < 50 && cov_map == NULL; i++) {   /* wait for the driver to create it */
@@ -98,9 +132,22 @@ static unsigned cov_harvest(unsigned *total_out, unsigned *raw_out) {
     return neu;
 }
 
+static int dev_open(const char *path) {
+    call_begin();
+    int fd = open(path, O_RDWR);
+    call_end();
+    return fd;
+}
+
+static void dev_close(int fd) {
+    call_begin();
+    close(fd);
+    call_end();
+}
+
 static int dev_open_wait(const char *path, int tries) {
     for (int i = 0; i < tries; i++) {
-        int fd = open(path, O_RDWR);
+        int fd = dev_open(path);
         if (fd >= 0) return fd;
         usleep(50000);
     }
@@ -108,7 +155,7 @@ static int dev_open_wait(const char *path, int tries) {
 }
 
 static void close_slots(void) {
-    for (int i = 0; i < MAX_SLOTS; i++) { if (g_fd[i] >= 0) close(g_fd[i]); g_fd[i] = -1; }
+    for (int i = 0; i < MAX_SLOTS; i++) { if (g_fd[i] >= 0) dev_close(g_fd[i]); g_fd[i] = -1; }
 }
 
 static int spawn_driver(void) {
@@ -122,10 +169,12 @@ static int spawn_driver(void) {
     char *argv[] = { "on", "-ad", (char *)g_driver, (char *)g_path, NULL };
     int rc = posix_spawnp(&g_pid, "on", &fa, NULL, argv, environ);
     posix_spawn_file_actions_destroy(&fa);
-    if (rc != 0) { g_pid = -1; return -1; }
+    if (rc != 0) { g_pid = -1; g_watch_pid = -1; return -1; }
+    g_stuck = 0;
+    g_watch_pid = g_pid;
     int fd = dev_open_wait(g_path, 200);     /* up to ~10 s */
     if (fd < 0) return -1;
-    close(fd);
+    dev_close(fd);
     return 0;
 }
 
@@ -134,7 +183,7 @@ static int driver_alive(int *sig) {
     if (g_pid <= 0) return 0;
     int st; pid_t r = waitpid(g_pid, &st, WNOHANG);
     if (r == 0) return 1;
-    if (r == g_pid) { *sig = WIFSIGNALED(st) ? WTERMSIG(st) : 0; g_pid = -1; return 0; }
+    if (r == g_pid) { *sig = WIFSIGNALED(st) ? WTERMSIG(st) : 0; g_pid = -1; g_watch_pid = -1; return 0; }
     return 0;
 }
 
@@ -155,34 +204,44 @@ static void run_op(char *line) {
     if (k == 'O') {
         char path[256] = {0};
         if (sscanf(line, " O %d %255s", &slot, path) == 2) {
-            if (g_fd[slot] >= 0) close(g_fd[slot]);
-            g_fd[slot] = open(path[0] ? path : g_path, O_RDWR);
+            if (g_fd[slot] >= 0) dev_close(g_fd[slot]);
+            g_fd[slot] = dev_open(path[0] ? path : g_path);
         }
     } else if (k == 'C') {
-        if (g_fd[slot] >= 0) { close(g_fd[slot]); g_fd[slot] = -1; }
+        if (g_fd[slot] >= 0) { dev_close(g_fd[slot]); g_fd[slot] = -1; }
     } else if (k == 'D') {
         unsigned dcmd; char hex[MAX_LINE];
         if (sscanf(line, " D %d %x %s", &slot, &dcmd, hex) == 3) {
             int len = from_hex(hex, buf, sizeof(buf)); if (len < 0) return;
-            if (g_fd[slot] < 0) g_fd[slot] = open(g_path, O_RDWR);
+            if (g_fd[slot] < 0) g_fd[slot] = dev_open(g_path);
             if (g_fd[slot] >= 0) {
+                call_begin();
                 TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &to, NULL);
                 devctl(g_fd[slot], (int)dcmd, buf, len, NULL);
+                call_end();
             }
         }
     } else if (k == 'W') {
         unsigned off; char hex[MAX_LINE];
         if (sscanf(line, " W %d %u %s", &slot, &off, hex) == 3) {
             int len = from_hex(hex, buf, sizeof(buf)); if (len < 0) return;
-            if (g_fd[slot] < 0) g_fd[slot] = open(g_path, O_RDWR);
-            if (g_fd[slot] >= 0) { lseek(g_fd[slot], off, SEEK_SET); if (write(g_fd[slot], buf, len) < 0) {} }
+            if (g_fd[slot] < 0) g_fd[slot] = dev_open(g_path);
+            if (g_fd[slot] >= 0) {
+                call_begin();
+                lseek(g_fd[slot], off, SEEK_SET); if (write(g_fd[slot], buf, len) < 0) {}
+                call_end();
+            }
         }
     } else if (k == 'R') {
         unsigned nb, off;
         if (sscanf(line, " R %d %u %u", &slot, &nb, &off) == 3) {
             if (nb > sizeof(buf)) nb = sizeof(buf);
-            if (g_fd[slot] < 0) g_fd[slot] = open(g_path, O_RDWR);
-            if (g_fd[slot] >= 0) { lseek(g_fd[slot], off, SEEK_SET); if (read(g_fd[slot], buf, nb) < 0) {} }
+            if (g_fd[slot] < 0) g_fd[slot] = dev_open(g_path);
+            if (g_fd[slot] >= 0) {
+                call_begin();
+                lseek(g_fd[slot], off, SEEK_SET); if (read(g_fd[slot], buf, nb) < 0) {}
+                call_end();
+            }
         }
     }
 }
@@ -195,12 +254,16 @@ static const char *probe_verdict(void) {
     static unsigned char buf[MAX_LINE];
     int len = from_hex(g_probe_hex, buf, sizeof(buf));
     unsigned dcmd = (unsigned)strtoul(g_probe_dcmd_hex, NULL, 16);
-    int fd = open(g_path, O_RDWR);
+    int fd = dev_open(g_path);
+    if (g_stuck) return "hang";          /* the open itself was held by the driver */
     if (fd < 0) return "crash";          /* device gone: server died servicing the path */
     uint64_t to = 500000000ull;
+    call_begin();
     TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &to, NULL);
     int rc = devctl(fd, (int)dcmd, buf, len < 0 ? 0 : len, NULL);
-    close(fd);
+    call_end();
+    dev_close(fd);
+    if (g_stuck) return "hang";          /* received and never answered */
     if (rc == EOK) return "ok";
     if (rc == ETIMEDOUT) return "hang";
     /* ESRCH/EBADF/ENOTCONN/EFAULT: the server died while replying (e.g. a
@@ -221,6 +284,10 @@ int main(int argc, char **argv) {
     int respawn_every = (argc >= 7) ? atoi(argv[6]) : 1;
     for (int i = 0; i < MAX_SLOTS; i++) g_fd[i] = -1;
 
+    pthread_t watcher;
+    if (pthread_create(&watcher, NULL, stuck_watch, NULL) != 0) {
+        printf("AGENT_ERROR no watcher thread\n"); return 1;
+    }
     if (spawn_driver() != 0) { printf("AGENT_ERROR spawn/attach failed\n"); return 1; }
     /* Coverage map is optional: an instrumented driver creates it and we report
      * new/total edges; a non-instrumented driver has none, so we run without
@@ -241,11 +308,13 @@ int main(int argc, char **argv) {
         if (line[0] == '.' ) {                 /* end of one sequence */
             int sig = 0;
             const char *verdict;
-            if (!driver_alive(&sig)) verdict = "crash";
+            if (g_stuck) verdict = "hang";          /* an op of the sequence was held */
+            else if (!driver_alive(&sig)) verdict = "crash";
             else {
                 verdict = probe_verdict();         /* may trip a deferred fault */
                 if (!driver_alive(&sig) && strcmp(verdict, "hang") != 0) verdict = "crash";
             }
+            int was_stuck = g_stuck;
             unsigned raw = 0;
             unsigned neu = cov_harvest(&total, &raw);
             if (!strcmp(verdict, "crash"))
@@ -255,7 +324,7 @@ int main(int argc, char **argv) {
             fflush(stdout);
             close_slots();                         /* fresh connections per sequence */
             idx++;
-            int need_fresh = !strcmp(verdict, "crash")
+            int need_fresh = !strcmp(verdict, "crash") || was_stuck
                 || (respawn_every > 0 && idx % respawn_every == 0);
             if (need_fresh) {
                 if (g_pid > 0) { kill(g_pid, SIGKILL); waitpid(g_pid, NULL, 0); g_pid = -1; }

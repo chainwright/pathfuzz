@@ -1,0 +1,7 @@
+{
+  "_comment": "One valid message per format. 'dcmd' names a pf_dcmd_<name> expression (targets/ring_rm.json, dcmd_macros). The read message is the probe the bystander and the watchdog send.",
+  "ring_config": {"dcmd": "config",
+                  "values": {"type": 21059, "version": 1, "min_count": 4, "zero": 0, "flags": 0}},
+  "ring_read":   {"dcmd": "read", "probe": true,
+                  "values": {"level": 0, "last_seq": 0, "reserved": 0, "flags": 0}}
+}
