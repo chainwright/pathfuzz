@@ -630,13 +630,7 @@ def describe_target(spec, out=print) -> None:
     if cfg.header:
         try:
             from .campaign import Generator
-            import re
-            from .extractor import extract_formats
-            with open(cfg.header, encoding="utf-8") as fh:
-                text = fh.read()
-            # host-only view: drop preprocessor lines (the live run uses qcc -E)
-            text = re.sub(r"^[ \t]*#(?:[^\n]*\\\n)*[^\n]*$", "", text, flags=re.M)
-            formats = extract_formats(text)
+            formats = extract_from_file(cfg.header, host_view=True)
             lays, skipped = layouts_for(formats, dict(cfg.roles))
             for line in skipped:
                 out("  " + line)

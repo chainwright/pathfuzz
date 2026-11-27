@@ -20,7 +20,7 @@ from .extractor import extract_from_file
 
 
 def _cmd_extract(args: argparse.Namespace) -> int:
-    formats = extract_from_file(args.header, add_prelude=not args.no_prelude)
+    formats = extract_from_file(args.header, add_prelude=not args.no_prelude, host_view=True)
     if args.json:
         print(json.dumps([f.as_dict() for f in formats], indent=2))
         return 0
@@ -61,7 +61,7 @@ def _dry_run_candidates(header: str, seeds_path: str | None) -> int:
     from .campaign import Generator
     from .layout import layouts_for
 
-    formats = extract_from_file(header)
+    formats = extract_from_file(header, host_view=True)
     seeds = {}
     if seeds_path:
         raw = {k: v for k, v in json.load(open(seeds_path)).items()
@@ -165,7 +165,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="cmd", required=True)
 
     e = sub.add_parser("extract", help="extract message formats from a header")
-    e.add_argument("header", help="a PREPROCESSED C header (qcc -E output)")
+    e.add_argument("header", help="a C header: preprocessed (qcc -E output), or as written "
+                                  "(then its #include / #define lines are skipped)")
     e.add_argument("--json", action="store_true", help="emit JSON")
     e.add_argument("--no-prelude", action="store_true",
                    help="do not prepend the fixed-width typedef prelude")

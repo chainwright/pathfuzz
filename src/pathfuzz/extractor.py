@@ -463,7 +463,22 @@ def unlabelled_scalars(formats: list[MessageFormat]) -> list[str]:
     return out
 
 
+_PP_LINE = re.compile(r"^[ \t]*#(?:[^\n]*\\\n)*[^\n]*$", re.M)
+
+
 def extract_from_file(path: str, add_prelude: bool = True,
-                      only_file: Optional[str] = None) -> list[MessageFormat]:
+                      only_file: Optional[str] = None,
+                      host_view: bool = False) -> list[MessageFormat]:
+    """Formats of a header file. `host_view=True` is for looking at a header
+    on a machine without the SDK: if it is not preprocessed, its preprocessor
+    lines (`#include`, `#define`, `#if`) are dropped and the structs are read
+    as written. Macros are then not expanded, so the live run never uses it:
+    there the header goes through `qcc -E` and the layout is checked by qcc."""
     with open(path, "r", encoding="utf-8") as fh:
-        return extract_formats(fh.read(), add_prelude=add_prelude, only_file=only_file)
+        text = fh.read()
+    try:
+        return extract_formats(text, add_prelude=add_prelude, only_file=only_file)
+    except Exception:
+        if not host_view:
+            raise
+        return extract_formats(_PP_LINE.sub("", strip_comments(text)), add_prelude=add_prelude)

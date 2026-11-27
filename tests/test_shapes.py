@@ -168,6 +168,26 @@ class RoleOverride(unittest.TestCase):
         self.assertIn('"roles"', out)
 
 
+class HostView(unittest.TestCase):
+    def test_the_real_demo_header_can_be_listed_without_the_sdk(self):
+        import contextlib
+        import io
+        from pathfuzz import cli
+        repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = cli.main(["extract", os.path.join(repo, "drivers", "sensor_rm", "sensor_msg.h")])
+        self.assertEqual(rc, 0)
+        self.assertIn("message sensor_config", buf.getvalue())
+        self.assertIn("length", buf.getvalue())
+
+    def test_the_live_path_never_uses_the_host_view(self):
+        from pathfuzz.extractor import extract_from_file
+        repo = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        with self.assertRaises(Exception):
+            extract_from_file(os.path.join(repo, "drivers", "sensor_rm", "sensor_msg.h"))
+
+
 class HeadersNotWrittenForTheTool(unittest.TestCase):
     PRE = '''# 1 "/sdk/usr/include/sys/types.h" 1
 typedef unsigned int _Uint32t;
