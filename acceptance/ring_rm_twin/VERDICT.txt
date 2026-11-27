@@ -1,0 +1,8 @@
+ACCEPT
+
+target: ring_rm_twin
+budget: 5 missed 1 ms deadlines per message (QEMU TCG, emulated)
+
+- 0 findings in 300 executed inputs, and every priced message kept the 1 kHz bystander inside the budget of 5 missed deadlines. This bounds the run; it is not a proof of absence.
+
+This is a test record against a stated budget, not a certificate.

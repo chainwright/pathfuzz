@@ -1,0 +1,26 @@
+{
+  "tool_at_run": {
+    "commit": "3d9912fe0887f52cf5cc8860cf4cd6bce2e99019",
+    "dirty": false,
+    "dirty_scope": "src drivers build targets"
+  },
+  "supervisor": {
+    "kind": "pf_watchdog",
+    "period_ms": 10,
+    "deadline_ms": 20,
+    "max_miss": 3
+  },
+  "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64",
+  "toolchain": "12.2.0,gcc_ntox86_64\t(default) | ntox86_64-gcc (QNX8.0.0-rfe1c11236e8a392fdc575fe111bbc8aa4f10d82b-500) 12.2.0",
+  "image": {
+    "ifs.bin": "422e49f08132745ce2639bc8112e6b28e72500af043cf7a12bb728e0dce46f16"
+  },
+  "binaries": {
+    "pf_agent": "811b58c6c3a97587d30676c65426f30376f8b9b24072cfc05758b8378ed14640",
+    "pf_send": "a82f9fa7a5b7388ef17f2b77243ee144eea5617433f599d7f3b9fc2a63dd758d",
+    "pf_watchdog": "bdcde05088c3c35ae8d809d3ebbdbb9d26f82a613d77b2e1992e584ff7862977",
+    "ring_rm_cov": "5b25747af45360587dea39774eeb4feefc8f0ca0a94f5bfb395388eea33a538c",
+    "ring_rm_noasan": "8c4750208c8257daa320692390ce8a5e74069ae649e39fc9ef1a564c12c39d22",
+    "rt_client": "328e67fdeedb445158f2402e6b01caf5ea7ff3c7fa3608a7792905913413cb4d"
+  }
+}

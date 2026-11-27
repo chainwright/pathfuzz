@@ -71,9 +71,15 @@ A client cannot free itself, so the harness clients no longer rely on doing so.
 
 One counting rule changed with this. A request that fails after being
 outstanding for more than one period is now charged for every period it
-covered. Before, it counted as one miss and the loop ran its backlog late. No
-committed run of `sensor_rm` or `logbuf_rm` contains such a request, because
-those drivers fail fast; their numbers were not re-measured.
+covered. Before, it counted as one miss and the loop ran its backlog late. The
+packs of `sensor_rm` and `logbuf_rm` were measured before this change and were
+not re-measured; the last section compares the two meters on one of them.
+
+A first version of the rule compared against the nominal tick time instead of
+the request's own latency. Under emulation the loop often wakes late, so that
+version also skipped periods after fast failures and overstated a trial run of
+`sensor_rm` (50 missed, 47 to 53, three runs). It was corrected before any
+recorded run.
 
 Not changed: the standalone reproducer `.c` files send their one message with a
 plain timeout. For this finding that message gets a normal reply. A reproducer
@@ -83,27 +89,26 @@ killed.
 ## Self-check
 
 `build/silent_selfcheck.sh` rebuilds the week-3 `rt_client` from git history
-(commit `c2c37a1`) and runs both clients against the silent driver. Each run is
-2 s with the message at 0.5 s.
-
-Run at 2026-11-27T05:57:41Z, complete output:
+(commit `c2c37a1`) and runs both clients against the silent driver, with the
+minimised message of the committed finding (`acceptance/ring_rm/`). Each run is
+2 s with the message at 0.5 s. Run at 2026-11-27T06:10:32Z, complete output:
 
 ```
 $ build/silent_selfcheck.sh
-OLD_SEND={"result":"ok","errno":0,"ret_val":0,"bytes":16,"elapsed_us":195,"t0_ns":…}
+OLD_SEND={"result":"ok","errno":0,"ret_val":0,"bytes":16,"elapsed_us":149,"t0_ns":…}
 OLD_ALIVE_2S_AFTER_END=1
 OLD_STATE=REPLY 
 OLD_RESULT_BYTES=0
 OLD_SURVIVES_SIGKILL=1
 OLD_GONE_AFTER_DRIVER_KILL=1
 NEW_ALIVE_HALF_S_AFTER_END=0
-NEW_RT={"ticks":2000,"ok":522,"failed":1478,"missed_deadlines":1478,"late_wakeups":215,"max_block_us":1476191,"mean_ok_latency_us":98,"outages":1,"max_outage_ms":1476.192,"outage_open_at_end":true,"first_fail_at_ms":523.808,"last_errno":260,"reopens":0,"elapsed_ms":2000.000,"period_us":1000,"deadline_us":1000,"blocked_ticks":1477,"blocked_at_end":true}
+NEW_RT={"ticks":2000,"ok":525,"failed":1475,"missed_deadlines":1475,"late_wakeups":294,"max_block_us":1472990,"mean_ok_latency_us":143,"outages":1,"max_outage_ms":1472.991,"outage_open_at_end":true,"first_fail_at_ms":527.009,"last_errno":260,"reopens":0,"elapsed_ms":2000.000,"period_us":1000,"deadline_us":1000,"blocked_ticks":1474,"blocked_at_end":true}
 NEW_LEFT_BEFORE_DRIVER_KILL=REPLY 
 NEW_LEFT_AFTER_DRIVER_KILL=0
-WD_SEND={"result":"ok","errno":0,"ret_val":0,"bytes":16,"elapsed_us":392,"t0_ns":…}
-WD_RT={"ticks":2000,"ok":1895,"failed":105,"missed_deadlines":109,"late_wakeups":1224,"max_block_us":92772,"mean_ok_latency_us":153,"outages":1,"max_outage_ms":106.400,"outage_open_at_end":false,"first_fail_at_ms":531.984,"last_errno":2,"reopens":9,"elapsed_ms":2000.244,"period_us":1000,"deadline_us":1000,"blocked_ticks":96,"blocked_at_end":false}
+WD_SEND={"result":"ok","errno":0,"ret_val":0,"bytes":16,"elapsed_us":260,"t0_ns":…}
+WD_RT={"ticks":2000,"ok":1888,"failed":112,"missed_deadlines":114,"late_wakeups":757,"max_block_us":101218,"mean_ok_latency_us":159,"outages":1,"max_outage_ms":113.296,"outage_open_at_end":false,"first_fail_at_ms":516.278,"last_errno":2,"reopens":10,"elapsed_ms":2000.978,"period_us":1000,"deadline_us":1000,"blocked_ticks":102,"blocked_at_end":false}
 PROBE_RC=20
-PROBE={"result":"timeout","errno":260,"ret_val":0,"bytes":16,"elapsed_us":652789,"t0_ns":…,"blocked":true,"blocked_in":"request"}
+PROBE={"result":"timeout","errno":260,"ret_val":0,"bytes":16,"elapsed_us":652275,"t0_ns":…,"blocked":true,"blocked_in":"request"}
 PROBE_LEFT=REPLY 
 PROBE_LEFT_AFTER_DRIVER_KILL=0
 PASS the message itself gets a normal reply -- ok
@@ -112,20 +117,47 @@ PASS its thread is REPLY-blocked on the driver -- REPLY
 PASS SIGKILL does not remove it while the driver is silent -- 1
 PASS it is gone once the driver is killed -- 1
 PASS current rt_client finishes on time with a result -- alive 0.5 s after the end=0, elapsed 2000.0 ms
-PASS it counts the missed deadlines and reports the request as still blocked -- missed 1478 of 2000, blocked_ticks 1477, ok 522
+PASS it counts the missed deadlines and reports the request as still blocked -- missed 1475 of 2000, blocked_ticks 1474, ok 525
 PASS the blocked child process is gone once the driver is killed -- before: REPLY after: 0
-      +25.09 ms  miss n=1 rc=260
-      +58.08 ms  miss n=2 rc=260
-      +90.78 ms  miss n=3 rc=260
-      +92.38 ms  hang_detected misses=3 blocked=0
-      +92.49 ms  kill pid=4915222
-      +95.24 ms  exit pid=4915222 status=137 cause=watchdog
-     +100.40 ms  spawn pid=4943894
-     +106.69 ms  up 
-PASS under the watchdog the silent driver is killed and restarted once -- declared stuck 92.382 ms after the message, answering again after 106.691 ms
-PASS the same client counts the misses and is answered again -- missed 109, outage 106.4 ms, blocked_ticks 96, ok 1895
-PASS pf_send as the probe returns and reports the blocked request -- rc=20 result=timeout after 652.8 ms
+      +31.93 ms  miss n=1 rc=260
+      +66.22 ms  miss n=2 rc=260
+      +99.92 ms  miss n=3 rc=260
+     +100.30 ms  hang_detected misses=3 blocked=0
+     +100.44 ms  kill pid=67219478
+     +102.73 ms  exit pid=67219478 status=137 cause=watchdog
+     +107.77 ms  spawn pid=67248150
+     +113.36 ms  up 
+PASS under the watchdog the silent driver is killed and restarted once -- declared stuck 100.299 ms after the message, answering again after 113.362 ms
+PASS the same client counts the misses and is answered again -- missed 114, outage 113.296 ms, blocked_ticks 102, ok 1888
+PASS pf_send as the probe returns and reports the blocked request -- rc=20 result=timeout after 652.3 ms
 PASS its blocked child is gone once the driver is killed -- before: REPLY after: 0
 silent_selfcheck: all checks passed
 exit=0
 ```
+
+## Does the new meter move the earlier numbers?
+
+The packs of `sensor_rm` and `logbuf_rm` were measured with the week-3 meter
+and were not re-measured. `build/meter_ab.sh` runs both meters on the same
+guest in alternating order: a quiet driver, and the committed "stops serving"
+message of `sensor_rm`, each under the watchdog, 10 runs per cell. Run at
+2026-11-27T06:11:11Z:
+
+```
+$ build/meter_ab.sh 10
+quiet week-3 meter  runs 10  missed [2, 3, 4, 4, 0, 1, 3, 2, 3, 2]  median 2.5 (range 0-4)  outage ms median 0  mean latency us median 169  blocked_ticks median n/a
+quiet current meter runs 10  missed [0, 2, 3, 2, 7, 1, 1, 6, 4, 0]  median 2 (range 0-7)  outage ms median 0  mean latency us median 173  blocked_ticks median 0
+stops week-3 meter  runs 10  missed [50, 48, 41, 41, 63, 43, 51, 45, 39, 37]  median 44 (range 37-63)  outage ms median 42.935  mean latency us median 157  blocked_ticks median n/a
+stops current meter runs 10  missed [46, 39, 48, 41, 44, 46, 43, 48, 44, 47]  median 45 (range 39-48)  outage ms median 44.322  mean latency us median 165.5  blocked_ticks median 0
+```
+
+Read plainly: the medians differ by half a missed deadline when quiet and by
+one with the message, well inside the spread of either meter, and the new rule
+charged no extra period (`blocked_ticks` 0) because that driver fails fast.
+Both meters put the "stops serving" message at 44 to 45 missed deadlines in
+this session; the committed pack, measured the day before, has 39.5 (36–49).
+That difference is between sessions, not between meters.
+
+Not checked: `logbuf_rm` and the "driver exits" finding with both meters side
+by side. A request that is in flight when a driver dies can take longer than
+one period to fail, and the new rule would then add the periods it covered.

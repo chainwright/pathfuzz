@@ -302,6 +302,53 @@ class SelfCheckTests(unittest.TestCase):
         self.assertEqual([ln for ln in lines if ln.startswith("FAIL ")], [])
         self.assertIn("silent_selfcheck: all checks passed", doc)
 
+    def test_meter_comparison_is_recorded_with_both_meters_and_both_conditions(self):
+        self.assertIn("c2c37a1:drivers/common/rt_client.c",
+                      read(os.path.join(REPO, "build", "meter_ab.sh")))
+        doc = read(os.path.join(REPO, "docs", "SILENT_DRIVER_2026-11-27.md"))
+        for cond in ("quiet", "stops"):
+            for meter in ("week-3 meter", "current meter"):
+                self.assertRegex(doc, r"(?m)^%s +%s +runs 10 " % (cond, meter))
+
+
+class CommittedPackTests(unittest.TestCase):
+    def rec(self, name):
+        with open(os.path.join(REPO, "acceptance", name, "record.json")) as fh:
+            return json.load(fh)
+
+    def test_planted_build_is_rejected_with_one_silent_finding(self):
+        r = self.rec("ring_rm")
+        self.assertEqual((r["verdict"], r["exit_code"]), ("REJECT", 1))
+        self.assertFalse(r["tool"]["dirty"])
+        self.assertEqual([f["verdict"] for f in r["findings"]], ["hang"])
+        f = r["findings"][0]
+        self.assertEqual(f["replay_on_target"], ["hang"] * 3)
+        self.assertEqual(f["replay_on_clean_twin"], ["ok"] * 3)
+        rows = {x["message"]: x for x in r["bystander_table"]}
+        wd, ref = rows["finding 1 (hang)"], rows["finding 1 (hang), no watchdog"]
+        self.assertEqual(wd["runs"], 10)
+        self.assertEqual(wd["recovery"]["runs_restarted"], 10)
+        self.assertEqual(wd["blocked"]["runs_with_blocked_request"], 10)
+        self.assertEqual(wd["blocked"]["blocked_at_end_runs"], 0)
+        self.assertEqual(ref["blocked"]["blocked_at_end_runs"], 10)
+        self.assertEqual(ref["outage_open_at_end_runs"], 10)
+        self.assertTrue(r["fix_proof"][0]["proved"])
+        self.assertIn("did not answer it", " ".join(r["limits"]))
+
+    def test_message_in_the_pack_breaks_the_named_limit(self):
+        from pathfuzz import harden
+        f = self.rec("ring_rm")["findings"][0]
+        v = harden.bound_violations(layouts()["ring_config"], bytes.fromhex(f["minimised_hex"]),
+                                    [CONTRACT])
+        self.assertEqual(len(v), 1)
+        self.assertGreater(v[0]["value"], 16)
+
+    def test_clean_twin_is_accepted_with_no_finding(self):
+        r = self.rec("ring_rm_twin")
+        self.assertEqual((r["verdict"], r["exit_code"]), ("ACCEPT", 0))
+        self.assertEqual(r["findings"], [])
+        self.assertEqual(r["campaign"]["meta"]["raw_findings"], 0)
+
 
 class CostSummaryTests(unittest.TestCase):
     def rt(self, missed, blocked_ticks=None, at_end=None):

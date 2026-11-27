@@ -1,0 +1,193 @@
+{
+  "meta": {
+    "started_utc": "20261127-060850Z",
+    "label": "QEMU TCG, emulated",
+    "target": "ring_rm_twin",
+    "mode": "coverage-guided",
+    "execs": 300,
+    "elapsed_s": 17.5,
+    "execs_per_s": 17.1,
+    "edges_covered": 31,
+    "corpus": 9,
+    "ops_by_kind": {
+      "devctl": 324,
+      "io_read": 5,
+      "io_write": 7,
+      "close": 4
+    },
+    "rt_cost_runs": 10,
+    "core_dumper": "stopped (system dumper is not running during the campaign or the bystander measurements)",
+    "supervisor": {
+      "kind": "pf_watchdog",
+      "setting": "10:20:3"
+    },
+    "raw_findings": 0,
+    "reproduced_findings": 0,
+    "distinct_defects": 0
+  },
+  "coverage": {
+    "curve_exec_edges": [
+      [
+        1,
+        21
+      ],
+      [
+        2,
+        24
+      ],
+      [
+        5,
+        25
+      ],
+      [
+        6,
+        26
+      ],
+      [
+        9,
+        27
+      ],
+      [
+        10,
+        28
+      ],
+      [
+        11,
+        29
+      ],
+      [
+        12,
+        30
+      ],
+      [
+        44,
+        31
+      ]
+    ]
+  },
+  "targets": {
+    "ring_rm_noasan": {
+      "sent": 300,
+      "findings": 0,
+      "crash": 0,
+      "hang": 0,
+      "timeout": 0,
+      "with_reproducer": 0
+    }
+  },
+  "negative_controls": {
+    "clean twin: 0 findings in confirm": true
+  },
+  "findings": [],
+  "valid_message_costs": [
+    {
+      "name": "ring_config",
+      "dcmd": "0x80100571",
+      "rt_cost": {
+        "runs": 10,
+        "missed_deadlines": "0-6",
+        "failed_requests": "0",
+        "max_block_us": "840-3686",
+        "max_outage_ms": "0.0",
+        "driver_exits": [],
+        "stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 2.5,
+            "min": 0,
+            "max": 6
+          },
+          "failed": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 1819.5,
+            "min": 840,
+            "max": 3686
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1486.5,
+            "min": 1158,
+            "max": 1857
+          }
+        },
+        "outage_open_at_end_runs": 0,
+        "blocked": {
+          "ticks": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "runs_with_blocked_request": 0,
+          "blocked_at_end_runs": 0
+        },
+        "recovery": {
+          "runs": 10,
+          "runs_restarted": 0,
+          "runs_still_out_at_end": 0,
+          "cause": [],
+          "heartbeat_errnos": [
+            9
+          ],
+          "detect_ms": null,
+          "restart_ms": null,
+          "restore_ms": null,
+          "false_alarms_before_message": 0,
+          "baseline_restarts": 0,
+          "config": {
+            "path": "/dev/pf_sensor",
+            "period_ms": 10,
+            "deadline_ms": 20,
+            "max_miss": 3
+          }
+        },
+        "baseline_missed_deadlines": "1-5",
+        "baseline_stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 2,
+            "min": 1,
+            "max": 5
+          },
+          "failed": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 1592,
+            "min": 1016,
+            "max": 4693
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1524.5,
+            "min": 1157,
+            "max": 1902
+          }
+        },
+        "excess_missed_median": 0.5
+      }
+    }
+  ]
+}
