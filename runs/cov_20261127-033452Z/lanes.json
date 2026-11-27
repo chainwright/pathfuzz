@@ -1,0 +1,60 @@
+{
+  "label": "QEMU TCG, emulated",
+  "panels": [
+    {
+      "tag": "valid",
+      "title": "Valid message (sensor_config) \u2014 build as delivered",
+      "caption": "A valid message is delivered at the dashed line.",
+      "event_ns": 2108241731039,
+      "send": {
+        "result": "ok",
+        "errno": 0,
+        "ret_val": 0,
+        "bytes": 80,
+        "elapsed_us": 60,
+        "t0_ns": 2108241731039
+      },
+      "driver_exits": [],
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_valid_A.log",
+          "summary": {
+            "ok": 2998,
+            "late": 2,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 2,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 2,
+            "late_wakeups": 1238
+          }
+        },
+        {
+          "name": "B",
+          "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
+          "log": "ticks_valid_B.log",
+          "summary": {
+            "ok": 2999,
+            "late": 1,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 1,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 1,
+            "late_wakeups": 1238
+          }
+        }
+      ]
+    }
+  ]
+}
