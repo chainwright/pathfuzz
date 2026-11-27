@@ -1,0 +1,6 @@
+{
+  "_comment": "The target has no message header and no devctl interface: it is driven by read and write of one 8-byte value. Seeds are op sequences (wire form of src/pathfuzz/sequence.py). The probe is one valid write.",
+  "write": {"probe": true, "ops": ["W 0 0 0100000000000000"]},
+  "write_read": {"ops": ["W 0 0 0200000000000000", "R 0 8 0"]},
+  "open_close": {"ops": ["O 0 /dev/eventfd", "C 0"]}
+}

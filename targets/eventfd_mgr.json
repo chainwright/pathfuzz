@@ -1,0 +1,22 @@
+{
+  "name": "eventfd_mgr",
+  "origin": "third-party",
+  "licence": "Apache-2.0",
+  "upstream": {
+    "url": "https://gitlab.com/qnx/projects/shim-demo",
+    "commit": "5be2cd24780f51a83de24b0036bc875a73ffab2e",
+    "file": "eventfd-mgr.c",
+    "sha256": "96acb0f8c2c0ea00761f9d0dfea7c15ac1b98fc098e1959b8bc4bb45a486a5ca",
+    "fetch": "build/fetch_third_party.sh eventfd_mgr",
+    "modified": false
+  },
+  "device_path": "/dev/eventfd",
+  "seeds": "targets/eventfd_mgr.seeds.json",
+  "build": "cd build/out/third_party/shim-demo && qcc -Vgcc_ntox86_64 -Ieventfd-shim/public eventfd-mgr.c -o ../eventfd-mgr",
+  "instrument": false,
+  "launch": "./eventfd-mgr",
+  "push": ["build/out/third_party/eventfd-mgr"],
+  "watchdog": {"period_ms": 10, "deadline_ms": 20, "max_miss": 3},
+  "budget": {"period_us": 1000, "max_missed_per_message": 5},
+  "private_findings": true
+}
