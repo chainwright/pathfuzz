@@ -1,0 +1,359 @@
+{
+  "meta": {
+    "started_utc": "20261127-044748Z",
+    "label": "QEMU TCG, emulated",
+    "target": "logbuf_rm",
+    "mode": "coverage-guided",
+    "execs": 300,
+    "elapsed_s": 19.0,
+    "execs_per_s": 15.8,
+    "edges_covered": 30,
+    "corpus": 8,
+    "ops_by_kind": {
+      "devctl": 327,
+      "io_write": 6,
+      "io_read": 2,
+      "close": 3
+    },
+    "rt_cost_runs": 10,
+    "core_dumper": "stopped (system dumper is not running during the campaign or the bystander measurements)",
+    "supervisor": {
+      "kind": "pf_watchdog",
+      "setting": "10:20:3"
+    },
+    "raw_findings": 1,
+    "reproduced_findings": 1,
+    "distinct_defects": 1
+  },
+  "coverage": {
+    "curve_exec_edges": [
+      [
+        1,
+        23
+      ],
+      [
+        3,
+        24
+      ],
+      [
+        5,
+        25
+      ],
+      [
+        9,
+        26
+      ],
+      [
+        23,
+        27
+      ],
+      [
+        70,
+        28
+      ],
+      [
+        102,
+        29
+      ],
+      [
+        177,
+        30
+      ]
+    ]
+  },
+  "targets": {
+    "logbuf_rm_p2_noasan": {
+      "sent": 300,
+      "findings": 1,
+      "crash": 1,
+      "hang": 0,
+      "timeout": 0,
+      "with_reproducer": 1
+    },
+    "logbuf_rm_noasan": {
+      "sent": 300,
+      "findings": 0,
+      "crash": 0,
+      "hang": 0,
+      "timeout": 0,
+      "with_reproducer": 0
+    }
+  },
+  "negative_controls": {
+    "clean twin: 0 findings in confirm": true
+  },
+  "findings": [
+    {
+      "target": "logbuf_rm_p2_noasan",
+      "format_name": "logbuf_put",
+      "mutation": "coverage-guided finding (truncated 48->20 bytes)",
+      "verdict": "crash",
+      "orig_bytes": 48,
+      "min_bytes": 20,
+      "min_hex": "4c500100ffffffff040000000000000001020304",
+      "dcmd": "0x80300561",
+      "reproducer": "runs/cov_20261127-044748Z/repro_1.c",
+      "replay_target": [
+        "crash",
+        "crash",
+        "crash"
+      ],
+      "replay_twin": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "rt_cost": {
+        "runs": 10,
+        "missed_deadlines": "13-22",
+        "failed_requests": "9-16",
+        "max_block_us": "1333-12655",
+        "max_outage_ms": "11.234-25.271",
+        "driver_exits": [
+          "exit=139"
+        ],
+        "stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 15.5,
+            "min": 13,
+            "max": 22
+          },
+          "failed": {
+            "n": 10,
+            "median": 11.5,
+            "min": 9,
+            "max": 16
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 2673.5,
+            "min": 1333,
+            "max": 12655
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 14.395,
+            "min": 11.234,
+            "max": 25.271
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1674.5,
+            "min": 1280,
+            "max": 1957
+          }
+        },
+        "outage_open_at_end_runs": 0,
+        "recovery": {
+          "runs": 10,
+          "runs_restarted": 10,
+          "runs_still_out_at_end": 0,
+          "cause": [
+            "exit"
+          ],
+          "heartbeat_errnos": [
+            9
+          ],
+          "detect_ms": null,
+          "restart_ms": {
+            "n": 10,
+            "median": 14.73,
+            "min": 12.492,
+            "max": 23.921
+          },
+          "restore_ms": {
+            "n": 10,
+            "median": 16.751,
+            "min": 13.781,
+            "max": 25.87
+          },
+          "false_alarms_before_message": 0,
+          "baseline_restarts": 0,
+          "config": {
+            "path": "/dev/pf_sensor",
+            "period_ms": 10,
+            "deadline_ms": 20,
+            "max_miss": 3
+          }
+        },
+        "baseline_missed_deadlines": "0-11",
+        "baseline_stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 5.5,
+            "min": 0,
+            "max": 11
+          },
+          "failed": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 1659.5,
+            "min": 961,
+            "max": 7977
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1649,
+            "min": 1253,
+            "max": 1939
+          }
+        },
+        "excess_missed_median": 10
+      },
+      "backtrace": [
+        "#0 0x0000001210eddbaa in do_put (msg=0x2e4aa929e8 <__main_arena+2664>, ctp=0x2e4aa92940 <__main_arena+2496>) at logbuf_rm/logbuf_rm.c:76",
+        "#1 logbuf_devctl (ctp=0x2e4aa92940 <__main_arena+2496>, msg=0x2e4aa929e8 <__main_arena+2664>, ocb=<optimized out>) at logbuf_rm/logbuf_rm.c:116",
+        "#2 0x0000002e4aa43217 in _resmgr_invoke_handler (ctp=ctp@entry=0x2e4aa92940 <__main_arena+2496>, msg=msg@entry=0x2e4aa929e8 <__main_arena+2664>, bindp=bindp@entry=0x2e4aa932d0 <__main_arena+4944>, func=0x1210eddae1 <logbuf_devctl>, locked=locked@entry=0x5229fc6ab4) at libc/resmgr/_resmgr_io_handler.c:68",
+        "#3 0x0000002e4aa4346c in _resmgr_io_handler (ctp=ctp@entry=0x2e4aa92940 <__main_arena+2496>, msg=msg@entry=0x2e4aa929e8 <__main_arena+2664>, bindp=bindp@entry=0x2e4aa932d0 <__main_arena+4944>) at libc/resmgr/_resmgr_io_handler.c:308",
+        "#4 0x0000002e4aa43008 in _resmgr_handler (ctp=0x2e4aa92940 <__main_arena+2496>) at libc/resmgr/_resmgr_handler.c:198",
+        "#5 0x0000002e4aa2b489 in _resmgr_msg_handler (ctp=<optimized out>, code=<optimized out>, flags=<optimized out>, handle=<optimized out>) at libc/dispatch/resmgr.c:311",
+        "#6 0x0000001210eddde3 in main (argc=<optimized out>, argv=<optimized out>) at logbuf_rm/logbuf_rm.c:152"
+      ],
+      "source": {
+        "file": "logbuf_rm/logbuf_rm.c",
+        "line": 76,
+        "function": "do_put",
+        "excerpt": [
+          [
+            74,
+            "    uint32_t end = put->offset + put->nbytes;",
+            false
+          ],
+          [
+            75,
+            "#endif",
+            false
+          ],
+          [
+            76,
+            "    memcpy(store + put->offset, put->data, put->nbytes);",
+            true
+          ],
+          [
+            77,
+            "    if (end > dev.used)",
+            false
+          ],
+          [
+            78,
+            "        dev.used = end;",
+            false
+          ]
+        ]
+      }
+    }
+  ],
+  "valid_message_costs": [
+    {
+      "name": "logbuf_put",
+      "dcmd": "0x80300561",
+      "rt_cost": {
+        "runs": 10,
+        "missed_deadlines": "1-5",
+        "failed_requests": "0",
+        "max_block_us": "1129-2708",
+        "max_outage_ms": "0.0",
+        "driver_exits": [],
+        "stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 2.5,
+            "min": 1,
+            "max": 5
+          },
+          "failed": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 1604.5,
+            "min": 1129,
+            "max": 2708
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1760,
+            "min": 1366,
+            "max": 1934
+          }
+        },
+        "outage_open_at_end_runs": 0,
+        "recovery": {
+          "runs": 10,
+          "runs_restarted": 0,
+          "runs_still_out_at_end": 0,
+          "cause": [],
+          "heartbeat_errnos": [
+            9
+          ],
+          "detect_ms": null,
+          "restart_ms": null,
+          "restore_ms": null,
+          "false_alarms_before_message": 0,
+          "baseline_restarts": 0,
+          "config": {
+            "path": "/dev/pf_sensor",
+            "period_ms": 10,
+            "deadline_ms": 20,
+            "max_miss": 3
+          }
+        },
+        "baseline_missed_deadlines": "0-8",
+        "baseline_stats": {
+          "missed_deadlines": {
+            "n": 10,
+            "median": 2,
+            "min": 0,
+            "max": 8
+          },
+          "failed": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "max_block_us": {
+            "n": 10,
+            "median": 1496,
+            "min": 789,
+            "max": 7280
+          },
+          "max_outage_ms": {
+            "n": 10,
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "late_wakeups": {
+            "n": 10,
+            "median": 1655,
+            "min": 1232,
+            "max": 1949
+          }
+        },
+        "excess_missed_median": 0.5
+      }
+    }
+  ]
+}

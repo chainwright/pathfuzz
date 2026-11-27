@@ -4,8 +4,8 @@ target: sensor_rm
 budget: 5 missed 1 ms deadlines per message (QEMU TCG, emulated)
 
 - 2 message(s) made the driver exit or stop answering (build as delivered, 300 executed inputs).
-- finding 1 (hang): bystander median excess 1967 missed deadlines is over the budget of 5.
-- finding 2 (crash): bystander median excess 20 missed deadlines is over the budget of 5.
+- finding 1 (hang): bystander median excess 36.5 missed deadlines is over the budget of 5.
+- finding 2 (crash): bystander median excess 10.5 missed deadlines is over the budget of 5.
 - With the generated guard compiled in, all 2 reproducer(s) are rejected, valid messages are still accepted and the bystander stays inside the budget. The delivered build remains REJECT until it is rebuilt with a fix and re-tested.
 
 This is a test record against a stated budget, not a certificate.

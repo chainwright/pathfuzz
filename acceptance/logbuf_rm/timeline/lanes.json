@@ -1,0 +1,165 @@
+{
+  "label": "QEMU TCG, emulated",
+  "panels": [
+    {
+      "tag": "before_1",
+      "title": "Finding 1 (crash) \u2014 build as delivered",
+      "caption": "One malformed message is delivered to the driver under test at the dashed line. The driver process exited and the supervisor started it again; it was answering 21.742 ms after the message.",
+      "event_ns": 898911132961,
+      "send": {
+        "result": "server_gone",
+        "errno": 3,
+        "ret_val": 0,
+        "bytes": 20,
+        "elapsed_us": 269,
+        "t0_ns": 898911132961
+      },
+      "driver_exits": [
+        "exit=139"
+      ],
+      "supervisor": {
+        "config": {
+          "path": "/dev/pf_sensor",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        },
+        "restarts": 1,
+        "restarts_before_message": 0,
+        "cause": "exit",
+        "detect_ms": null,
+        "restart_ms": 20.36,
+        "restore_ms": 21.742,
+        "misses_before_kill": null,
+        "miss_rc": [],
+        "exit_status": [
+          139
+        ],
+        "restart_ns": [
+          898920053903
+        ],
+        "first_spawn_ns": 897851406468,
+        "stray_misses": 0
+      },
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_before_1_A.log",
+          "summary": {
+            "ok": 2974,
+            "late": 8,
+            "fail": 18,
+            "broke": true,
+            "recovered": true,
+            "failed_ticks": 18,
+            "late_ticks": 8,
+            "outage_ms": 18.1,
+            "first_fail_ms": 1032.491,
+            "ticks": 3000,
+            "missed": 26,
+            "late_wakeups": 1518
+          },
+          "sha256": "99bb35cfc7ba3e9c409ee17bbc5b81b2b6addc8b4b7811e27e5d173e0f6d0269"
+        },
+        {
+          "name": "B",
+          "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
+          "log": "ticks_before_1_B.log",
+          "summary": {
+            "ok": 2995,
+            "late": 5,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 5,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 5,
+            "late_wakeups": 1565
+          },
+          "sha256": "e1b46e4d588e716a1ad227e9fec5ca9a43871d0d3ffec02ccd5b16762217f72d"
+        }
+      ]
+    },
+    {
+      "tag": "after_1",
+      "title": "Finding 1 \u2014 same message, after the guard",
+      "caption": "The unchanged reproducer message is delivered to the guarded build at the dashed line; it gets an error reply.",
+      "event_ns": 974290290477,
+      "send": {
+        "result": "error_reply",
+        "errno": 22,
+        "ret_val": 0,
+        "bytes": 20,
+        "elapsed_us": 89,
+        "t0_ns": 974290290477
+      },
+      "driver_exits": [],
+      "supervisor": {
+        "config": {
+          "path": "/dev/pf_sensor",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        },
+        "restarts": 0,
+        "restarts_before_message": 0,
+        "cause": null,
+        "detect_ms": null,
+        "restart_ms": null,
+        "restore_ms": null,
+        "misses_before_kill": null,
+        "miss_rc": [],
+        "exit_status": [],
+        "restart_ns": [],
+        "first_spawn_ns": 973239513875,
+        "stray_misses": 0
+      },
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_after_1_A.log",
+          "summary": {
+            "ok": 2998,
+            "late": 2,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 1,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 2,
+            "late_wakeups": 1340
+          },
+          "sha256": "e041c121a2f08e19936aed10e46677d920c032ea93caa778299a6a4a3e175b14"
+        },
+        {
+          "name": "B",
+          "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
+          "log": "ticks_after_1_B.log",
+          "summary": {
+            "ok": 2996,
+            "late": 4,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 2,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 4,
+            "late_wakeups": 1327
+          },
+          "sha256": "8b421f8bd3b10154e1e4efb2e34f7b8dd739634251719c6981e9c7ee1979662c"
+        }
+      ]
+    }
+  ]
+}
