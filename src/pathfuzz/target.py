@@ -63,14 +63,36 @@ def parse_lanes_output(out: str) -> dict:
     def js(k):
         return json.loads(kv[k]) if kv.get(k, "").startswith("{") else None
 
+    send = js("SEND")
     return {"ticks": {k: "\n".join(v) + "\n" for k, v in logs.items()},
-            "rt_client": js("RT"), "rt_client_b": js("RT_B"), "send": js("SEND"),
-            "driver_exits": kv.get("DRIVER_EXITS_DURING_RUN", "").split(), "raw_head": head}
+            "rt_client": js("RT"), "rt_client_b": js("RT_B"), "send": send,
+            "watchdog": _watchdog(kv, send),
+            "driver_exits": _exits(kv), "raw_head": head}
+
+
+def _watchdog(kv: dict, send) -> Optional[dict]:
+    """Recovery summary from the supervisor's event log (`WDOG=`), if it ran."""
+    from . import watchdog
+    return watchdog.from_compact(kv.get("WDOG", ""), (send or {}).get("t0_ns"))
+
+
+def _exits(kv: dict) -> list:
+    """Driver exits the driver caused itself (`exit=<status>`), from the shell
+    supervisor's list or from the watchdog's log (its own kills are excluded)."""
+    if kv.get("WDOG", "").startswith("# pf-wdog"):
+        from . import watchdog
+        return [f"exit={e['kv'].get('status')}"
+                for e in watchdog.parse_events(kv["WDOG"])["events"]
+                if e["event"] == "exit" and e["kv"].get("cause") == "exit"]
+    return kv.get("DRIVER_EXITS_DURING_RUN", "").split()
 
 
 class QemuTarget:
-    def __init__(self, timeout_s: float = 60.0) -> None:
+    def __init__(self, timeout_s: float = 60.0, watchdog: Optional[str] = None) -> None:
         self.timeout_s = timeout_s
+        # "period_ms:deadline_ms:max_miss" -> cost/lanes run under pf_watchdog;
+        # None -> the plain restart-on-exit shell loop.
+        self.watchdog = watchdog
 
     def run(self, cmd: str, timeout: Optional[float] = None) -> str:
         p = subprocess.run([GUEST_SH, "run", cmd], capture_output=True, text=True,
@@ -100,17 +122,19 @@ class QemuTarget:
         return TrialOutput(verdict, kv, drv, out, time.monotonic() - t0)
 
     def cost(self, driver: str, dcmd: Optional[int], raw: Optional[bytes],
-             secs: float = 3.0, send_at: float = 1.0) -> dict:
+             secs: float = 3.0, send_at: float = 1.0, watchdog="default") -> dict:
+        """One bystander run. `watchdog="default"` uses the target's supervisor
+        setting; pass None to force the plain restart-on-exit loop."""
         hexs = raw.hex() if raw is not None else "-"
         dc = f"{dcmd:08x}" if dcmd is not None else "0"
-        out = self.run(f"sh {GUEST_DIR}/pf_trial.sh cost {driver} {dc} {hexs} {secs} {send_at}",
-                       timeout=secs + 60)
+        wd = self.watchdog if watchdog == "default" else watchdog
+        out = self.run(f"sh {GUEST_DIR}/pf_trial.sh cost {driver} {dc} {hexs} {secs} {send_at} "
+                       f"{wd or '-'}", timeout=secs + 60)
         kv, drv = _parse(out)
         rt = json.loads(kv["RT"]) if kv.get("RT", "").startswith("{") else None
         send = json.loads(kv["SEND"]) if kv.get("SEND", "").startswith("{") else None
-        exits = kv.get("DRIVER_EXITS_DURING_RUN", "").split()
-        return {"rt_client": rt, "send": send, "driver_exits": exits,
-                "drvlog": drv, "raw": out}
+        return {"rt_client": rt, "send": send, "driver_exits": _exits(kv),
+                "watchdog": _watchdog(kv, send), "drvlog": drv, "raw": out}
 
     def lanes(self, driver: str, dcmd: Optional[int], raw: Optional[bytes],
               lane_b_driver: str, secs: float = 3.0, send_at: float = 1.0) -> dict:
@@ -119,7 +143,8 @@ class QemuTarget:
         hexs = raw.hex() if raw is not None else "-"
         dc = f"{dcmd:08x}" if dcmd is not None else "0"
         out = self.run(f"sh {GUEST_DIR}/pf_trial.sh lanes {driver} {dc} {hexs} "
-                       f"{secs} {send_at} {lane_b_driver}", timeout=secs + 90)
+                       f"{secs} {send_at} {lane_b_driver} {self.watchdog or '-'}",
+                       timeout=secs + 90)
         return parse_lanes_output(out)
 
     def as_case(self, msg: Message, t: TrialOutput) -> CaseResult:

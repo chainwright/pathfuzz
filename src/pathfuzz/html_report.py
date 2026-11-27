@@ -292,6 +292,10 @@ def _bystander_table(result: dict, label: str, budget: Optional[int]) -> str:
     rows = []
     priced = [(f'<a href="#finding-{i}">Finding {i}</a> ({esc(f.get("verdict"))})', f.get("rt_cost"))
               for i, f in enumerate(result.get("findings", []), 1)]
+    for i, f in enumerate(result.get("findings", []), 1):
+        if f.get("rt_cost_no_watchdog"):
+            priced.append((f'Finding {i} ({esc(f.get("verdict"))}), no watchdog '
+                           '<span class="small">(reference)</span>', f["rt_cost_no_watchdog"]))
     priced += [(f'valid message <code>{esc(v.get("name"))}</code>', v.get("rt_cost"))
                for v in result.get("valid_message_costs", []) or []]
     for who, c in priced:
@@ -385,6 +389,59 @@ DEFAULT_LIMITS = [
 ]
 
 
+def _stat_cell(s) -> str:
+    if not s:
+        return "–"
+    return f'{esc(s.get("median"))} ({esc(s.get("min"))}–{esc(s.get("max"))})'
+
+
+def _recovery_table(result: dict, label: str) -> str:
+    """Recovery after each finding, from the supervisor's event log."""
+    rows, cfg = [], {}
+    for i, f in enumerate(result.get("findings", []) or [], 1):
+        c = f.get("rt_cost") or {}
+        rec = c.get("recovery")
+        if not rec:
+            continue
+        cfg = cfg or rec.get("config") or {}
+        out_ms = (c.get("stats") or {}).get("max_outage_ms")
+        cause = {"watchdog": "killed by the watchdog after missed heartbeats",
+                 "exit": "the process exited"}
+        rows.append(
+            f'<tr><td><a href="#finding-{i}">Finding {i}</a> ({esc(f.get("verdict"))})</td>'
+            f'<td>{esc(", ".join(cause.get(x, x) for x in rec.get("cause") or []) or "–")}</td>'
+            f'<td class=n>{esc(rec.get("runs_restarted"))}/{esc(rec.get("runs"))}</td>'
+            f'<td class=n>{_stat_cell(rec.get("detect_ms"))}</td>'
+            f'<td class=n>{_stat_cell(rec.get("restart_ms"))}</td>'
+            f'<td class=n>{_stat_cell(rec.get("restore_ms"))}</td>'
+            f'<td class=n>{_stat_cell(out_ms)}</td>'
+            f'<td class=n>{esc(rec.get("runs_still_out_at_end"))}</td></tr>')
+        ref = f.get("rt_cost_no_watchdog")
+        if ref:
+            rows.append(
+                f'<tr><td>Finding {i}, no watchdog <span class="small">(reference)</span></td>'
+                '<td>restart-on-exit loop only</td><td class=n>–</td><td class=n>–</td>'
+                '<td class=n>–</td><td class=n>–</td>'
+                f'<td class=n>{_stat_cell((ref.get("stats") or {}).get("max_outage_ms"))}</td>'
+                f'<td class=n>{esc(ref.get("outage_open_at_end_runs"))}</td></tr>')
+    if not rows:
+        return ""
+    return ("<h2>Recovery after the finding</h2><table><tr><th>one message</th>"
+            "<th>why the driver was restarted</th><th class=n>runs restarted</th>"
+            "<th class=n>message → declared stuck, ms</th>"
+            "<th class=n>driver gone → answering, ms</th>"
+            "<th class=n>message → answering, ms</th>"
+            "<th class=n>bystander outage, ms</th><th class=n>runs still out at the end</th></tr>"
+            + "".join(rows) +
+            f"<caption>{esc(label)}. Median (range) over the repeated runs. The supervisor is "
+            f"the harness watchdog: a valid probe every {esc(cfg.get('period_ms'))} ms, "
+            f"{esc(cfg.get('deadline_ms'))} ms to reply, kill and restart after "
+            f"{esc(cfg.get('max_miss'))} failures in a row. The first three time columns come "
+            "from the watchdog's event log; the bystander outage is what the 1 kHz client saw "
+            "(first failed request to the next answered one). Times depend on the watchdog "
+            "settings and on the emulator.</caption></table>")
+
+
 def render_html(result: dict, repo: Optional[str] = None, budget: Optional[int] = None,
                 timeline_html: str = "", proofs: Optional[list] = None,
                 verdict: Optional[dict] = None, limits: Optional[list] = None,
@@ -431,6 +488,7 @@ def render_html(result: dict, repo: Optional[str] = None, budget: Optional[int] 
     for i, f in enumerate(findings, 1):
         out.append(_finding_card(i, f, repo))
     out += ["<h2>Bystander cost of one message</h2>", _bystander_table(result, label, budget)]
+    out.append(_recovery_table(result, label))
     if proofs:
         out += ["<h2>Fix proof (guard, replayed)</h2>", _proof_table(proofs, label)]
     out.append("<h2>Limits</h2><ul>" +

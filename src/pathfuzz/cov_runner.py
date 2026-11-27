@@ -110,6 +110,7 @@ class CovConfig:
     confirm_twin: str = "sensor_rm_noasan"
     name_label: str = "Apache-2.0 (planted)"
     private_findings: bool = False
+    watchdog: Optional[str] = None         # "period:deadline:max_miss" (pf_watchdog) or None
 
     @classmethod
     def from_spec(cls, spec) -> "CovConfig":
@@ -121,7 +122,8 @@ class CovConfig:
             confirm_buggy=spec.confirm_buggy or spec.driver_instrumented,
             confirm_twin=spec.confirm_twin,
             name_label=("unknown (vendor)" if spec.private_findings else "Apache-2.0"),
-            private_findings=spec.private_findings)
+            private_findings=spec.private_findings,
+            watchdog=spec.watchdog.arg() if spec.watchdog else None)
 
 
 def _prepare(cfg: CovConfig, log=print):
@@ -142,11 +144,18 @@ def _prepare(cfg: CovConfig, log=print):
         fh.write(layouts[pname].pack(pvals).hex())
     with open(os.path.join(ext_dir, "probe.dcmd"), "w") as fh:
         fh.write(f"{dcmds[raw[pname]['dcmd']]:08x}")
-    bins = {cfg.driver, cfg.confirm_buggy, "pf_agent", "cov_read", "pf_send", "rt_client"}
+    bins = {cfg.driver, cfg.confirm_buggy, "pf_agent", "cov_read", "pf_send", "rt_client",
+            "pf_watchdog"}
     if cfg.confirm_twin:
         bins.add(cfg.confirm_twin)
     tgt = QemuTarget()
     tgt.run(f"mkdir -p {GUEST_DIR}")
+    # The image starts the system core dumper. With it running, a faulting
+    # driver takes tens of milliseconds longer to exit (the core is written
+    # first), and that would be billed to the message. All runs here are made
+    # with it stopped; crash attribution starts its own dumper for one replay
+    # (backtrace.py). Recorded in the run's meta as `core_dumper`.
+    tgt.run("slay -f -Q dumper >/dev/null 2>&1; true")
     tgt.put([os.path.join(OUT_BIN, b) for b in sorted(bins)]
             + [os.path.join(REPO, "build", "guest", "pf_trial.sh"),
                os.path.join(ext_dir, "probe.hex"),
@@ -250,7 +259,7 @@ def run_campaign(args, log=print) -> CampaignRun:
     # Minimise EVERY distinct finding and reproduce it on the non-instrumented
     # driver (deterministic). Dedup single-message findings by (dcmd, bytes).
     from . import confirm, report
-    tgt = QemuTarget()
+    tgt = QemuTarget(watchdog=cfg.watchdog)
     seen, distinct = set(), []
     for f in loop.findings:
         if len(f.sequence.ops) == 1 and f.sequence.ops[0].kind == "D":
@@ -315,6 +324,10 @@ def run_campaign(args, log=print) -> CampaignRun:
         "edges_covered": loop.tracker.total_edges, "corpus": len(loop.corpus),
         "ops_by_kind": ops_by_kind,
         "rt_cost_runs": args.rt_runs,
+        "core_dumper": "stopped (system dumper is not running during the campaign or the "
+                       "bystander measurements)",
+        "supervisor": ({"kind": "pf_watchdog", "setting": cfg.watchdog} if cfg.watchdog
+                       else {"kind": "restart-on-exit shell loop"}),
         "raw_findings": len(loop.findings),
         "reproduced_findings": len(reproduced),
         "distinct_defects": len(uniq),

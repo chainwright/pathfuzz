@@ -137,6 +137,33 @@ def _stat(vals: list) -> Optional[dict]:
             "min": _num(min(vals)), "max": _num(max(vals))}
 
 
+def _recovery(finding_runs: list, baseline_runs: Optional[list]) -> Optional[dict]:
+    """Supervisor statistics over the repeated runs (None when no watchdog ran).
+
+    detect_ms: message -> driver declared stuck. restart_ms: driver gone ->
+    answering again. restore_ms: message -> answering again. All from the
+    watchdog's own event log; median and range, nothing averaged away."""
+    wds = [r.get("watchdog") for r in (finding_runs or [])]
+    if not any(w is not None for w in wds):
+        return None
+    wds = [w or {} for w in wds]
+    base = [(r.get("watchdog") or {}) for r in (baseline_runs or [])]
+    return {
+        "runs": len(wds),
+        "runs_restarted": sum(1 for w in wds if w.get("restarts")),
+        "runs_still_out_at_end": sum(
+            1 for r in finding_runs if (r.get("rt_client") or {}).get("outage_open_at_end")),
+        "cause": sorted({w["cause"] for w in wds if w.get("cause")}),
+        "detect_ms": _stat([w.get("detect_ms") for w in wds]),
+        "restart_ms": _stat([w.get("restart_ms") for w in wds]),
+        "restore_ms": _stat([w.get("restore_ms") for w in wds]),
+        "false_alarms_before_message": sum(w.get("restarts_before_message", 0) for w in wds),
+        "baseline_restarts": sum(w.get("restarts", 0) + w.get("restarts_before_message", 0)
+                                 for w in base),
+        "config": next((w.get("config") for w in wds if w.get("config")), None),
+    }
+
+
 def rt_cost_summary(finding_runs: list, baseline_runs: Optional[list] = None) -> dict:
     """Compact per-finding real-time cost from the raw `cost` runs.
 
@@ -158,6 +185,9 @@ def rt_cost_summary(finding_runs: list, baseline_runs: Optional[list] = None) ->
     }
     keys = ("missed_deadlines", "failed", "max_block_us", "max_outage_ms", "late_wakeups")
     out["stats"] = {k: _stat(pick(finding_runs, k)) for k in keys}
+    out["outage_open_at_end_runs"] = sum(
+        1 for r in (finding_runs or []) if (r.get("rt_client") or {}).get("outage_open_at_end"))
+    out["recovery"] = _recovery(finding_runs, baseline_runs)
     if baseline_runs is not None:
         out["baseline_missed_deadlines"] = _rng(pick(baseline_runs, "missed_deadlines"))
         out["baseline_stats"] = {k: _stat(pick(baseline_runs, k)) for k in keys}

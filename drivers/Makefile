@@ -11,7 +11,7 @@ ASAN     = -fsanitize=address -lasan
 COV      = -fsanitize-coverage=trace-pc   # GCC edge callback (qcc has no trace-pc-guard)
 
 .PHONY: all cov clean guarded
-all: $(OUT)/sensor_rm $(OUT)/sensor_rm_noasan $(OUT)/sensor_rm_p1 $(OUT)/sensor_rm_p1_noasan $(OUT)/pf_send $(OUT)/rt_client
+all: $(OUT)/sensor_rm $(OUT)/sensor_rm_noasan $(OUT)/sensor_rm_p1 $(OUT)/sensor_rm_p1_noasan $(OUT)/pf_send $(OUT)/rt_client $(OUT)/pf_watchdog
 
 # coverage-guided loop pieces: instrumented driver + twin (linked with our
 # edge runtime cov_rt.o) and the on-target execution agent + map reader.
@@ -58,10 +58,14 @@ $(OUT)/sensor_rm_p1_noasan: sensor_rm/sensor_rm.c sensor_rm/sensor_msg.h | $(OUT
 $(OUT)/pf_send: common/pf_send.c | $(OUT)
 	$(CC) $(CFLAGS) -o $@ common/pf_send.c
 
+# harness supervisor: restart on exit + heartbeat watchdog (hang recovery)
+$(OUT)/pf_watchdog: common/pf_watchdog.c | $(OUT)
+	$(CC) $(CFLAGS) -o $@ common/pf_watchdog.c
+
 $(OUT)/rt_client: common/rt_client.c sensor_rm/sensor_msg.h | $(OUT)
 	$(CC) $(CFLAGS) -o $@ common/rt_client.c
 
 clean:
-	rm -f $(OUT)/sensor_rm $(OUT)/sensor_rm_noasan $(OUT)/sensor_rm_p1 $(OUT)/sensor_rm_p1_noasan $(OUT)/pf_send $(OUT)/rt_client
+	rm -f $(OUT)/sensor_rm $(OUT)/sensor_rm_noasan $(OUT)/sensor_rm_p1 $(OUT)/sensor_rm_p1_noasan $(OUT)/pf_send $(OUT)/rt_client $(OUT)/pf_watchdog
 	rm -f $(OUT)/sensor_rm_p1_guarded
 	rm -f $(OUT)/sensor_rm_cov $(OUT)/sensor_rm_p1_cov $(OUT)/pf_agent $(OUT)/cov_read $(OUT)/cov_rt.o

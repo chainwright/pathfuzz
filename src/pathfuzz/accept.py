@@ -66,12 +66,13 @@ LIMITS = [
     "A guard is derived from the header and the finding and is proved only by replaying the "
     "listed reproducers on a driver that can be rebuilt from source. It is not a proof for "
     "all inputs.",
-    "The restart supervisor is a shell loop that restarts a process that exited. A driver "
-    "that stays alive but stops answering is not restarted, so its outage lasts to the end "
-    "of the measured run.",
+    "@supervisor",
     "The quiet baseline moves by a few missed deadlines from one set of runs to the next "
     "under emulation. A budget smaller than that noise cannot be resolved by this setup; "
     "the recorded ranges show how large it was in this run.",
+    "The system core dumper is stopped for the campaign and the bystander measurements. "
+    "With it running, a faulting driver takes longer to exit because the core is written "
+    "first (tens of milliseconds on this guest), which lengthens that outage.",
     "One architecture (x86_64) and one guest image were tested.",
 ]
 
@@ -81,6 +82,28 @@ NOT_BUILT = [
     "runs against unmodified SDP services",
     "hardware timing (all numbers are emulated)",
 ]
+
+
+SUPERVISOR_SHELL = (
+    "The restart supervisor is a shell loop that restarts a process that exited. A driver "
+    "that stays alive but stops answering is not restarted, so its outage lasts to the end "
+    "of the measured run.")
+
+
+def limits_for(env: Optional[dict]) -> list:
+    """The limits list, with the supervisor sentence matching what actually ran."""
+    sup = (env or {}).get("supervisor") or {}
+    if sup.get("kind") == "pf_watchdog":
+        s = ("The supervisor is the harness's own watchdog (pf_watchdog), a test fixture "
+             "standing in for a system health monitor. It restarts a driver that exited, and "
+             f"it sends the valid probe every {sup.get('period_ms')} ms: after "
+             f"{sup.get('max_miss')} replies in a row that fail or take longer than "
+             f"{sup.get('deadline_ms')} ms it kills the driver and starts it again. The "
+             "recovery times therefore depend on these settings. PLMS was not used: its "
+             "heartbeat has to be sent by the supervised process itself.")
+    else:
+        s = SUPERVISOR_SHELL
+    return [s if x == "@supervisor" else x for x in LIMITS]
 
 
 def check_wording(text: str) -> str:
@@ -113,7 +136,7 @@ def bystander_rows(result: dict, budget: int) -> list:
     """One row per priced message: each finding, then each valid seed message."""
     rows = []
 
-    def row(label, kind, c):
+    def row(label, kind, c, reference=False):
         s = (c.get("stats") or {}).get("missed_deadlines")
         b = (c.get("baseline_stats") or {}).get("missed_deadlines")
         if not s:                      # run that stored ranges only
@@ -132,11 +155,19 @@ def bystander_rows(result: dict, budget: int) -> list:
                      or c.get("max_block_us"),
                      "max_outage_ms": (c.get("stats") or {}).get("max_outage_ms")
                      or c.get("max_outage_ms"),
+                     "outage_ms": (c.get("stats") or {}).get("max_outage_ms"),
+                     "outage_open_at_end_runs": c.get("outage_open_at_end_runs"),
+                     "recovery": c.get("recovery"),
                      "within_budget": None if ex is None else ex <= budget})
 
     for i, f in enumerate(result.get("findings", []) or [], 1):
         if f.get("rt_cost"):
             row(f"finding {i} ({f.get('verdict')})", "finding", f["rt_cost"])
+        if f.get("rt_cost_no_watchdog"):
+            # the same message with only the restart-on-exit loop: a reference
+            # for what the watchdog changes, not a second finding
+            row(f"finding {i} ({f.get('verdict')}), no watchdog", "reference",
+                f["rt_cost_no_watchdog"])
     for v in result.get("valid_message_costs", []) or []:
         if v.get("rt_cost"):
             row(f"valid message: {v.get('name')}", "valid", v["rt_cost"])
@@ -158,8 +189,8 @@ def decide(result: dict, budget: int, proofs: Optional[list] = None) -> dict:
     if execs is None:
         execs = max([t.get("sent", 0) for t in (result.get("targets") or {}).values()] or [0])
     rows = bystander_rows(result, budget)
-    over = [r for r in rows if r["within_budget"] is False]
-    measured = [r for r in rows if r["within_budget"] is not None]
+    over = [r for r in rows if r["within_budget"] is False and r["kind"] != "reference"]
+    measured = [r for r in rows if r["within_budget"] is not None and r["kind"] != "reference"]
     reasons = []
     proved_all = bool(proofs) and bool(findings) and \
         {p.get("finding") for p in proofs if p.get("proved")} >= set(range(1, len(findings) + 1))
@@ -354,11 +385,11 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
         "bystander_table": [] if private else bystander_rows(result, budget),
         "fix_proof": [] if private else proof_rec,
         "timeline": [] if private else timeline_rec,
-        "limits": LIMITS,
+        "limits": limits_for(env),
         "not_built": NOT_BUILT,
     }
     page = html_report.render_html(shown, repo=None, budget=budget, timeline_html=timeline_html,
-                                   proofs=proofs_shown, verdict=verdict, limits=LIMITS,
+                                   proofs=proofs_shown, verdict=verdict, limits=limits_for(env),
                                    title="Pathfuzz acceptance record")
     vtxt = (f"{verdict['verdict']}\n\ntarget: {spec.name}\nbudget: {budget} missed 1 ms "
             f"deadlines per message ({label})\n\n" + "\n".join("- " + r for r in verdict["reasons"])
@@ -388,7 +419,8 @@ def run_live(target_json: str, budget: int, execs: int, rt_runs: int, log=print)
     run = cov_runner.run_campaign(ns, log=log)
     spec = load_target(target_json, REPO)
     cfg, result, run_dir = run.cfg, run.result, run.run_dir
-    tgt = QemuTarget()
+    wd = spec.watchdog.arg() if spec.watchdog else None
+    tgt = QemuTarget(watchdog=wd)
     findings = result["findings"]
     lane_b = spec.bystander_b or cfg.confirm_twin or cfg.confirm_buggy
 
@@ -403,6 +435,20 @@ def run_live(target_json: str, budget: int, execs: int, rt_runs: int, log=print)
         result["valid_message_costs"].append({"name": name, "dcmd": f"0x{dcmd:08x}",
                                               "rt_cost": c})
         log(f"valid message {name}: excess {c.get('excess_missed_median')}")
+
+    # a finding the watchdog recovers from: price the same message once more
+    # with only the restart-on-exit loop, as the reference for what it changes
+    if wd:
+        for f in findings:
+            if f["verdict"] != "hang":
+                continue
+            dcmd, raw = int(f["dcmd"], 16), bytes.fromhex(f["min_hex"])
+            b0 = [tgt.cost(cfg.confirm_buggy, None, None, watchdog=None) for _ in range(rt_runs)]
+            r0 = [tgt.cost(cfg.confirm_buggy, dcmd, raw, watchdog=None) for _ in range(rt_runs)]
+            from . import report as _report
+            f["rt_cost_no_watchdog"] = _report.rt_cost_summary(r0, b0)
+            log(f"reference without watchdog: excess "
+                f"{f['rt_cost_no_watchdog'].get('excess_missed_median')}")
 
     panels, proofs = [], []
     inputs = [harden.GuardInput(i, f["verdict"], f["format_name"], int(f["dcmd"], 16),
@@ -442,13 +488,16 @@ def run_live(target_json: str, budget: int, execs: int, rt_runs: int, log=print)
         log("no guard build configured in target.json: fix proof skipped")
 
     env = {"tool_at_run": _git(REPO),
+           "supervisor": (spec.watchdog.as_dict() if spec.watchdog
+                          else {"kind": "restart-on-exit shell loop"}),
            "guest": tgt.run("uname -a").strip(),
            "toolchain": _first_line(cov_runner.IN_CONTAINER, "qcc -V 2>&1 | grep -m1 gcc_ntox86_64 ; "
                                                              "ntox86_64-gcc --version | head -1"),
            "image": {"ifs.bin": sha256_file(_ifs_path())},
            "binaries": {}}
     for b in sorted({cfg.driver, cfg.confirm_buggy, cfg.confirm_twin, lane_b,
-                     spec.guard_binary if proofs else "", "rt_client", "pf_send", "pf_agent"}):
+                     spec.guard_binary if proofs else "", "rt_client", "pf_send", "pf_agent",
+                     "pf_watchdog" if wd else ""}):
         if b:
             env["binaries"][b] = sha256_file(os.path.join(cov_runner.OUT_BIN, b))
 

@@ -9,5 +9,6 @@
   "driver_instrumented": "sensor_rm_cov",
   "confirm_buggy": "sensor_rm_noasan",
   "bystander_b": "sensor_rm_noasan",
+  "watchdog": {"period_ms": 10, "deadline_ms": 20, "max_miss": 3},
   "budget": {"period_us": 1000, "max_missed_per_message": 5}
 }

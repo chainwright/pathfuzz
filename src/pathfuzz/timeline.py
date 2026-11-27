@@ -164,9 +164,13 @@ def save_panel(run_dir: str, tag: str, title: str, lanes_out: dict,
     roles = roles or {"A": ROLE_A, "B": ROLE_B}
     send = lanes_out.get("send") or {}
     event_ns = send.get("t0_ns")
+    sup = lanes_out.get("watchdog")
+    if sup:
+        from . import watchdog
+        caption = (caption + " " + watchdog.describe(sup)).strip()
     entry = {"tag": tag, "title": title, "caption": caption, "event_ns": event_ns,
              "send": send, "driver_exits": lanes_out.get("driver_exits", []),
-             "lanes": []}
+             "supervisor": sup, "lanes": []}
     for name in sorted(lanes_out.get("ticks", {})):
         fn = f"ticks_{tag}_{name}.log"
         with open(os.path.join(run_dir, fn), "w", encoding="utf-8") as fh:
@@ -197,18 +201,25 @@ def load_panels(lanes_json: str) -> list:
         for l in e["lanes"]:
             with open(os.path.join(base, l["log"]), encoding="utf-8") as fh:
                 lanes.append(parse_ticklog(fh.read(), l.get("role", "")))
-        panels.append(Panel(e["title"], lanes, e.get("event_ns"), e.get("caption", "")))
+        panels.append(Panel(e["title"], lanes, e.get("event_ns"), e.get("caption", ""),
+                            restart_ns=list((e.get("supervisor") or {}).get("restart_ns")
+                                            or []),
+                            supervisor=e.get("supervisor")))
     return panels
 
 
 def render_terminal(panels: list, color: bool = True) -> str:
     out = []
     for p in panels:
-        out += ["", p.title, render_strip(p.lanes, p.event_ns, color=color)]
+        out += ["", p.title, render_strip(p.lanes, p.event_ns, color=color,
+                                          restart_ns=p.restart_ns)]
         if p.event_ns is not None:
-            out.append(render_zoom(p.lanes, p.event_ns, color=color))
+            out.append(render_zoom(p.lanes, p.event_ns, color=color, restart_ns=p.restart_ns))
         for lane in p.lanes:
             out.append(f"Lane {lane.name}: {_sentence(lane, p.event_ns)}")
+        if p.supervisor and p.supervisor.get("restarts"):
+            from . import watchdog
+            out.append("Supervisor: " + watchdog.describe(p.supervisor))
     return "\n".join(out)
 
 
@@ -225,15 +236,21 @@ def _row(name: str, cells: list, color: bool, tail: str = "") -> str:
     return f"{name:<4}|" + "".join(glyph[c] for c in cells) + "|" + tail
 
 
-def _marker(col: Optional[int], width: int) -> str:
+def _marker(col: Optional[int], width: int, restarts: Optional[list] = None) -> str:
     cells = [" "] * width
+    marked = False
+    for r in restarts or []:
+        if r is not None and 0 <= r < width:
+            cells[r] = "r"
+            marked = True
     if col is not None and 0 <= col < width:
         cells[col] = "v"
-    return "    |" + "".join(cells) + "|  v = message delivered"
+    return ("    |" + "".join(cells) + "|  v = message delivered"
+            + ("  r = driver restarted" if marked else ""))
 
 
 def render_strip(lanes: list, event_ns: Optional[int] = None, width: int = 96,
-                 color: bool = True) -> str:
+                 color: bool = True, restart_ns: Optional[list] = None) -> str:
     """Whole run, `width` columns; a column shows the worst tick it covers."""
     out = []
     n = max(len(l.ticks) for l in lanes)
@@ -241,7 +258,9 @@ def render_strip(lanes: list, event_ns: Optional[int] = None, width: int = 96,
     width = -(-n // per)                 # no empty columns past the last tick
     if event_ns is not None:
         k = lanes[0].index_at(event_ns)
-        out.append(_marker(None if k is None else k // per, width))
+        rs = [lanes[0].index_at(r) // per + (1 if lanes[0].index_at(r) // per == k // per else 0)
+              for r in (restart_ns or [])] if k is not None else []
+        out.append(_marker(None if k is None else k // per, width, rs))
     for lane in lanes:
         cells = [_worst(lane.ticks[c * per:(c + 1) * per]) for c in range(width)]
         c = lane.counts()
@@ -253,9 +272,11 @@ def render_strip(lanes: list, event_ns: Optional[int] = None, width: int = 96,
 
 
 def render_zoom(lanes: list, event_ns: Optional[int], before: int = 20, after: int = 76,
-                color: bool = True) -> str:
+                color: bool = True, restart_ns: Optional[list] = None) -> str:
     """One column per 1 ms tick around the message."""
-    out = [_marker(before, before + after)]
+    k0 = lanes[0].index_at(event_ns) or 0
+    rs = [before + (lanes[0].index_at(r) - k0) for r in (restart_ns or [])]
+    out = [_marker(before, before + after, rs)]
     for lane in lanes:
         k = lane.index_at(event_ns) or 0
         lo = max(0, k - before)
@@ -276,6 +297,8 @@ class Panel:
     lanes: list
     event_ns: Optional[int] = None
     caption: str = ""
+    restart_ns: list = dc_field(default_factory=list)   # supervisor restarts (monotonic ns)
+    supervisor: Optional[dict] = None
 
 
 def _rle(codes: list) -> list:
@@ -336,6 +359,12 @@ def _panel_svg(p: Panel) -> str:
                    f'stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2"/>')
         out.append(f'<text class="lbl" x="{ex:.1f}" y="{top - 7}" text-anchor="middle">'
                    f'▼ message delivered</text>')
+    for r in p.restart_ns:
+        kr = p.lanes[0].index_at(r)
+        if kr is not None and kr < n:
+            rx = LX + pw * (kr / n)
+            out.append(f'<line x1="{rx:.1f}" x2="{rx:.1f}" y1="{top - 3}" y2="{y - GAP + 3}" '
+                       f'stroke="var(--text)" stroke-width="1" stroke-dasharray="1 2"/>')
     y += 34
     # ---- zoom, one column per tick
     before, after = 40, 260
@@ -361,6 +390,15 @@ def _panel_svg(p: Panel) -> str:
         ex = LX + pw * before / (before + after)
         out.append(f'<line x1="{ex:.1f}" x2="{ex:.1f}" y1="{ztop - 3}" y2="{y - GAP + 3}" '
                    f'stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2"/>')
+    k_ev0 = p.lanes[0].index_at(p.event_ns)
+    for r in (p.restart_ns if k_ev0 is not None else []):
+        off = p.lanes[0].index_at(r) - k_ev0
+        if -before <= off <= after:
+            rx = LX + pw * (off + before) / (before + after)
+            out.append(f'<line x1="{rx:.1f}" x2="{rx:.1f}" y1="{ztop - 3}" y2="{y - GAP + 3}" '
+                       f'stroke="var(--text)" stroke-width="1" stroke-dasharray="1 2"/>')
+            out.append(f'<text class="lbl" x="{rx + 3:.1f}" y="{ztop - 7}">driver restarted '
+                       f'(+{off} ms)</text>')
     for off in range(-before, after + 1, 20):
         out.append(f'<text x="{LX + pw * (off + before) / (before + after):.1f}" y="{y + 8}" '
                    f'text-anchor="middle">{off:+d}</text>')

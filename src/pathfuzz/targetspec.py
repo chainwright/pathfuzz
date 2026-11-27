@@ -46,6 +46,23 @@ class Budget:
 
 
 @dataclass
+class Watchdog:
+    """Harness supervisor settings (drivers/common/pf_watchdog.c): a heartbeat
+    with the valid probe every `period_ms`, `deadline_ms` to reply, and the
+    driver is killed and restarted after `max_miss` failures in a row."""
+    period_ms: int = 10
+    deadline_ms: int = 20
+    max_miss: int = 3
+
+    def arg(self) -> str:
+        return f"{self.period_ms}:{self.deadline_ms}:{self.max_miss}"
+
+    def as_dict(self) -> dict:
+        return {"kind": "pf_watchdog", "period_ms": self.period_ms,
+                "deadline_ms": self.deadline_ms, "max_miss": self.max_miss}
+
+
+@dataclass
 class TargetSpec:
     name: str
     header: str                       # path to the C header (preprocessed by qcc -E)
@@ -69,6 +86,11 @@ class TargetSpec:
     # lane B of the timeline: an independent healthy driver binary (served on
     # its own path); defaults to the clean twin.
     bystander_b: str = ""
+    # hang recovery: None = the plain restart-on-exit shell loop of week 2
+    watchdog: Optional[Watchdog] = None
+    # extra contracts the header cannot express (see harden.py), e.g. an
+    # offset+length window against a limit: {"format","offset","length","limit"}
+    contracts: list = dc_field(default_factory=list)
 
     @property
     def has_twin(self) -> bool:
@@ -87,6 +109,15 @@ def load_target(path: str, repo: str) -> TargetSpec:
         return p if os.path.isabs(p) else os.path.join(repo, p)
 
     b = d.get("budget", {})
+    wd = None
+    if d.get("watchdog"):
+        w = d["watchdog"]
+        wd = Watchdog(period_ms=int(w.get("period_ms", 10)),
+                      deadline_ms=int(w.get("deadline_ms", 20)),
+                      max_miss=int(w.get("max_miss", 3)))
+        if wd.period_ms <= 0 or wd.deadline_ms <= 0 or wd.max_miss <= 0:
+            raise ValueError("target.json 'watchdog' needs period_ms, deadline_ms and "
+                             "max_miss all > 0")
     spec = TargetSpec(
         name=d["name"], header=rel(d["header"]), device_path=d["device_path"],
         seeds=rel(d["seeds"]), dcmd_macros=d.get("dcmd_macros", {}),
@@ -101,7 +132,8 @@ def load_target(path: str, repo: str) -> TargetSpec:
         private_findings=d.get("private_findings", False),
         guard_build=(d.get("guard") or {}).get("build", ""),
         guard_binary=(d.get("guard") or {}).get("binary", ""),
-        bystander_b=d.get("bystander_b", "") or d.get("confirm_twin", ""))
+        bystander_b=d.get("bystander_b", "") or d.get("confirm_twin", ""),
+        watchdog=wd, contracts=list(d.get("contracts", [])))
 
     if spec.instrument and not spec.driver_instrumented:
         raise ValueError("instrumented target needs 'driver_instrumented'")

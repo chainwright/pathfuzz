@@ -3,8 +3,12 @@
 #
 # usage: pf_trial.sh single <driver> <dcmd-hex> <payload-hex>
 #        pf_trial.sh replay <driver> <reproducer-binary> -
-#        pf_trial.sh cost   <driver> <dcmd-hex> <payload-hex> <secs> <send_at_s>
-#        pf_trial.sh lanes  <driver> <dcmd-hex> <payload-hex> <secs> <send_at_s> <lane-b-driver>
+#        pf_trial.sh cost   <driver> <dcmd-hex> <payload-hex> <secs> <send_at_s> [<wd>]
+#        pf_trial.sh lanes  <driver> <dcmd-hex> <payload-hex> <secs> <send_at_s> <lane-b-driver> [<wd>]
+#
+# <wd> = "<period_ms>:<deadline_ms>:<max_miss>" runs the driver under pf_watchdog
+#        (restart on exit AND kill + restart when the valid probe stops being
+#        answered); "-" or absent keeps the plain restart-on-exit shell loop.
 #
 # single: start a FRESH driver instance, deliver exactly one message, then decide
 #         the verdict by execution: did the driver exit (crash), does a
@@ -28,11 +32,43 @@ MODE=$1; BIN=$2; DCMD=$3; HEX=$4
 DEV=/dev/pf_sensor
 PROBE_DCMD=$(cat probe.dcmd)
 PROBE_HEX=$(cat probe.hex)
-rm -f drv.log exits stop send.json rt.json rt_b.json ticks_a.log ticks_b.log
+rm -f drv.log exits stop send.json rt.json rt_b.json ticks_a.log ticks_b.log wd.log
 # The QNX ASan runtime refuses to start with ASLR on; `on -ad` turns ASLR off
 # for that one process. Builds without the sanitizer keep ASLR.
-case "$BIN" in *noasan*) RUN="" ;; *) RUN="on -ad" ;; esac
+case "$BIN" in *noasan*|*guarded*) RUN="" ;; *) RUN="on -ad" ;; esac
+slay -f -Q pf_watchdog >/dev/null 2>&1
 slay -f -Q sensor_rm sensor_rm_noasan sensor_rm_p1 sensor_rm_p1_noasan sensor_rm_p1_guarded $BIN >/dev/null 2>&1
+
+# Supervisor for the cost / lanes modes. Sets SUP (its pid).
+#   start_supervisor <wd-spec|->
+start_supervisor() {
+    WD=$1
+    if [ -n "$WD" ] && [ "$WD" != "-" ]; then
+        WD_P=${WD%%:*}; WD_REST=${WD#*:}; WD_D=${WD_REST%%:*}; WD_M=${WD_REST#*:}
+        # one priority level above the 1 kHz clients, so a busy driver cannot starve it
+        on -p 31f ./pf_watchdog $DEV $PROBE_DCMD $PROBE_HEX $WD_P $WD_D $WD_M wd.log ./$BIN $DEV 2>>drv.log &
+        SUP=$!
+    else
+        WD=""
+        # restart supervisor: a dead driver is started again at once
+        ( while [ ! -e stop ]; do $RUN ./$BIN $DEV 2>>drv.log; echo "exit=$?" >> exits; done ) &
+        SUP=$!
+    fi
+}
+# stop_supervisor: stop it, then print what it saw (WDOG= is the watchdog's
+# event log on one line, events separated by '|').
+stop_supervisor() {
+    if [ -n "$WD" ]; then
+        kill -TERM $SUP 2>/dev/null
+        wait $SUP 2>/dev/null
+        echo "WDOG=$(tr '\n' '|' < wd.log 2>/dev/null)"
+    else
+        echo "DRIVER_EXITS_DURING_RUN=$(cat exits 2>/dev/null | tr '\n' ' ')"
+        touch stop
+        slay -f -Q $BIN >/dev/null 2>&1
+        wait $SUP 2>/dev/null
+    fi
+}
 
 if [ "$MODE" = single ] || [ "$MODE" = replay ]; then
     $RUN ./$BIN $DEV 2>drv.log &
@@ -69,9 +105,7 @@ fi
 
 if [ "$MODE" = cost ]; then
     SECS=$5; AT=$6
-    # restart supervisor: a dead driver is started again at once
-    ( while [ ! -e stop ]; do $RUN ./$BIN $DEV 2>>drv.log; echo "exit=$?" >> exits; done ) &
-    SUP=$!
+    start_supervisor "$7"
     waitfor $DEV 10 >/dev/null 2>&1 || { echo "VERDICT=error"; exit 0; }
     on -p 30f ./rt_client $DEV $SECS 1000 1000 - A $PROBE_DCMD $PROBE_HEX > rt.json &
     RT=$!
@@ -83,17 +117,13 @@ if [ "$MODE" = cost ]; then
     fi
     wait $RT
     echo "RT=$(cat rt.json)"
-    echo "DRIVER_EXITS_DURING_RUN=$(cat exits 2>/dev/null | tr '\n' ' ')"
-    touch stop
-    slay -f -Q $BIN >/dev/null 2>&1
-    wait $SUP 2>/dev/null
+    stop_supervisor
     grep -E "ERROR: AddressSanitizer|SUMMARY:" drv.log | head -2 | sed 's/^/DRVLOG=/'
     exit 0
 fi
 if [ "$MODE" = lanes ]; then
     SECS=$5; AT=$6; BBIN=$7
-    ( while [ ! -e stop ]; do $RUN ./$BIN $DEV 2>>drv.log; echo "exit=$?" >> exits; done ) &
-    SUP=$!
+    start_supervisor "$8"
     ./$BBIN ${DEV}_b 2>>drv_b.log &
     DRVB=$!
     waitfor $DEV 10 >/dev/null 2>&1 || { echo "VERDICT=error"; exit 0; }
@@ -111,11 +141,9 @@ if [ "$MODE" = lanes ]; then
     wait $RTA; wait $RTB
     echo "RT=$(cat rt.json)"
     echo "RT_B=$(cat rt_b.json)"
-    echo "DRIVER_EXITS_DURING_RUN=$(cat exits 2>/dev/null | tr '\n' ' ')"
-    touch stop
+    stop_supervisor
     kill -9 $DRVB 2>/dev/null
     slay -f -Q $BIN $BBIN >/dev/null 2>&1
-    wait $SUP 2>/dev/null
     echo "@@TICKS A"; cat ticks_a.log
     echo "@@TICKS B"; cat ticks_b.log
     echo "@@END"
