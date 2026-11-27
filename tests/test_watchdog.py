@@ -86,6 +86,15 @@ class EventLogTests(unittest.TestCase):
         self.assertEqual(s["misses_before_kill"], 3)
         self.assertEqual(s["miss_rc"], [22])
 
+    def test_blocked_heartbeat_call_is_reported_as_such(self):
+        log = HANG_LOG.replace("\n".join(HANG_LOG.split("\n")[3:6]) + "\n", "").replace(
+            "hang_detected misses=3", "hang_detected misses=0 blocked=1")
+        s = self.w.recovery_summary(self.w.parse_events(log), EVENT)
+        self.assertEqual((s["cause"], s["blocked_call"], s["misses_before_kill"]),
+                         ("watchdog", True, None))
+        self.assertEqual(s["miss_rc"], [])
+        self.assertIn("did not return", self.w.describe(s))
+
     def test_exit_recovery_has_no_detection_phase(self):
         s = self.w.recovery_summary(self.w.parse_events(CRASH_LOG), EVENT)
         self.assertEqual((s["restarts"], s["cause"]), (1, "exit"))

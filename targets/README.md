@@ -8,6 +8,10 @@ targets/<name>.json` runs the coverage-guided loop against it (see
   a `guard` build so `pathfuzz accept` can prove the generated guard.
 - `sensor_rm_twin.json` — the clean twin as a target of its own (no findings
   expected; `accept` returns ACCEPT).
+- `logbuf_rm.json` — the second demo driver: a record store whose planted build
+  checks its offset+length window with a 32-bit sum that can wrap. It carries a
+  `contracts` entry so the guard generator knows the window limit.
+- `logbuf_rm_twin.json` — its clean twin as a target of its own.
 
 Fields added for week 2:
 
@@ -18,6 +22,22 @@ Fields added for week 2:
   of the resulting binary. Without it the fix proof is skipped and said so.
 - `bystander_b`: an independent healthy driver binary for lane B of the tick
   timeline (defaults to the clean twin).
+
+Fields added for week 3:
+
+- `watchdog`: `{"period_ms": 10, "deadline_ms": 20, "max_miss": 3}` runs the
+  driver under the harness supervisor `pf_watchdog` during the bystander
+  measurements. It restarts a driver that exited, and it sends the valid probe
+  as a heartbeat: after `max_miss` failed replies in a row, or one heartbeat
+  call that never returns, it kills the driver and starts it again. Leave the
+  block out to get the plain restart-on-exit loop, where a driver that stops
+  serving stays down until the run ends. Recovery times depend on these values.
+- `contracts`: bounds the message struct cannot express. One kind exists,
+  `window`: `{"format": "logbuf_put", "kind": "window", "offset": "offset",
+  "length": "nbytes", "limit": 256, "limit_name": "LOGBUF_CAPACITY"}` says that
+  `offset + nbytes` must stay within 256. A finding that breaks it gets a guard
+  that asks the question without a sum that can overflow; `limit_name` makes the
+  guard assert at compile time that the header agrees with the number.
 
 To test your own driver, copy `sensor_rm.json`, point `header`/`device_path`/
 `seeds` at yours, set `build` to compile it instrumented

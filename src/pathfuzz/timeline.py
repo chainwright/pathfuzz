@@ -368,8 +368,12 @@ def _panel_svg(p: Panel) -> str:
     y += 34
     # ---- zoom, one column per tick
     before, after = 40, 260
+    k_ev0 = p.lanes[0].index_at(p.event_ns)
+    r_offs = [p.lanes[0].index_at(r) - k_ev0 for r in (p.restart_ns if k_ev0 is not None else [])]
+    r_note = "".join(f" · dotted line: driver restarted ({o:+d} ms)" for o in r_offs
+                     if -before <= o <= after)
     out.append(f'<text x="{LX}" y="{y - 6}">zoom — one column per {period_ms:g} ms tick, '
-               f'{before} ms before to {after} ms after the message</text>')
+               f'{before} ms before to {after} ms after the message{r_note}</text>')
     ztop = y
     for lane in p.lanes:
         k = lane.index_at(p.event_ns)
@@ -390,15 +394,11 @@ def _panel_svg(p: Panel) -> str:
         ex = LX + pw * before / (before + after)
         out.append(f'<line x1="{ex:.1f}" x2="{ex:.1f}" y1="{ztop - 3}" y2="{y - GAP + 3}" '
                    f'stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2"/>')
-    k_ev0 = p.lanes[0].index_at(p.event_ns)
-    for r in (p.restart_ns if k_ev0 is not None else []):
-        off = p.lanes[0].index_at(r) - k_ev0
+    for off in r_offs:
         if -before <= off <= after:
             rx = LX + pw * (off + before) / (before + after)
             out.append(f'<line x1="{rx:.1f}" x2="{rx:.1f}" y1="{ztop - 3}" y2="{y - GAP + 3}" '
                        f'stroke="var(--text)" stroke-width="1" stroke-dasharray="1 2"/>')
-            out.append(f'<text class="lbl" x="{rx + 3:.1f}" y="{ztop - 7}">driver restarted '
-                       f'(+{off} ms)</text>')
     for off in range(-before, after + 1, 20):
         out.append(f'<text x="{LX + pw * (off + before) / (before + after):.1f}" y="{y + 8}" '
                    f'text-anchor="middle">{off:+d}</text>')

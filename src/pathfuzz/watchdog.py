@@ -4,7 +4,11 @@ On the target, `drivers/common/pf_watchdog.c` supervises the driver under test
 during the bystander measurements. It restarts a driver that exited, and it
 sends the target's own valid probe as a heartbeat: when `max_miss` heartbeats in
 a row get no correct reply within `deadline_ms`, it kills the driver and starts
-it again. Every step is logged with a CLOCK_MONOTONIC timestamp, the same clock
+it again. A heartbeat call that never returns counts too. That second rule is
+not a corner case on QNX: once the driver has received a request, the client's
+reply timeout does not free the client by itself (the kernel asks the server to
+release it), so against a frozen driver the call simply stays blocked. The live
+self-check (`build/watchdog_selfcheck.sh`) shows exactly that. Every step is logged with a CLOCK_MONOTONIC timestamp, the same clock
 `rt_client` and `pf_send` use, so the host can place the recovery on the tick
 timeline and measure it from the moment the message was sent.
 
@@ -19,7 +23,8 @@ Event log (`# pf-wdog v1 ...` header, then `<mono_ns> <event> [k=v ...]`):
     spawn pid=N                 the driver was started
     up                          first correct heartbeat reply after a spawn
     miss n=K rc=E               a heartbeat failed (E = errno; 260 = timed out)
-    hang_detected misses=K      K failures in a row: the driver is declared stuck
+    hang_detected misses=K blocked=B   the driver is declared stuck: K failures in a
+                                row, or (B=1) one heartbeat call that never returned
     kill pid=N                  SIGKILL sent by the watchdog
     exit pid=N status=S cause=watchdog|exit    the driver process is gone
 
@@ -75,6 +80,7 @@ def recovery_summary(parsed: dict, event_ns: Optional[int]) -> dict:
     out = {"config": parsed.get("config", {}), "restarts": len(restarts),
            "restarts_before_message": len(early), "cause": None, "detect_ms": None,
            "restart_ms": None, "restore_ms": None, "misses_before_kill": None,
+           "blocked_call": False,
            "miss_rc": sorted({int(e["kv"]["rc"]) for e in after
                               if e["event"] == "miss" and e["kv"].get("rc", "").isdigit()}),
            "exit_status": [int(e["kv"]["status"]) for e in after
@@ -94,6 +100,7 @@ def recovery_summary(parsed: dict, event_ns: Optional[int]) -> dict:
     if hang and out["cause"] == "watchdog":
         out["detect_ms"] = _ms(event_ns, hang["t_ns"])
         out["misses_before_kill"] = int(hang["kv"].get("misses", 0)) or None
+        out["blocked_call"] = hang["kv"].get("blocked") == "1"
     up = next((e for e in after if e["event"] == "up" and e["t_ns"] >= restarts[0]["t_ns"]),
               None)
     if up:
@@ -115,7 +122,11 @@ def describe(summary: Optional[dict]) -> str:
     if not summary or not summary.get("restarts"):
         return ""
     cfg = summary.get("config") or {}
-    if summary.get("cause") == "watchdog":
+    if summary.get("cause") == "watchdog" and summary.get("blocked_call"):
+        s = ("A heartbeat call did not return (the driver neither replied nor released the "
+             f"client); the watchdog declared the driver stuck {summary.get('detect_ms')} ms "
+             "after the message, killed it and started it again")
+    elif summary.get("cause") == "watchdog":
         s = (f"The watchdog saw {summary.get('misses_before_kill')} heartbeats in a row "
              f"fail (one every {cfg.get('period_ms')} ms, {cfg.get('deadline_ms')} ms to "
              f"reply), declared the driver stuck {summary.get('detect_ms')} ms after the "
