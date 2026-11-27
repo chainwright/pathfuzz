@@ -1,0 +1,8 @@
+Fri Nov 27 04:04:07 UTC 2026
+$ build/secpol_check.sh gen
+guest transcript: <repo>/docs/secpol_evidence_2026-11-26/03_generation_run_guest.log
+generation run done: driver.type=pf_driver_t client=ok control.type=pf_driver_b_t control_probe=ok generator=running
+$ build/secpol/collect_policy.sh
+     509 <repo>/build/secpol/generated_raw.secpol
+     480 <repo>/build/secpol/base_generated.secpol
+     989 total

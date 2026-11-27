@@ -1,0 +1,74 @@
+# pathfuzz.secpol -- hand-written security-policy fragment for the Pathfuzz
+# demo driver. Appended to base_generated.secpol by build/make_secpol_image.sh.
+#
+# What it expresses (everything below runs as uid 0; only the type differs):
+#   pf_driver_t    the demo resource manager. May attach /dev/pf_sensor and
+#                  nothing else; four abilities, no channel_connect of its own.
+#   pf_client_t    may connect to channels owned by the two driver types.
+#   pf_other_t     identical to pf_client_t except that it has no connect rule
+#                  for the drivers: the "anybody else" case.
+#   pf_driver_b_t  control type for the test: same abilities as pf_driver_t but
+#                  its allow_attach names /dev/pf_sensor_b instead.
+#
+# Ability lists are the ones secpolgenerate recorded for these programs on the
+# phase-1 image (see generated_raw.secpol): prot_exec and map_fixed are needed
+# by the dynamic loader, pathspace and public_channel by resmgr_attach(), and
+# devb_t is the block driver that serves the directory the test binaries run in.
+# No ability is granted to non-root ids and there is no default_rules grant, so
+# a pf_* process has exactly what is listed here.
+
+type pf_driver_t;
+type pf_driver_b_t;
+type pf_client_t;
+type pf_other_t;
+
+# --- the confined driver ----------------------------------------------------
+allow_attach pf_driver_t {
+    /dev/pf_sensor
+};
+allow pf_driver_t self:ability {
+    pathspace
+    public_channel
+    prot_exec
+    map_fixed
+};
+
+# --- control twin: differs from pf_driver_t only in the path ------------------
+allow_attach pf_driver_b_t {
+    /dev/pf_sensor_b
+};
+allow pf_driver_b_t self:ability {
+    pathspace
+    public_channel
+    prot_exec
+    map_fixed
+};
+
+# --- who may talk to the driver ------------------------------------------------
+allow pf_client_t self:ability {
+    prot_exec
+    map_fixed
+};
+allow pf_client_t devb_t:channel connect;
+allow pf_client_t { pf_driver_t pf_driver_b_t }:channel connect;
+
+# --- everybody else: same as the client, minus the driver connect rule ----------
+allow pf_other_t self:ability {
+    prot_exec
+    map_fixed
+};
+allow pf_other_t devb_t:channel connect;
+
+# --- the test harness ----------------------------------------------------------
+# The root ssh login (user_root_t, from the generated base) may start processes
+# of the four types above with `on -T`. It gets no connect rule for the driver
+# channels, so the login shell itself cannot open /dev/pf_sensor.
+#
+# secpolcompile refuses a settypeid to a type that holds a privilege the
+# launching type lacks unless that gain is declared, hence the gain_priv lines:
+# they say out loud that this login is a launcher for the pf_* types. On a
+# product image the launcher would be the system start-up type, not a login.
+allow user_root_t self:ability {
+    settypeid:pf_driver_t,pf_driver_b_t,pf_client_t,pf_other_t
+    gain_priv:channel_connect
+};

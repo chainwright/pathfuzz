@@ -1,0 +1,12 @@
+Fri Nov 27 04:20:37 UTC 2026
+$ PF_TARGET_DIR=<workdir>/qemu-target build/make_secpol_image.sh secure   (script shows the last 5 lines of mkqnximage output)
+sed: couldn't open temporary file output/build/sedEhPdU8: Permission denied
+sed: couldn't open temporary file output/build/sedJaISHS: Permission denied
+
+--policy='<repo>/build/out/secpol/policy_combined.secpol'
+--secpol='secure'
+
+For full list of options, run "mkqnximage --options"
+-rw-r--r--  1 mini  staff       169 Nov 26 22:20 <workdir>/qemu-target/vm-x86_64-secpol/output/disk-qemu.vmdk
+-rw-r--r--  1 mini  staff  12014608 Nov 26 22:20 <workdir>/qemu-target/vm-x86_64-secpol/output/ifs.bin
+exit status: 0

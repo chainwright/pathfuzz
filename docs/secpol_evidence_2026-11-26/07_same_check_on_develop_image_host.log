@@ -1,0 +1,17 @@
+Fri Nov 27 04:20:25 UTC 2026
+# Same check script, full mode, run against the phase-1 image (--secpol=develop: secpolgenerate
+# grants and records instead of refusing). Expected result: the confinement checks FAIL here.
+# Purpose: show that the script can fail, and that the refusals seen on the secure image come
+# from the enforced policy and not from the test setup.
+$ build/secpol_check.sh
+guest transcript: <repo>/docs/secpol_evidence_2026-11-26/07_same_check_on_develop_image_guest.log
+FAIL (a) policy loaded and enforcing -- secpol.bin=absent-or-empty policy_id=1 secpolgenerate=running undefined-type-run exit=0
+PASS (b) driver runs as pf_driver_t and attaches /dev/pf_sensor -- type=pf_driver_t uid=0 path=present
+PASS (c) pf_client_t sends the valid probe -- result=ok errno=0 exit=0
+FAIL (d) pf_other_t is refused at open -- result=ok errno=0 exit=0
+FAIL (d2) uid-0 login shell type user_root_t is refused at open -- result=ok errno=0
+FAIL (e) pf_driver_t cannot attach /dev/pf_sensor_b -- path=present client-open errno=0 driver said: sensor_rm: /dev/pf_sensor_b up (variant twin)
+FAIL (f1) control for (d): same binary, uid and arguments, only the type differs -- pf_client_t=ok pf_other_t=ok
+FAIL (f2) control for (e): same binary attaches /dev/pf_sensor_b as pf_driver_b_t -- path=present type=pf_driver_t probe=ok
+secpol_check: 6 check(s) failed
+exit status: 1
