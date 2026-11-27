@@ -145,7 +145,8 @@ pathfuzz accept --target targets/sensor_rm.json --budget 5      # live; exit 0 /
 
 writes `acceptance/` with:
 
-- `record.json`: tool commit, guest and toolchain versions, SHA-256 of the
+- `record.json`: tool commit (at measurement time and at pack time), guest and
+  toolchain versions, SHA-256 of the
   image, binaries, header, seeds, reproducers and guard; the campaign; findings;
   the bystander table (median and range); fix-proof results; limits; what is not
   built.

@@ -16,11 +16,12 @@
     "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
   },
   "label": "QEMU TCG, emulated",
-  "generated_utc": "2026-11-27T03:34:32Z",
+  "generated_utc": "2026-11-27T03:40:58Z",
   "tool": {
     "name": "pathfuzz",
-    "commit": "5785bc08e8c3c2962a5562baf8c6d9fc9ab8ddc8",
-    "dirty": false
+    "commit": "2afb3891b0b440975e3cdd848732afa19bb06745",
+    "dirty": false,
+    "dirty_scope": "src drivers build targets"
   },
   "environment": {
     "tool_at_run": {
@@ -573,6 +574,7 @@
     "The bystander sends the target's own valid probe message at 1 kHz; lane B is the same loop against an independent healthy driver instance, not an arbitrary workload.",
     "A guard is derived from the header and the finding and is proved only by replaying the listed reproducers on a driver that can be rebuilt from source. It is not a proof for all inputs.",
     "The restart supervisor is a shell loop that restarts a process that exited. A driver that stays alive but stops answering is not restarted, so its outage lasts to the end of the measured run.",
+    "The quiet baseline moves by a few missed deadlines from one set of runs to the next under emulation. A budget smaller than that noise cannot be resolved by this setup; the recorded ranges show how large it was in this run.",
     "One architecture (x86_64) and one guest image were tested."
   ],
   "not_built": [
