@@ -53,7 +53,7 @@ echo "6/7 re-check the committed acceptance evidence offline (no target)"
 # Each committed pack names the run it was built from; rebuild the pack from
 # that run's recorded evidence and require the same verdict and exit code.
 for T in sensor_rm:1:REJECT sensor_rm_twin:0:ACCEPT logbuf_rm:1:REJECT logbuf_rm_twin:0:ACCEPT \
-         ring_rm:1:REJECT ring_rm_twin:0:ACCEPT eventfd_mgr:0:ACCEPT; do
+         ring_rm:1:REJECT ring_rm_twin:0:ACCEPT; do
   name=${T%%:*}; rest=${T#*:}; want=${rest%%:*}; word=${rest#*:}
   REC=acceptance/$name/record.json
   [ -f "$REC" ] || fail "no committed acceptance record for $name"

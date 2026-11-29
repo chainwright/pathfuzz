@@ -155,6 +155,6 @@ what it blocks; the driver's part of that policy is generated from
 ## Reproduce it yourself
 
 - No SDK: `make test`, the commands at the top of the README, and
-  `build/check_quickstart.sh` (it rebuilds all seven packs from the
+  `build/check_quickstart.sh` (it rebuilds all six packs from the
   recorded runs and requires the same verdicts).
 - With the SDK: `docs/build_plan.md` and `docs/spike_go_no_go.md`.

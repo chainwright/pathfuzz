@@ -18,7 +18,7 @@ measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
 ## One caveat on every timing number
 
 - **[live]** In this emulator our 1 kHz client woke more than 1 ms late on
-  452 to 2068 of 3000 ticks per run (15 to 69 %) across the seven packs:
+  452 to 2068 of 3000 ticks per run (15 to 69 %) across the six packs:
   1168 to 2068 (39 to 69 %) in every row but one, and 452 to 665 (15 to 22 %)
   in the `ring_rm` no-watchdog row, where its loop was blocked for most of the
   run. Those ticks are counted as `late_wakeups` and are not missed deadlines,
@@ -60,13 +60,13 @@ measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
 - **[live]** `ring_rm`, 300 inputs, 31 edges: 21 raw, 18 reproduced, 1
   distinct (goes silent; no source line). `-090313Z`. Twin: 0, `-091345Z`.
 - **[live]** `eventfd_mgr` (third party, unmodified, not instrumented, one
-  run, `-091602Z`): results held back until the organisers say whether
+  run): its run and pack are not in this repository until the organisers say whether
   BlackBerry-published code counts as QNX-provided software under their
   27 Nov forum answer.
 - **[live]** Every distinct finding replays 3/3 on the planted build and is
   `ok` 3/3 on the clean twin.
 - **[live]** Verdicts at budget 5: three planted drivers REJECT, three twins
-  ACCEPT (`eventfd_mgr`: held back, above). `acceptance/*/VERDICT.txt`.
+  ACCEPT (`eventfd_mgr`: not included, above). `acceptance/*/VERDICT.txt`.
 
 ## Missed 1 ms deadlines of the bystander, median (range), 10 runs
 
@@ -121,7 +121,7 @@ measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
 - **[reproducible]** The verdict of every committed pack is recomputed offline
   from its run; a run of another target is refused.
   `build/check_quickstart.sh`, `tests/test_reach.py`.
-- **[reproducible]** `pathfuzz.sarif` in the seven packs validates against
+- **[reproducible]** `pathfuzz.sarif` in the six packs validates against
   the OASIS SARIF 2.1.0 schema (checked 27 Nov 2026 with `jsonschema` against
   the schema file downloaded from docs.oasis-open.org, SHA-256 `c3b4bb2d…682e`;
   the schema is not committed). `tests/test_exports.py` repeats it when

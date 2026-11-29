@@ -14,16 +14,16 @@ repository. What is planned and not built: `docs/BUILT.md`.
 | HTML report, tick timeline, restart marker from committed runs | `tests/test_html_report.py`, `tests/test_timeline.py`, `tests/test_watchdog.py` | `pathfuzz report runs/cov_20261127-084359Z/results.json --html r.html`; `pathfuzz timeline acceptance/sensor_rm/timeline/lanes.json` |
 | Guard generation; guards compiled and run on the reproducer bytes by every host compiler found | `tests/test_harden.py`, `tests/test_window.py`, `tests/test_block.py` | `make test`; `build/check_host_gcc.sh` (docker) |
 | Late wake-ups are stated in every record, report and verdict file | `tests/test_truth.py`, `tests/test_packs_current.py` | `make test`; `grep -A3 timing_note acceptance/sensor_rm/record.json` |
-| Verdicts of all seven packs recomputed offline; a run of another target is refused | `build/check_quickstart.sh`, `tests/test_accept.py`, `tests/test_reach.py` | `./build/check_quickstart.sh` |
+| Verdicts of all six packs recomputed offline; a run of another target is refused | `build/check_quickstart.sh`, `tests/test_accept.py`, `tests/test_reach.py` | `./build/check_quickstart.sh` |
 | SARIF 2.1.0, JUnit and the handling record are derived from the record | `src/pathfuzz/exports.py`, `tests/test_exports.py` | `make test`; with the OASIS schema file: `PF_SARIF_SCHEMA=/path/sarif-schema-2.1.0.json make test` |
 | Policy fragment generated from `target.json` | `tests/test_secpol.py` | `pathfuzz secpol --target targets/sensor_rm.json` |
 | The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 273 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
 
 ## Measured live (QNX 8.0 on QEMU x86_64, TCG, emulated), iteration 5
 
-All seven packs: 27 Nov 2026, 08:43–09:18 UTC, one session, one guest, the
+All runs: 27 Nov 2026, 08:43–09:18 UTC, one session, one guest, the
 current meter. The six demo packs ran on a clean tree at `74bc8ab`, the
-`eventfd_mgr` run at `1ffaece`; all were packed at `f227f2a` (both
+`eventfd_mgr` run at `1ffaece`; the six packs were built at `f227f2a` (both
 commits are in each `record.json`).
 
 | Evidence | Where |
@@ -33,13 +33,13 @@ commits are in each `record.json`).
 | `sensor_rm`: 300 inputs, 42 edges, 2 distinct findings; twin 0 | `runs/cov_20261127-084359Z/`, `-085517Z/` |
 | `logbuf_rm`: 300 inputs, 30 edges, 1 finding; twin 0 | `runs/cov_20261127-085652Z/`, `-090109Z/` |
 | `ring_rm`: 300 inputs, 31 edges, 1 finding (goes silent); twin 0 | `runs/cov_20261127-090313Z/`, `-091345Z/` |
-| `eventfd_mgr` (third party, unmodified, pinned commit, not instrumented), one run: results held back until the organisers say whether BlackBerry-published code counts as QNX-provided software under their 27 Nov forum answer | `runs/cov_20261127-091602Z/`, `acceptance/eventfd_mgr/` |
+| `eventfd_mgr` (third party, unmodified, pinned commit, not instrumented), one run: its run and pack are not in this repository until the organisers say whether BlackBerry-published code counts as QNX-provided software under their 27 Nov forum answer | — |
 | Reproducers, replay 3/3, twin `ok` 3/3; crash attributed to a source line | `acceptance/*/reproducers/`, `record.json` → `findings` |
 | Bystander cost, median and range over 10 runs, with late wake-ups per row | `record.json` → `bystander_table` |
 | Recovery: restarted 10/10; no-watchdog reference still out 10/10 | `bystander_table[].recovery`, the `reference` rows |
 | Per-tick logs for two lanes, before and after the guard | `acceptance/*/timeline/` |
 | Guard proofs: reproducers rejected 3/3, valid seeds 2/2, cost inside the budget | `record.json` → `fix_proof`, `guards/pf_guard.h` |
-| Verdicts at budget 5: three REJECT, three twins ACCEPT (`eventfd_mgr` held back, below) | `acceptance/*/VERDICT.txt` |
+| Verdicts at budget 5: three REJECT, three twins ACCEPT (`eventfd_mgr` not included, below) | `acceptance/*/VERDICT.txt` |
 | Hashes of image, binaries, header, seeds, target file, reproducers, guard | `record.json` → `target`, `environment` |
 | A reproducer built with one `qcc` line and run by hand; a header with unguarded SDP includes checked by `qcc` | `docs/TRANSCRIPTS_2026-11-27.md` |
 | Watchdog self-check on a frozen driver, six runs, every output | `docs/WATCHDOG_SELFCHECK_2026-11-27.md` |
@@ -80,7 +80,7 @@ commits are in each `record.json`).
   driver did not go silent there. The limits text in that pack speaks of a
   request that was not answered, which fits `ring_rm` better than this case.
 - `eventfd_mgr`: one run, no coverage feedback, a `write` as the probe, no
-  lane B and no twin; results held back until the organisers say whether
+  lane B and no twin; its run and pack are not in this repository until the organisers say whether
   BlackBerry-published code counts as QNX-provided software under their
   27 Nov forum answer. The driver's source is not in this repository.
 - Every bystander number was taken with the driver under the harness watchdog
