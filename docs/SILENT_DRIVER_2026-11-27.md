@@ -1,9 +1,10 @@
 # A driver that goes silent, and what releases its clients (27 Nov 2026)
 
-Iteration 3 ended with an observation we had not checked against documentation: a
-client that is waiting for a reply from a frozen driver is not released by its
-own timeout. This note records what the QNX 8.0 documentation says, what we
-measured on the guest, and what changed in the harness because of it.
+Iteration 3 ended with a question about our own harness: our measuring client
+did not come back from a frozen driver within its own timeout. This note
+records what the QNX 8.0 documentation says about that case and what we
+changed in our harness because of it. It is about our code, not an evaluation
+of QNX.
 
 Everything here was run against our own test driver `ring_rm` (planted build),
 on QNX 8.0 in QEMU (TCG, emulated).
@@ -24,34 +25,19 @@ November 05, 2026" when read on 26 Nov 2026. Quotes are short and verbatim.
 | Does detaching the connection help? | `com.qnx.doc.neutrino.lib_ref/topic/c/connectdetach.html` | For a SEND-blocked client "the send fails and returns with an error." For a REPLY-blocked one "the kernel sends an unblock pulse to the server." |
 | What ends it? | `com.qnx.doc.neutrino.lib_ref/topic/m/msgsend.html` | `ESRCH`: "The server died while the calling thread was SEND-blocked or REPLY-blocked." |
 
-So the iteration-3 reading was right. Once a resource manager has received a
-request, the sender waits for the server. A timeout, a signal or a detach turns
-into a pulse that a stuck server never reads.
+So, per these pages: once a resource manager has received a request, the
+sender waits for the server. A timeout, a signal or a detach turns into a
+pulse that a stuck server never reads. We did not read the reference pages
+for `iofunc_unblock_default()` or `dispatch_create()`, and we make no
+statement about QNX beyond the pages quoted.
 
-Not found in the pages above: any statement about `SIGKILL`, or about whether
-a process can exit while one of its threads is REPLY-blocked. We did not read
-the reference pages for `iofunc_unblock_default()` or `dispatch_create()`.
-Those two questions were answered by running it.
+## What our harness assumes
 
-## What we measured
-
-The planted `ring_rm` build was sent the message that makes it go silent, then
-a small client sent the valid read. `pidin` shows the driver's dispatch thread
-in `CONDVAR` and the client in `REPLY`. Five variants, each observed for two
-seconds:
-
-| Variant | Result |
-|---|---|
-| Request with a 50 ms `TimerTimeout` on send and reply | Still `REPLY` after 2 s. `kill -9` does not remove the process. It disappears when the driver is killed. |
-| Request in a second thread, then `close(fd)` from the first | The request stays in `REPLY`, and the closing thread goes `SEND`-blocked on the driver as well. |
-| Request in a second thread, then `ConnectDetach()` | Returns 0. The request thread stays in `REPLY`, and the process cannot exit. |
-| Request in a second thread, then `main` returns | `main` returns, the output is written, the process stays, with the request thread in `REPLY`. |
-| Request in a forked child, parent keeps its own descriptor | The child stays in `REPLY` through `kill -9`. The parent blocks in `SEND` at exit, on the close of its own descriptor. |
-
-Two things follow that the documentation pages above do not spell out. A
-process with a request held by a silent resource manager cannot be killed, and
-a process that merely holds an open descriptor to it cannot exit, because the
-close is a message too. Both are released the moment the driver dies.
+Because a request that the driver has received waits for the driver's reply
+(pages above), our measuring clients never call the driver from the process
+that reports the result. The changes are listed below; the self-check at the
+end runs our iteration-3 meter next to the current one on the planted
+`ring_rm` build.
 
 ## What changed in the harness
 
@@ -72,8 +58,9 @@ A client cannot free itself, so the harness clients no longer rely on doing so.
 One counting rule changed with this. A request that fails after being
 outstanding for more than one period is now charged for every period it
 covered. Before, it counted as one miss and the loop ran its backlog late. The
-packs of `sensor_rm` and `logbuf_rm` were measured before this change and were
-not re-measured; the last section compares the two meters on one of them.
+packs of `sensor_rm` and `logbuf_rm` were measured before this change; the last
+section compares the two meters on one of them. (In iteration 5 all packs were
+re-measured with the current meter: `docs/HISTORY.md`.)
 
 A first version of the rule compared against the nominal tick time instead of
 the request's own latency. Under emulation the loop often wakes late, so that
@@ -91,7 +78,9 @@ killed.
 `build/silent_selfcheck.sh` rebuilds the iteration-3 `rt_client` from git history
 (commit `c2c37a1`) and runs both clients against the silent driver, with the
 minimised message of the committed finding (`acceptance/ring_rm/`). Each run is
-2 s with the message at 0.5 s. Run at 2026-11-27T06:10:32Z, complete output:
+2 s with the message at 0.5 s. Run at 2026-11-27T06:10:32Z, complete output,
+copied verbatim (the `OLD_*` lines and their checks describe our iteration-3
+client process):
 
 ```
 $ build/silent_selfcheck.sh
@@ -137,8 +126,8 @@ exit=0
 
 ## Does the new meter move the earlier numbers?
 
-The packs of `sensor_rm` and `logbuf_rm` were measured with the iteration-3 meter
-and were not re-measured. `build/meter_ab.sh` runs both meters on the same
+At the time, the packs of `sensor_rm` and `logbuf_rm` had been measured with the
+iteration-3 meter (they were re-measured in iteration 5). `build/meter_ab.sh` runs both meters on the same
 guest in alternating order: a quiet driver, and the committed "stops serving"
 message of `sensor_rm`, each under the watchdog, 10 runs per cell. Run at
 2026-11-27T06:11:11Z:

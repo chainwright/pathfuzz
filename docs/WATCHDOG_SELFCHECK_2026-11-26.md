@@ -12,14 +12,10 @@ What the run shows:
 
 - A frozen driver produces **no failed heartbeat at all**. The watchdog's
   heartbeat thread sits in state `REPLY` on the driver's pid (the `WD_THREAD`
-  lines, from `pidin`), and its 20 ms kernel timeout does not bring the call
-  back. Our reading: the frozen driver's thread was waiting in receive, so the
-  request is handed over and the client is REPLY-blocked at once; from that
-  state a client timeout becomes a request to the server to release the
-  client, and a frozen server does not serve it. We did not confirm this
-  against kernel documentation in this session; the observation stands either
-  way. (Checked about two hours later, in the next session: the QNX 8.0 documentation says the same. Sources
-  and a planted driver that produces the case: `SILENT_DRIVER_2026-11-27.md`.)
+  lines, from `pidin`), and its 20 ms timeout does not bring the call back.
+  The QNX 8.0 documentation describes this for a request the server has
+  already received; sources, and what we changed in our harness, are in
+  `SILENT_DRIVER_2026-11-27.md`.
 - The watchdog therefore recovers through its second rule: the same heartbeat
   call seen still pending on two checks a deadline apart. It kills the driver,
   starts a new one, and a valid probe is answered again.

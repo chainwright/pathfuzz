@@ -10,8 +10,8 @@ in this setup.
 
 QNX SDP 8.0 (`~/qnx800`), guest `QNX 8.0.0 2026/06/05` x86_64 under QEMU 11.1.3
 (TCG on an Apple-silicon host), `qcc` -> GCC 12.2.0, `libasan.so.8` (8.0.0)
-pushed to the guest, ASLR off (`on -ad`, required: the QNX ASan runtime refuses
-to start with ASLR on), guest RAM 3200 MB (required: the runtime refuses < 3 GB).
+pushed to the guest, ASLR off (`on -ad`) and guest RAM 3200 MB, both needed for
+our ASan build to start in this setup.
 Target: the **clean twin** `sensor_rm` (no planted defect), the ASan build.
 
 ## What happens, by execution
@@ -41,10 +41,9 @@ never serviced the attached path).
   `use_sigaltstack=0` does not change this. So there is **no usable sanitizer
   backtrace** to attribute the fault — we would be guessing, and we do not claim
   a report we cannot produce.
-- **The ASan runtime itself is healthy.** The same runtime, same guest, same
-  ASLR-off setting produces a correct report for a trivial global overflow. The
-  fault is specific to the **instrumented resource manager's interaction with the
-  QNX message-passing receive path**, not to ASan being broken in general.
+- **A trivial ASan program reports correctly** on the same guest with the same
+  ASLR-off setting (a global overflow). So the fault shows up in **our
+  instrumented resource manager** in this setup; we did not isolate the cause.
 - Already ruled out earlier (SPIKE_RESULT #3): the memory/string interceptors
   (`replace_intrin=0`, `replace_str=0`, `intercept_str*=0`) and stack/globals
   instrumentation (`--param asan-stack=0` / `asan-globals=0`). Re-confirmed here
@@ -58,8 +57,8 @@ The campaign's crash oracle is the **abnormal-exit signal on the non-sanitizer
 builds**, which cleanly separates the planted driver from the twin (5 findings
 vs 0 across 21 messages in both spike runs). The ASan probe on a valid message
 ran in the 11 Nov spike (`spike.py`, `asan_probe`); the coverage-guided
-campaigns do not build or run an ASan variant, so a future SDP/runtime that
-fixes this would have to be re-checked by hand.
+campaigns do not build or run an ASan variant, so a different setup in which
+our instrumented build starts would have to be re-checked by hand.
 
 This is the honest position: the finding is a crash **decided by abnormal exit**,
 with a 16-byte one-message reproducer and a measured real-time cost; it is not
@@ -70,7 +69,7 @@ labelled an "ASan report", because we have none.
 - Try the `gcc_ntoaarch64le` build once the aarch64 virt BSP is installed
   (owner step in QNX Software Center): a different code generator / stack layout
   may let ASan's unwinder survive.
-- Read the SDP 8.0 ASan notes for a documented receive-path / signal-stack
-  caveat; try `-cpu` without the newest x86 features under TCG.
+- Read the SDP 8.0 ASan notes for documented build options for resource
+  managers; try `-cpu` without the newest x86 features under TCG.
 - If a backtrace is ever needed, capture it from the kernel side (a core via the
   QNX dumper) rather than from ASan, since ASan's own reporter nests here.

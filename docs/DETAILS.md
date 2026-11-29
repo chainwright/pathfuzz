@@ -7,9 +7,10 @@ numbers are from the iteration-5 packs in `acceptance/` (27 Nov 2026,
 otherwise. "Iteration N" is explained in `docs/HISTORY.md`.
 
 Every missed-deadline number below shares one caveat, stated once in the README
-under "Limits": in this emulator the 1 kHz client itself woke more than 1 ms
-late on roughly 40 to 70 % of its ticks, and those ticks are not counted as
-missed.
+under "Limits": in this emulator our 1 kHz client woke more than 1 ms late on
+15 to 69 % of its ticks (39 to 69 % in every row but the `ring_rm`
+no-watchdog one), those ticks are not counted as missed, and we did not
+isolate the cause.
 
 ## Recovery when a driver stops serving
 
@@ -48,12 +49,14 @@ can restart a process that dies; we did not build on it or measure it.
 `pf_watchdog` is a test fixture standing in for a health monitor.
 
 `build/watchdog_selfcheck.sh` tests the fixture on a healthy driver frozen with
-`SIGSTOP`. No heartbeat fails there. The call stays REPLY-blocked and its
-timeout does not bring it back, so only the "call never returned" rule
-recovers the driver: it declares it stuck after 118 to 128 ms and it answers
-again after 126 to 138 ms (three runs on 27 Nov, 04:5x UTC; the output of run 1
-is committed, the other two were read off the terminal). Record:
-`docs/WATCHDOG_SELFCHECK_2026-11-26.md`.
+`SIGSTOP`. No heartbeat fails there: the watchdog's heartbeat call does not
+come back, so only its "call never returned" rule recovers the driver. In six
+runs on 27 Nov 2026, 09:18 UTC, it declared the driver stuck 219.1 to 226.4 ms
+after the last probe and had it answering again 227.3 to 234.3 ms after it,
+every output committed: `docs/WATCHDOG_SELFCHECK_2026-11-27.md`. (The
+iteration-3 record, `docs/WATCHDOG_SELFCHECK_2026-11-26.md`, has three runs at
+about 100 ms less; the 27 Nov note attributes the difference to the sender's wait,
+not measured separately.)
 
 ## When a driver goes silent
 
@@ -69,11 +72,8 @@ already been received is not released by its own timeout. The resource-manager
 library creates its channel with `_NTO_CHF_UNBLOCK`, so a timeout or a signal
 only sends the server a pulse, and the client waits until the server replies.
 That is documented behaviour; `docs/SILENT_DRIVER_2026-11-27.md` lists the
-pages. On the guest we also saw what those pages do not spell out: `kill -9`
-does not remove such a client, closing or detaching the connection from
-another thread does not free it, and a process that only holds an open
-descriptor to the silent driver cannot exit. Everything is released when the
-driver dies.
+pages. So our measuring clients never call the driver from the process that
+reports the result.
 
 So the iteration-3 deadline meter, which called the driver from its own loop with a
 50 ms timeout, would have stalled on this driver and reported nothing. The
@@ -87,9 +87,9 @@ harness clients were rebuilt so that they cannot be held:
 - `pf_agent` kills the driver when one of its calls is held, and reports the
   input as a hang.
 
-`build/silent_selfcheck.sh` shows both sides live. The iteration-3 meter, rebuilt
+`build/silent_selfcheck.sh` shows both sides live. Our iteration-3 meter, rebuilt
 from git history, is still running two seconds after its run should have
-ended, in state `REPLY`, and survives `SIGKILL`. The current one finishes on
+ended and has reported nothing. The current one finishes on
 time with 1475 of 2000 deadlines counted as missed and the request marked as
 still blocked. Under the watchdog the driver is restarted and the same client
 is answered again 113 ms after the message. Twelve checks, all passing; the
@@ -206,34 +206,16 @@ process, the iteration-3 policy refused the `fork`, and seven of the ten checks
 failed. The recording image was rebuilt, `secpolgenerate` listed `fork` for
 the client type, and that one ability went into `target.json`.
 
-Does enforcement cost the allowed client anything? `build/secpol_cost.sh` runs
-the same bystander steps on three images, 10 runs per cell, with a plain
-restart loop as the supervisor on all of them:
+The policy image is checked for what it blocks (the ten checks above, decided
+by execution). Following the organisers' 27 Nov 2026 forum answer, we publish
+no timing comparison between QNX images.
 
-| missed 1 ms deadlines in 3 s, median (range) | no policy | policy recorded, not enforced | policy enforced |
-|---|---:|---:|---:|
-| no message | 7 (3–15) | 6.5 (2–11) | 6.5 (3–13) |
-| a valid `sensor_config` message | 5.5 (2–10) | 6 (2–11) | 6.5 (1–10) |
-| the recorded "driver exits" message, planted build | 20 (16–26) | 21.5 (17–28) | 25 (18–28) |
+## Held requests
 
-With no message and with a valid one, the medians lie within one missed
-deadline of each other and the ranges overlap. This setup cannot resolve a
-cost of enforcement for the allowed client. The last row is not like for like:
-on the enforcing image the system core dumper was still running after the
-script's attempt to stop it (we take the policy to be the reason), while it
-was stopped on the other two. No watchdog ran under the
-policy. Details and limits: `docs/secpol_evidence_2026-11-27/README.md`.
-
-
-## Held requests, and what the agent learned about starting a process
-
-A further thing the guest showed in iteration 5: starting a new process from a
-process that holds a connection to the silent driver is held as well. The
-campaign agent wanted to ask "does the driver still answer somebody else?" at
-the moment one of its calls was held, by starting a small sender. That start
-never returned, with the descriptor marked close-on-exec too. The agent now
-forks its helper when it starts, before it has any connection to the driver.
-One observation, not found in the documentation pages we read.
+The campaign agent needs to ask "does the driver still answer somebody else?"
+at the moment one of its calls is held. It forks a helper for that when it
+starts, before it has any connection to the driver, so the helper never
+shares a held connection.
 
 That question matters for a target we did not write. A request that is not
 answered is not always a defect: a read with nothing to read may wait by

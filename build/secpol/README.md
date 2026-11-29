@@ -7,7 +7,7 @@ Files
 - `generated_raw.secpol` — verbatim output of `/dev/secpolgenerate/policy` on the generation image, kept for comparison.
 - `collect_policy.sh` — fetches the generator output from the booted generation image and writes the two files above.
 - `guest_check.sh` — the guest half of `build/secpol_check.sh`.
-- `guest_cost.sh` — the guest half of `build/secpol_cost.sh` (bystander measurement, with or without types).
+- `guest_cost.sh` — the guest half of `build/secpol_cost.sh`. Kept in the tree; no numbers from it are published (organisers' forum answer, 27 Nov 2026: no timing comparison between QNX images).
 
 How the base was produced (26 Nov 2026, QNX SDP 8.0, x86_64, QEMU TCG)
 
@@ -24,7 +24,6 @@ Then the enforcing image and the test
     build/make_secpol_image.sh secure     # mkqnximage --secpol=secure --policy=base+fragment
     build/qemu_run.sh start && build/qemu_run.sh wait
     build/secpol_check.sh                 # PASS/FAIL per check, non-zero exit on any FAIL
-    build/secpol_cost.sh typed secure     # bystander numbers on this image, 10 runs per row
     build/qemu_run.sh stop
 
 Notes on the policy
@@ -35,4 +34,4 @@ Notes on the policy
 - `pf_client_t` may connect to the driver channels. `pf_other_t` is the same type without that rule.
 - `pf_driver_b_t` exists only as a control: same abilities, different `allow_attach` path.
 - The root ssh login type (`user_root_t`) is the launcher in this test image: it may `on -T` into the four types (`settypeid` plus the `gain_priv` the compiler asks for) but has no connect rule to the driver itself. On a product image the launcher would be the start-up type, and no interactive login would hold that right.
-- Recorded results and limits: `docs/secpol_evidence_2026-11-26/README.md` (iteration 3, hand-written fragment) and `docs/secpol_evidence_2026-11-27/README.md` (generated fragment, bystander numbers).
+- Recorded results and limits: `docs/secpol_evidence_2026-11-26/README.md` (iteration 3, hand-written fragment) and `docs/secpol_evidence_2026-11-27/README.md` (generated fragment).

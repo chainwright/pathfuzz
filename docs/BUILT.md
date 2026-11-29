@@ -58,10 +58,10 @@ in `docs/HISTORY.md`.
     fetched at a pinned commit, built with `qcc`, run through `launch` with a
     `write` as the probe (`targets/eventfd_mgr.json`).
 16. **Security-policy image** that confines the demo driver, its fragment
-    generated from `target.json`, a ten-point live check, and the bystander
-    measured with the policy off, recorded and enforced (`secpol.py`,
-    `build/make_secpol_image.sh`, `build/secpol_check.sh`,
-    `build/secpol_cost.sh`).
+    generated from `target.json`, and a ten-point live check of what it
+    blocks (`secpol.py`, `build/make_secpol_image.sh`,
+    `build/secpol_check.sh`). No timing comparison between QNX images is
+    published.
 17. **Host checks under GCC and Clang** and the CI file run locally with
     `act` (`docs/CI_LOCAL_2026-11-26.md`, `docs/CI_LOCAL_2026-11-27.md`).
 
@@ -77,9 +77,9 @@ These do not exist in code and are not part of any claim.
   `secpolgenerate` recorded; the base policy was not reviewed; no watchdog ran
   on the policy image.
 - **PLMS- or HAM-supervised restart.**
-- **High-resolution timers for the 1 kHz client** (`timer_settime()` with
-  `TIMER_TOLERANCE`), which would separate the timer tick from emulator
-  jitter in the late wake-ups.
+- **High-resolution timers for our 1 kHz client** (`timer_settime()` with
+  `TIMER_TOLERANCE`), as one way to look for the cause of its late wake-ups,
+  which we have not isolated.
 - **Budget overrun as a finding inside the loop.** Only findings and valid
   seed messages are priced.
 - **Guards beyond length, window and limit contracts**; guards for sequence

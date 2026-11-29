@@ -44,10 +44,11 @@ what it blocks; the driver's part of that policy is generated from
   resource manager fault at start-up and are not used (`docs/ASAN_OPEN_ITEM.md`).
 - Bystander cost: a 1 kHz SCHED_FIFO client measures missed deadlines per
   message, median and range over 10 runs against a quiet baseline, and logs
-  every tick for a two-lane timeline. Under QEMU TCG that client itself woke
-  more than 1 ms late on 39 to 69 % of its ticks; those ticks are counted
-  separately and are not missed deadlines (README, "What the committed runs
-  found") (`drivers/common/rt_client.c`,
+  every tick for a two-lane timeline. Under QEMU TCG our client woke more than
+  1 ms late on 15 to 69 % of its ticks (39 to 69 % in every row but the
+  `ring_rm` no-watchdog one); those ticks are counted separately and are not
+  missed deadlines, and we did not isolate the cause (README, "What the
+  committed runs found") (`drivers/common/rt_client.c`,
   `src/pathfuzz/timeline.py`).
 - Harden and prove: a guard is generated from the finding and the layout, or
   from a window bound named in `target.json`, compiled into the driver and
@@ -55,22 +56,22 @@ what it blocks; the driver's part of that policy is generated from
 - Recovery: a supervisor written for QNX (`posix_spawn`, `sigtimedwait`,
   `TimerTimeout` on the heartbeat) restarts a driver that exits or stops
   serving; every step is on the monotonic clock of the tick logs
-  (`drivers/common/pf_watchdog.c`). Its live self-check documents a QNX detail:
-  a client already REPLY-blocked on a frozen driver is not freed by its own
-  timeout (`docs/WATCHDOG_SELFCHECK_2026-11-26.md`).
-- A driver that goes silent, handled the way QNX requires: the documentation
-  says a REPLY-blocked client waits for the server whatever its timeout, and on
-  the guest such a client also survived `SIGKILL`. The deadline meter, the
-  sender and the campaign agent were rebuilt so that a silent driver cannot
-  hold them, and a self-check runs the iteration-3 meter next to the new one
+  (`drivers/common/pf_watchdog.c`). Its live self-check, six runs, shows it
+  recovering a driver frozen with `SIGSTOP` through its "call never returned"
+  rule (`docs/WATCHDOG_SELFCHECK_2026-11-27.md`).
+- A driver that goes silent, handled the way the QNX documentation describes:
+  a client whose request has been received waits for the server's reply,
+  whatever its timeout. So our deadline meter, sender and campaign agent never
+  call the driver from the process that reports the result, and a self-check
+  runs our iteration-3 meter next to the new one
   (`docs/SILENT_DRIVER_2026-11-27.md`, `build/silent_selfcheck.sh`).
 - Security policy: a second image built with `mkqnximage --secpol`, a policy
   fragment for the driver generated from `target.json` (`pathfuzz secpol`),
-  ten checks decided on the booted system, and the bystander measured with the
-  policy off, recorded and enforced (`build/secpol_check.sh`,
-  `build/secpol_cost.sh`, `docs/secpol_evidence_2026-11-27/`).
+  and ten checks of what it blocks, decided on the booted system
+  (`build/secpol_check.sh`, `docs/secpol_evidence_2026-11-27/`). We publish no
+  timing comparison between QNX images.
 - Builds with `qcc` (GCC 12.2) for QNX 8.0; runs the target in QEMU.
-- 270 host unit tests, no SDK needed. The CI workflow re-checks the committed
+- 273 host unit tests, no SDK needed. The CI workflow re-checks the committed
   evidence offline. It has been run locally: with `act`, both Python legs
   green, and in a container with GCC 14.2 and Clang 19.1 (both in iteration 4,
   with 202 tests). It has not run on GitHub yet (`docs/CI_LOCAL_2026-11-27.md`).
@@ -114,12 +115,13 @@ what it blocks; the driver's part of that policy is generated from
   watchdog. With no supervisor both cost the rest of the 3 s run (about 1970).
   The price of having no health monitor is in the same table as the price of
   the defect.
-- The silent case is the one a plain client timeout does not cover on QNX. A
-  loop that calls such a driver directly does not miss deadlines; it stops,
-  and it cannot be killed until the driver is. The tool measures that case
-  instead of hanging in it.
-- The second lane puts a number on process isolation: a loop that talks to a
-  different driver had no failed request while the driver under test was down.
+- The silent case is the one a plain client timeout does not cover (QNX
+  documentation, pages in `docs/SILENT_DRIVER_2026-11-27.md`). A loop that
+  calls such a driver directly does not miss deadlines; it stops until the
+  driver replies or dies. The tool measures that case instead of hanging in it.
+- The second lane shows that the cost stays with the driver under test in
+  these runs: a loop that talks to a different driver of ours had no failed
+  request while the driver under test was down.
 - The acceptance pack is aimed at the hand-off between a driver supplier and
   an integrator: a budget, a verdict, and the evidence behind it. It is a test
   record, not a certificate.

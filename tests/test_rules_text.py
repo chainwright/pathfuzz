@@ -1,0 +1,55 @@
+"""The published text stays inside the organisers' forum answer of 27 Nov 2026:
+no performance or functional evaluation of QNX-provided software. Measurements
+of our own drivers and clients are allowed. Host only, no SDK.
+
+These pins keep three wordings out of the public docs once removed: a cause
+for our client's late wake-ups attributed to QNX's timer, a timing comparison
+between QNX images, and guest observations about kernel behaviour.
+"""
+
+import glob
+import os
+import unittest
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+
+PUBLIC = ["README.md", "CLAIMS.md", "JUDGES.md", "EVIDENCE.md"] + sorted(
+    os.path.relpath(p, REPO) for p in glob.glob(os.path.join(REPO, "docs", "**", "*.md"), recursive=True))
+
+
+def flat(path):
+    with open(os.path.join(REPO, path)) as fh:
+        return " ".join(fh.read().split()).lower()
+
+
+class RulesTextTests(unittest.TestCase):
+    def test_no_timer_tick_attribution(self):
+        for p in PUBLIC:
+            t = flat(p)
+            self.assertNotIn("timer tick", t, p)
+            self.assertNotIn("default 1 ms", t, p)
+
+    def test_no_timing_comparison_between_images(self):
+        for p in PUBLIC:
+            t = flat(p)
+            self.assertNotIn("bystander on three images", t, p)
+            self.assertNotIn("cost of enforcement", t, p)
+            self.assertNotIn("does enforcement cost", t, p)
+
+    def test_no_kernel_behaviour_observations(self):
+        for p in PUBLIC:
+            t = flat(p)
+            self.assertNotIn("cannot be killed", t, p)
+            self.assertNotIn("not found in the pages we read", t, p)
+            self.assertNotIn("not found in the documentation pages we read", t, p)
+
+    def test_late_wakeup_range_names_its_rows(self):
+        # the headline range must not be the watchdog rows' range on its own
+        for p in ("README.md", "CLAIMS.md", "JUDGES.md", "EVIDENCE.md", os.path.join("docs", "DETAILS.md")):
+            t = flat(p)
+            self.assertIn("15 to 69 %", t, p)
+            self.assertNotIn("39 to 69 % of its ticks", t, p)
+
+
+if __name__ == "__main__":
+    unittest.main()

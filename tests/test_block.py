@@ -276,7 +276,7 @@ class ClientTests(unittest.TestCase):
         self.assertNotIn(" open(g_path", body)
         self.assertNotIn("close(fd);", body.replace("dev_close(fd);", ""))
 
-    def test_note_records_the_sources_and_the_observation(self):
+    def test_note_records_the_sources_and_makes_no_claim_beyond_them(self):
         doc = read(os.path.join(REPO, "docs", "SILENT_DRIVER_2026-11-27.md"))
         for url in ("lib_ref/topic/t/timertimeout.html", "lib_ref/topic/c/channelcreate.html",
                     "lib_ref/topic/c/connectdetach.html",
@@ -284,8 +284,11 @@ class ClientTests(unittest.TestCase):
                     "getting_started/topic/s1_msg_ntochfunblock.html"):
             self.assertIn(url, doc)
         self.assertIn("_NTO_CHF_UNBLOCK", doc)
-        self.assertIn("SIGKILL", doc)
-        self.assertIn("not found", doc.lower())           # what the docs do not say
+        # Forum answer of 27 Nov 2026: the note is about our harness, not an
+        # evaluation of QNX; no guest observations beyond the quoted pages.
+        self.assertIn("make no statement about QNX beyond the pages quoted", " ".join(doc.split()))
+        self.assertNotIn("## What we measured", doc)
+        self.assertNotIn("cannot be killed", doc)
 
 
 class SelfCheckTests(unittest.TestCase):

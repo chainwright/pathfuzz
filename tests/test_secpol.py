@@ -209,32 +209,13 @@ class Week4EvidenceTests(unittest.TestCase):
         self.assertEqual(host, guest)
         self.assertIn("(immutable)", log)
 
-    def test_bystander_was_measured_on_three_images_ten_runs_each(self):
-        import json
-        seen = {}
-        for name, mode in (("nopolicy", "plain"), ("develop", "typed"), ("secure", "typed")):
-            rec = json.loads(self._read(f"04_budget_{name}.json"))
-            self.assertEqual(rec["mode"], mode)
-            self.assertEqual(rec["errors"], [])
-            self.assertEqual(sorted(rec["rows"]), ["exits", "quiet", "valid"])
-            for row in rec["rows"].values():
-                self.assertEqual(row["runs"], 10)
-                self.assertEqual(row["missed_deadlines"]["n"], 10)
-            seen[name] = rec
-        self.assertIn("immutable", seen["secure"]["info"]["policy"])
-        self.assertEqual(seen["secure"]["info"]["generator"], "absent")
-        self.assertEqual(seen["develop"]["info"]["generator"], "running")
-        self.assertEqual(seen["secure"]["info"]["quiet driver_type"], "pf_driver_t")
-
-    def test_readme_numbers_come_from_the_records(self):
-        import json
+    def test_no_timing_comparison_between_qnx_images_is_published(self):
+        # Organisers' forum answer, 27 Nov 2026: no performance evaluation of
+        # QNX-provided software. The three-image timing data was removed.
+        self.assertEqual([f for f in os.listdir(EVID4) if f.startswith("04_budget")], [])
         readme = self._read("README.md")
-        for name in ("nopolicy", "develop", "secure"):
-            rec = json.loads(self._read(f"04_budget_{name}.json"))
-            for row in ("quiet", "valid", "exits"):
-                m = rec["rows"][row]["missed_deadlines"]
-                self.assertIn(f"{m['median']} ({m['min']}–{m['max']})", readme)
-
+        self.assertNotIn("bystander on three images", readme.lower())
+        self.assertIn("we publish no timing comparison between QNX images", readme)
 
 if __name__ == "__main__":
     unittest.main()

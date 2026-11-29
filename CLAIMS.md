@@ -17,16 +17,17 @@ measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
 
 ## One caveat on every timing number
 
-- **[live]** In this emulator the 1 kHz client itself woke more than 1 ms late
-  on 1182 to 2068 of 3000 ticks per run (39 to 69 %) in the rows with a
-  supervisor; fewer where its loop was blocked for most of the run. Those
-  ticks are counted as `late_wakeups` and are not missed deadlines, because a
-  deadline is measured from issue to reply. `acceptance/*/record.json` →
-  `timing_note`, `bystander_table[].late_wakeups`.
-- **[vendor]** QNX 8.0 aligns timer expiry to a tick of 1 ms by default
-  (https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.prog/topic/timing.html,
-  read 27 Nov 2026). We attribute the late wake-ups to that tick together with
-  QEMU TCG. We did not separate the two.
+- **[live]** In this emulator our 1 kHz client woke more than 1 ms late on
+  452 to 2068 of 3000 ticks per run (15 to 69 %) across the seven packs:
+  1168 to 2068 (39 to 69 %) in every row but one, and 452 to 665 (15 to 22 %)
+  in the `ring_rm` no-watchdog row, where its loop was blocked for most of the
+  run. Those ticks are counted as `late_wakeups` and are not missed deadlines,
+  because a deadline is measured from issue to reply.
+  `acceptance/*/record.json` → `timing_note`,
+  `bystander_table[].late_wakeups` and `.baseline_late_wakeups`; each pack's
+  `VERDICT.txt` gives its own range.
+- **[not claimed]** A cause for the late wake-ups. We did not isolate it, and
+  there is no hardware run.
 
 ## Novelty
 
@@ -96,11 +97,9 @@ measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
 - **[vendor]** Why a client cannot time out of a silent driver: QNX 8.0
   documentation on `_NTO_CHF_UNBLOCK` and `TimerTimeout()`; pages and quotes
   in `docs/SILENT_DRIVER_2026-11-27.md`.
-- **[live]** Observed on the guest, one observation each, not found in the
-  pages we read: such a client survives `SIGKILL`, is not freed by closing or
-  detaching the connection from another thread, a process holding a
-  descriptor to that driver cannot exit, and a process start from one that
-  holds such a connection is held too. Same note and `docs/DETAILS.md`.
+- **[not claimed]** Any statement about QNX behaviour beyond the cited
+  pages. What we built on them: our measuring clients never call the driver
+  from the process that reports the result (same note, `docs/DETAILS.md`).
 - **[live]** The harness clients cannot be held: twelve checks,
   `build/silent_selfcheck.sh`, re-run with the iteration-5 tools (12 of 12).
 - **[live]** A standalone reproducer built with one `qcc` line shows its
@@ -112,10 +111,8 @@ measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
 - **[live]** A QNX 8.0 image built with `mkqnximage --secpol=secure` confines
   the demo driver: ten checks decided by execution.
   `docs/secpol_evidence_2026-11-27/`. Measured in iteration 4, not repeated.
-- **[live]** Bystander on three images (no policy, recorded, enforced), 10
-  runs per cell: quiet 7 (3–15), 6.5 (2–11), 6.5 (3–13). No cost of
-  enforcement this setup can resolve. Iteration 4, different steps than the
-  packs; the three images are compared with each other only.
+- **[not claimed]** Any timing comparison between QNX images. Following the
+  organisers' 27 Nov forum answer, we publish none.
 - **[reproducible]** The policy fragment is generated from `target.json`.
   `tests/test_secpol.py`.
 - **[reproducible]** The guards are plain C, compiled by every host compiler

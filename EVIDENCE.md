@@ -17,7 +17,7 @@ repository. What is planned and not built: `docs/BUILT.md`.
 | Verdicts of all seven packs recomputed offline; a run of another target is refused | `build/check_quickstart.sh`, `tests/test_accept.py`, `tests/test_reach.py` | `./build/check_quickstart.sh` |
 | SARIF 2.1.0, JUnit and the handling record are derived from the record | `src/pathfuzz/exports.py`, `tests/test_exports.py` | `make test`; with the OASIS schema file: `PF_SARIF_SCHEMA=/path/sarif-schema-2.1.0.json make test` |
 | Policy fragment generated from `target.json` | `tests/test_secpol.py` | `pathfuzz secpol --target targets/sensor_rm.json` |
-| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 270 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
+| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 273 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
 
 ## Measured live (QNX 8.0 on QEMU x86_64, TCG, emulated), iteration 5
 
@@ -52,7 +52,6 @@ commits are in each `record.json`).
 | Edge coverage on target (`trace-pc` + `cov_rt.c`) | `docs/COVERAGE_NOTE_2026-11-26.md` |
 | Iteration-3 meter and current meter side by side on `sensor_rm` | `docs/SILENT_DRIVER_2026-11-27.md`, `build/meter_ab.sh` |
 | Security-policy image, ten checks; the same script failing without enforcement | `docs/secpol_evidence_2026-11-26/`, `docs/secpol_evidence_2026-11-27/` |
-| Bystander on three images (no policy, recorded, enforced) | `docs/secpol_evidence_2026-11-27/04_budget_*.json` |
 | Earlier runs and packs | `runs/` (see `docs/HISTORY.md`); the earlier packs are in git history at `b5f4252` |
 
 ## Honesty notes
@@ -60,9 +59,10 @@ commits are in each `record.json`).
 - Every timing number is emulated (QEMU TCG). The quiet baseline is not zero
   (medians of 2 to 5.5 in these packs), so the cost charged to a message is
   the median excess over the baseline, with the range beside each median.
-- The 1 kHz client itself woke more than 1 ms late on 39 to 69 % of its ticks.
-  Those ticks are not missed deadlines. See the README, "What the committed
-  runs found".
+- Our 1 kHz client woke more than 1 ms late on 15 to 69 % of its ticks: 39 to
+  69 % in every row but one, 15 to 22 % in the `ring_rm` no-watchdog row.
+  Those ticks are not missed deadlines, and we did not isolate the cause. See
+  the README, "What the committed runs found".
 - "After the guard" is not perfectly clean: 1 to 3 late replies per lane
   remain in those timeline runs. They appear in both lanes and in quiet runs,
   so we attribute them to the emulator; there is no hardware control.
@@ -85,9 +85,8 @@ commits are in each `record.json`).
 - Every bystander number was taken with the driver under the harness watchdog
   and with the system core dumper stopped; both are in each record.
 - Recovery times are a property of the watchdog settings and the emulator.
-- The security-policy numbers are from iteration 4, taken by different steps
-  with a plain restart loop; their quiet baseline (6.5 to 7) is higher than in
-  the packs. On the enforcing image the core dumper kept running.
+- The security-policy image is checked for what it blocks. We publish no
+  timing comparison between QNX images (organisers' forum answer, 27 Nov).
 - The fix proof covers the listed reproducers on a rebuildable driver.
 - The crash outcome is the abnormal exit of a non-sanitizer build
   (`docs/ASAN_OPEN_ITEM.md`).

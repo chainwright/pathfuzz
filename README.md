@@ -4,8 +4,8 @@
 message costs the real-time loop next to it, hands you a one-file reproducer,
 proposes a guard, and proves by replay that the guard works.**
 
-Today a driver team writes negative tests by hand, one `devctl` at a time, and
-nobody measures what a bad message does to the neighbouring 1 kHz loop.
+Today a driver team writes negative tests by hand, one `devctl` at a time;
+those tests check the reply, not what the message costs the neighbouring 1 kHz loop.
 Pathfuzz reads the message layout from your header, sends malformed messages in
 a coverage-guided loop, and for anything that makes the driver exit, stop
 serving or go silent it writes down three things: the smallest message that
@@ -14,7 +14,9 @@ generated input check stops it.
 
 - **Your driver:** copy `targets/sensor_rm.json`, point it at your header and
   device path, run `pathfuzz campaign --dry-run --target <file>`. Unions and
-  nested structs are read; a binary you cannot rebuild works through `launch`.
+  nested structs are read. Coverage and guards need your header and a build
+  you can compile; a binary you cannot rebuild can be started through
+  `launch` and is fuzzed blind (not yet run on a closed supplier binary).
   Details: `targets/README.md`.
 - **Your security lead gets:** `acceptance/` with a verdict and exit code,
   `reproducers/*.c` (build with `qcc`, run without this tool),
@@ -55,15 +57,15 @@ twin of each: 0 findings, ACCEPT.
 
 Read these numbers with two things in mind.
 
-- **The client itself is late in this emulator.** The 1 kHz client woke more
-  than 1 ms after its slot on 1182 to 2068 of 3000 ticks per run (39 to 69 %)
-  in the rows above. Those ticks are counted separately (`late_wakeups`, in
-  every `record.json` and report) and are not missed deadlines: a deadline is
-  measured from the moment a request is issued to its reply. The threshold is
-  one full period. So this is not a strictly periodic 1 kHz load. We attribute
-  the late wake-ups to QEMU TCG together with QNX's default 1 ms timer tick,
-  to which `clock_nanosleep()` is aligned; we did not separate the two and
-  have no hardware run.
+- **Our client is late in this emulator.** Our 1 kHz client woke more than
+  1 ms after its slot on 15 to 69 % of its ticks: 1168 to 2068 of 3000 per run
+  (39 to 69 %) in every row but one, and 452 to 665 (15 to 22 %) in the
+  `ring_rm` no-watchdog row, where it was blocked for most of the run. Each
+  pack's `VERDICT.txt` gives its own range. Those ticks are counted separately
+  (`late_wakeups`) and are not missed deadlines: a deadline is measured from
+  the moment a request is issued to its reply, and the threshold is one full
+  period. So this is not a strictly periodic 1 kHz load. We did not isolate
+  the cause, and there is no hardware run.
 - **"1972.5" is the length of the run.** Without a supervisor the driver stays
   down, the message arrives 1 s into a 3 s run, and the number is the rest of
   that run.
@@ -73,16 +75,12 @@ against without, lane A against lane B. The absolute numbers are the emulator's.
 
 ### A target we did not write
 
-| target | built | inputs | findings | bystander, quiet |
-|---|---|---:|---:|---:|
-| `eventfd-mgr` from [gitlab.com/qnx/projects/shim-demo](https://gitlab.com/qnx/projects/shim-demo) @ `5be2cd2`, BlackBerry QNX, Apache-2.0 | unmodified, `qcc`, not instrumented | 300 | 0 | 5 (2–8), no restart |
-
-One run, 27 Nov 2026 (`acceptance/eventfd_mgr/`). This driver has no `devctl`
-interface; it is driven by `read` and `write`, so the run used op-sequence
-seeds and a `write` as the probe. Without instrumentation there is no coverage
-feedback, and 300 blind inputs are a shallow look. 0 findings means the process
-did not exit and kept answering a valid request; it is not a statement that
-the code is free of defects. No service shipped in the SDP was run.
+One unmodified open-source resource manager has been run through `launch`:
+`eventfd-mgr` from [gitlab.com/qnx/projects/shim-demo](https://gitlab.com/qnx/projects/shim-demo)
+@ `5be2cd2`, Apache-2.0, built with `qcc`, not instrumented (one run,
+27 Nov 2026). Its publisher is BlackBerry QNX. Until the organisers say
+whether that counts as QNX-provided software under their 27 Nov forum answer,
+this page gives no results for it. No service shipped in the SDP was run.
 
 ## Install
 
@@ -105,8 +103,9 @@ Decided by execution, never by a field label or a model:
 - **stops serving** (`hang` in the records): the process stays alive and a
   valid request is answered with an error. It does not block.
 - **goes silent** (also `hang`): a valid request is received and never
-  answered. On QNX the sender stays blocked whatever its timeout says, so the
-  harness sends from child processes and reports the request as held.
+  answered. The QNX documentation says such a sender waits for the reply
+  whatever its timeout, so our harness sends from child processes and reports
+  the request as held (`docs/SILENT_DRIVER_2026-11-27.md`).
 
 A request that is not answered while the driver still answers a new client
 (a read that waits by design) is counted as `held` and is not a finding.
@@ -225,11 +224,12 @@ separate VM: `build/secpol/README.md`.
 
 - **Emulator.** Every timing number is from QEMU TCG on Apple silicon, one
   architecture, one image. No hardware and no KVM run exists.
-- **Late wake-ups.** The 1 kHz client woke more than 1 ms late on 39 to 69 %
-  of its ticks; those ticks are excluded from missed deadlines (see above).
+- **Late wake-ups.** Our 1 kHz client woke more than 1 ms late on 15 to 69 %
+  of its ticks (39 to 69 % in every row but the `ring_rm` no-watchdog one);
+  those ticks are excluded from missed deadlines. Cause not isolated.
 - **Targets.** Three drivers we wrote, each with one planted defect, their
-  clean twins, and one unmodified open-source driver (one run, 0 findings,
-  no coverage feedback). No SDP service and no closed supplier binary.
+  clean twins, and one unmodified open-source driver (one run, no coverage
+  feedback). No SDP service and no closed supplier binary.
 - **Header shapes.** Bit-fields and flexible array members are not laid out;
   a format that has one is skipped and named.
 - **Guards.** Length, window and limit contracts on `devctl` messages, for a
@@ -237,8 +237,9 @@ separate VM: `build/secpol/README.md`.
   all inputs. A sequence finding gets no guard.
 - **Supervisor.** `pf_watchdog` is a test fixture. PLMS and HAM were not used.
   Recovery times follow from its settings (10 ms / 20 ms / 3) and the emulator.
-- **Policy.** The security-policy image is checked separately; no pack was
-  measured on it and no watchdog ran under it.
+- **Policy.** The security-policy image is checked for what it blocks; no
+  pack was measured on it, no watchdog ran under it, and we publish no timing
+  comparison between QNX images.
 - **CI.** The workflow has run locally with `act`, never on GitHub.
 - **No model.** Field roles come from a name heuristic and `target.json`.
 - **Transport.** root over ssh to a local QEMU guest, host keys not checked:

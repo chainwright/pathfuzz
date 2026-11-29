@@ -110,8 +110,6 @@ mkqnximage: `--type=qemu --arch=x86_64 --ssh-ident=<key>.pub --noprompt --cpu=2 
 
 | Step | Time |
 |---|---|
-| mkqnximage image build | 15.5 s |
-| QEMU boot to ssh | ~14 s |
 | header extract + qcc layout check | 0.6 s |
 | qcc build of 7 binaries + push | 2.0–2.4 s |
 | seed control + ASan probe | 23.5 s (20 s of it are the two ASan probe timeouts) |
@@ -119,6 +117,9 @@ mkqnximage: `--type=qemu --arch=x86_64 --ssh-ident=<key>.pub --noprompt --cpu=2 
 | finding -> stability -> minimise -> `.c` -> build -> 6 replays | 12.6–12.9 s |
 | real-time cost, 12 runs × 3 s | 41 s |
 | **whole spike** | **111 s; `make spike` from a stopped VM: 126 s** |
+
+Image build and boot to ssh are QNX tooling steps and are not timed
+separately here.
 
 ## Problems found and how they were handled
 
