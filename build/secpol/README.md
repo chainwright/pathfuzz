@@ -7,7 +7,6 @@ Files
 - `generated_raw.secpol` — verbatim output of `/dev/secpolgenerate/policy` on the generation image, kept for comparison.
 - `collect_policy.sh` — fetches the generator output from the booted generation image and writes the two files above.
 - `guest_check.sh` — the guest half of `build/secpol_check.sh`.
-- `guest_cost.sh` — the guest half of `build/secpol_cost.sh`. Kept in the tree; no numbers from it are published (organisers' forum answer, 27 Nov 2026: no timing comparison between QNX images).
 
 How the base was produced (26 Nov 2026, QNX SDP 8.0, x86_64, QEMU TCG)
 

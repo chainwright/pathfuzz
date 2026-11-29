@@ -22,14 +22,13 @@
  * as <dcmd-hex> <payload-hex> (from target.json's probe seed), so the client is
  * not tied to one driver's header.
  *
- * Bounded by construction ("a silent driver cannot hold the meter"). On QNX a
- * client that is already REPLY-blocked is not released by its own kernel
- * timeout: the resource-manager library creates its channel with
- * _NTO_CHF_UNBLOCK, so the timeout only sends the server an unblock pulse and
- * the client waits until the server replies (docs/SILENT_DRIVER_2026-11-27.md
- * has the sources and the live check). The same holds for a signal, including
- * SIGKILL, and a process with a connection to such a driver cannot even exit.
- * So the 1 kHz loop runs in a child process that owns the connection, and the
+ * Bounded by construction ("a silent driver cannot hold the meter"). Per the
+ * QNX documentation, a client whose request the server has received waits for
+ * the reply: the resource-manager library creates its channel with
+ * _NTO_CHF_UNBLOCK, so a timeout or a signal only sends the server an unblock
+ * pulse (docs/SILENT_DRIVER_2026-11-27.md has the sources). Our iteration-3
+ * meter, which made its requests from the process that reports the result,
+ * stalled on a silent driver for exactly that reason. So the 1 kHz loop runs in a child process that owns the connection, and the
  * parent owns the result: both share one anonymous mapping. If the loop has
  * not come back when the run time is over, the parent counts every period
  * since the blocked request as a missed deadline, reports `blocked_at_end`,

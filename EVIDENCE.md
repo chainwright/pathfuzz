@@ -33,13 +33,13 @@ commits are in each `record.json`).
 | `sensor_rm`: 300 inputs, 42 edges, 2 distinct findings; twin 0 | `runs/cov_20261127-084359Z/`, `-085517Z/` |
 | `logbuf_rm`: 300 inputs, 30 edges, 1 finding; twin 0 | `runs/cov_20261127-085652Z/`, `-090109Z/` |
 | `ring_rm`: 300 inputs, 31 edges, 1 finding (goes silent); twin 0 | `runs/cov_20261127-090313Z/`, `-091345Z/` |
-| `eventfd_mgr` (third party, unmodified, pinned commit, not instrumented): 300 inputs, 0 findings | `runs/cov_20261127-091602Z/`, `acceptance/eventfd_mgr/` |
+| `eventfd_mgr` (third party, unmodified, pinned commit, not instrumented), one run: results held back until the organisers say whether BlackBerry-published code counts as QNX-provided software under their 27 Nov forum answer | `runs/cov_20261127-091602Z/`, `acceptance/eventfd_mgr/` |
 | Reproducers, replay 3/3, twin `ok` 3/3; crash attributed to a source line | `acceptance/*/reproducers/`, `record.json` → `findings` |
 | Bystander cost, median and range over 10 runs, with late wake-ups per row | `record.json` → `bystander_table` |
 | Recovery: restarted 10/10; no-watchdog reference still out 10/10 | `bystander_table[].recovery`, the `reference` rows |
 | Per-tick logs for two lanes, before and after the guard | `acceptance/*/timeline/` |
 | Guard proofs: reproducers rejected 3/3, valid seeds 2/2, cost inside the budget | `record.json` → `fix_proof`, `guards/pf_guard.h` |
-| Verdicts at budget 5: three REJECT, four ACCEPT | `acceptance/*/VERDICT.txt` |
+| Verdicts at budget 5: three REJECT, three twins ACCEPT (`eventfd_mgr` held back, below) | `acceptance/*/VERDICT.txt` |
 | Hashes of image, binaries, header, seeds, target file, reproducers, guard | `record.json` → `target`, `environment` |
 | A reproducer built with one `qcc` line and run by hand; a header with unguarded SDP includes checked by `qcc` | `docs/TRANSCRIPTS_2026-11-27.md` |
 | Watchdog self-check on a frozen driver, six runs, every output | `docs/WATCHDOG_SELFCHECK_2026-11-27.md` |
@@ -80,8 +80,9 @@ commits are in each `record.json`).
   driver did not go silent there. The limits text in that pack speaks of a
   request that was not answered, which fits `ring_rm` better than this case.
 - `eventfd_mgr`: one run, no coverage feedback, a `write` as the probe, no
-  lane B and no twin. Its pack is marked private; with 0 findings it shows
-  the quiet row. The driver's source is not in this repository.
+  lane B and no twin; results held back until the organisers say whether
+  BlackBerry-published code counts as QNX-provided software under their
+  27 Nov forum answer. The driver's source is not in this repository.
 - Every bystander number was taken with the driver under the harness watchdog
   and with the system core dumper stopped; both are in each record.
 - Recovery times are a property of the watchdog settings and the emulator.

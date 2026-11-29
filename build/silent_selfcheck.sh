@@ -14,7 +14,8 @@
 # check shows, one PASS/FAIL line per fact, exit 1 on any FAIL:
 #   - the iteration-3 rt_client (rebuilt here from git history, commit c2c37a1)
 #     stalls: no result 2 s after its run should have ended, thread state
-#     REPLY, not removed by SIGKILL, gone once the driver is killed;
+#     REPLY, our old client process still present after kill -9, gone once
+#     the driver is killed;
 #   - the current rt_client finishes on time, counts the missed deadlines and
 #     says the request was still blocked at the end;
 #   - under the watchdog the driver is restarted and the same client is
@@ -56,7 +57,7 @@ verdict(kv.get("OLD_ALIVE_2S_AFTER_END") == "1" and kv.get("OLD_RESULT_BYTES") =
         "iteration-3 rt_client stalls: still running 2 s after its 2 s run should have ended, no result",
         "alive=%s result bytes=%s" % (kv.get("OLD_ALIVE_2S_AFTER_END"), kv.get("OLD_RESULT_BYTES")))
 verdict("REPLY" in kv.get("OLD_STATE", ""), "its thread is REPLY-blocked on the driver", kv.get("OLD_STATE", "").strip())
-verdict(kv.get("OLD_SURVIVES_SIGKILL") == "1", "SIGKILL does not remove it while the driver is silent", kv.get("OLD_SURVIVES_SIGKILL"))
+verdict(kv.get("OLD_SURVIVES_SIGKILL") == "1", "our iteration-3 client process is still there after kill -9 while the driver is silent", kv.get("OLD_SURVIVES_SIGKILL"))
 verdict(kv.get("OLD_GONE_AFTER_DRIVER_KILL") == "1", "it is gone once the driver is killed", kv.get("OLD_GONE_AFTER_DRIVER_KILL"))
 verdict(kv.get("NEW_ALIVE_HALF_S_AFTER_END") == "0" and new.get("ticks") == 2000,
         "current rt_client finishes on time with a result",

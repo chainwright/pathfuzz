@@ -8,7 +8,7 @@ tagged in `CLAIMS.md`; what is built and what is planned is listed in
 |---|---|---|
 | Technological Implementation | `acceptance/sensor_rm/report.html` | `src/pathfuzz/`, `drivers/common/`, `docs/TRANSCRIPTS_2026-11-27.md` |
 | Design | `README.md` (first screen), `targets/README.md` | `acceptance/sensor_rm/` (the whole pack) |
-| Potential Impact | README "Why it matters" | `acceptance/eventfd_mgr/`, `acceptance/*/handling.json` |
+| Potential Impact | README "Why it matters" | `acceptance/*/handling.json` |
 | Innovation | README table, `docs/DETAILS.md` | `docs/SILENT_DRIVER_2026-11-27.md` |
 | QNX evidence | `EVIDENCE.md` "Measured live" | `acceptance/*/record.json`, `runs/` |
 
@@ -91,7 +91,7 @@ what it blocks; the driver's part of that policy is generated from
 - `pathfuzz campaign --dry-run --target <file>` shows what a live run would
   use and contacts nothing.
 - Results are published per target, including the zero-finding ones: three
-  clean twins and one third-party driver.
+  clean twins.
 - A one-message `.c` reproducer, built with one `qcc` line and run by hand on
   the guest, shows the outcome without this tool
   (`docs/TRANSCRIPTS_2026-11-27.md`).
@@ -128,9 +128,11 @@ what it blocks; the driver's part of that policy is generated from
 - The pack carries SARIF, JUnit and a per-finding handling record, so the
   result can go into a code-scanning view, a CI system and a supplier ticket
   without being retyped.
-- Scope today: our own three drivers, one planted defect each, their clean
-  twins, and one unmodified open-source driver from BlackBerry QNX (300
-  inputs, 0 findings, no coverage feedback). No SDP service has been run.
+- Scope today: our own three drivers, one planted defect each, and their
+  clean twins. One unmodified open-source driver from BlackBerry QNX was also
+  run once; its results are held back until the organisers say whether
+  BlackBerry-published code counts as QNX-provided software under their
+  27 Nov forum answer. No SDP service has been run.
 - `-> EVIDENCE.md`, `CLAIMS.md`, `acceptance/`.
 
 ## Innovation & AI Creativity

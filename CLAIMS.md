@@ -59,13 +59,14 @@ measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
   `logbuf_rm.c:76`). `-085652Z`. Twin: 31 edges, 0 findings, `-090109Z`.
 - **[live]** `ring_rm`, 300 inputs, 31 edges: 21 raw, 18 reproduced, 1
   distinct (goes silent; no source line). `-090313Z`. Twin: 0, `-091345Z`.
-- **[live]** `eventfd_mgr` (third party, unmodified, not instrumented): 300
-  inputs without coverage feedback (222 writes, 112 reads, 114 opens, 133
-  closes), 0 findings, 0 held requests. `-091602Z`. One run.
+- **[live]** `eventfd_mgr` (third party, unmodified, not instrumented, one
+  run, `-091602Z`): results held back until the organisers say whether
+  BlackBerry-published code counts as QNX-provided software under their
+  27 Nov forum answer.
 - **[live]** Every distinct finding replays 3/3 on the planted build and is
   `ok` 3/3 on the clean twin.
 - **[live]** Verdicts at budget 5: three planted drivers REJECT, three twins
-  and `eventfd_mgr` ACCEPT. `acceptance/*/VERDICT.txt`.
+  ACCEPT (`eventfd_mgr`: held back, above). `acceptance/*/VERDICT.txt`.
 
 ## Missed 1 ms deadlines of the bystander, median (range), 10 runs
 
@@ -79,8 +80,7 @@ measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
   watchdog; 1973.5 (1944–1980) vs 4 (1–13) without, the request still blocked
   at the end of 10/10 runs. After the guard: 5 (0–9) vs 6.
 - **[live]** Valid messages: `sensor_config` 1 (0–5) vs 3; `logbuf_put`
-  5 (1–7) vs 2; `ring_config` 3.5 (2–13) vs 5.5. `eventfd_mgr` with only the
-  probe requests: 5 (2–8), no restart.
+  5 (1–7) vs 2; `ring_config` 3.5 (2–13) vs 5.5.
 - **[live]** Recovery, `sensor_rm` stops serving: declared stuck 30.8 ms
   (27.4–37.4) after the message, answering 11.4 ms (9.5–13.2) after the kill,
   bystander outage 41.1 ms (37.1–50.1). `ring_rm`: 99.1 ms (90.3–114.1),
