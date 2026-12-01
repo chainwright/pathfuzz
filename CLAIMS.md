@@ -127,7 +127,9 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   pair: patch 1 again STILL AFFECTED (1 of 2); patch 2, which had passed, now
   CONTRACT BROKEN for the same contract.
   `sessions/recheck_20261201-210724Z__referee_20261201-190827Z/`. The two
-  earlier session folders are unchanged.
+  earlier session folders are kept as recorded, except the `model` field of the
+  19:12 session, which we changed on 1 Dec (0100642) to "a language model, not
+  named"; nothing else in either folder was edited.
 - **[live]** Referee session with four scripted candidates, the current rule
   (1 Dec 2026, 21:08–21:13 UTC, clean tree at `3ec4571`). Patch 1 (4096 cap):
   STILL AFFECTED, 1 of 2, exit 1, refused by replay. Patch 2 (length bounded,
@@ -279,4 +281,4 @@ SDP and no closed supplier binary has been run. Six packs were measured on
 ## Not built
 
 - **[not built]** See `docs/BUILT.md`, "Planned, not built". No model is used
-  in the code; a model proposed one patch from outside it (above).
+  in the code; a language model proposed seven patches from outside it (above).

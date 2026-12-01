@@ -74,7 +74,7 @@ what it blocks; the driver's part of that policy is generated from
   (`build/secpol_check.sh`, `docs/secpol_evidence_2026-11-27/`). We publish no
   timing comparison between QNX images.
 - Builds with `qcc` (GCC 12.2) for QNX 8.0; runs the target in QEMU.
-- 365 host unit tests, no SDK needed. The CI workflow re-checks the committed
+- 366 host unit tests, no SDK needed. The CI workflow re-checks the committed
   evidence offline. It has been run locally: with `act`, both Python legs
   green, and in a container with GCC 14.2 and Clang 19.1 (both in iteration 4,
   with 202 tests). It has not run on GitHub yet (`docs/CI_LOCAL_2026-11-27.md`).
@@ -146,11 +146,7 @@ what it blocks; the driver's part of that policy is generated from
   public repository (`github.com/xtang2010/articles` @ `b99748e`,
   BSD-2-Clause, © 2020 its author), built unmodified: 300 inputs, 0 findings,
   ACCEPT (`acceptance/devnow/`). It answers reads only, so the run is
-  shallow. A second
-  open-source driver, from BlackBerry QNX, was run once; its results are held
-  back until the organisers say whether BlackBerry-published code counts as
-  QNX-provided software under their 27 Nov forum answer. No SDP service and
-  no closed supplier binary has been run.
+  shallow. No SDP service and no closed supplier binary has been run.
 - `-> EVIDENCE.md`, `CLAIMS.md`, `acceptance/`.
 
 ## Innovation & AI Creativity
@@ -181,11 +177,14 @@ what it blocks; the driver's part of that policy is generated from
     budget of 5, no finding); the last passes;
   - six sessions in which a language model (not named) proposed a patch to
     `sensor_rm`, `ring_rm` and `logbuf_rm`, two each. The prompt has the
-    header, the source as delivered and the findings as bytes; no fault line
-    and no function name. All six passed in the first round: FIXED, contracts
+    header with its field comments (including "reserved, must be 0"), the
+    source as delivered and the findings as bytes; no fault line and no
+    function name. All six passed in the first round: FIXED, contracts
     held, ACCEPT. Prompt, reply and diff are in each `round_1/`;
   - the two sessions recorded earlier that day, before the contract probe,
-    are kept unchanged and were judged again
+    are kept as recorded (except the `model` field of the 19:12 session,
+    changed on 1 Dec, 0100642, to "a language model, not named") and were
+    judged again
     (`sessions/recheck_20261201-210703Z__referee_20261201-191248Z/`,
     `sessions/recheck_20261201-210724Z__referee_20261201-190827Z/`). The
     model patch the tool had passed (`sessions/referee_20261201-191248Z/`)

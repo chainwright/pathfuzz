@@ -249,6 +249,17 @@ class DryRunStaysDry(unittest.TestCase):
         self.assertIn("/dev/sensor", out2)
         self.assertIn("candidate messages", out2)      # a self-contained header is listed
 
+    def test_target_without_run_or_dry_run_is_refused(self):
+        # r6 P1-22: a bare `campaign --target X` must not go live.
+        from pathfuzz import cov_runner
+        boom = mock.Mock(side_effect=AssertionError("live call without --run"))
+        with mock.patch.object(cov_runner, "main", boom):
+            rc, _, err = self._run(["campaign", "--target", SENSOR])
+        self.assertEqual(rc, 2)
+        self.assertFalse(boom.called)
+        self.assertIn("--run", err)
+        self.assertIn("Nothing was started", err)
+
     def test_dry_run_with_run_is_refused(self):
         from pathfuzz import runner
         boom = mock.Mock(side_effect=AssertionError("live"))

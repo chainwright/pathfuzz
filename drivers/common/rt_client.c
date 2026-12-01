@@ -7,8 +7,8 @@
  * the outage (first failure -> next success, i.e. restart time when the target
  * runs under a supervisor). A request that fails, or takes longer than the
  * deadline from issue to reply, is a missed deadline. A period the client itself woke up too late
- * for is counted separately (late_wakeups): that is host/emulator jitter, not
- * the target's fault, and is reported so the baseline is visible.
+ * for is counted separately (late_wakeups); we did not isolate their cause in
+ * our emulated setup, and they are reported so the baseline is visible.
  *
  * Per-tick log ("Deadline budget, live"): with a <ticklog> path the client also
  * records every tick (on time / late / failed, latency, how late it woke up).

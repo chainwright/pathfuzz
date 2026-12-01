@@ -20,7 +20,7 @@ repository. What is planned and not built: `docs/BUILT.md`.
 | `--json` verdicts with the reason for a refusal; the contract probe (probe messages, held / dropped, the valid-message control); the eleven recorded session records re-derived from their stored replays, probes and runs, patches checked by hash; `SESSIONS.md` equal to what the records give | `src/pathfuzz/contracts.py`, `examples/agent_referee/run_session.py`, `examples/agent_referee/scoreboard.py`, `tests/test_contracts.py`, `tests/test_referee_session.py`, `tests/test_regress.py` | `make test`; `python3 examples/agent_referee/run_session.py --check sessions/referee_20261201-210810Z`; `python3 examples/agent_referee/scoreboard.py --check` |
 | A counts-only pack names its owner bundle; `regress` stops on it with one line and exit 2 | `tests/test_accept.py`, `tests/test_regress.py` | `make test` |
 | Policy fragment generated from `target.json` | `tests/test_secpol.py` | `pathfuzz secpol --target targets/sensor_rm.json` |
-| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 365 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
+| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 366 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
 
 ## Measured live (QNX 8.0 on QEMU x86_64, TCG, emulated), iteration 5
 
@@ -71,7 +71,9 @@ Two sessions on the guest, 19:08–19:14 UTC, the planted `sensor_rm` with a
 patch applied to a copy of its source; same pack, meter, budget and watchdog
 settings as above. The repository's driver source is not edited. The tool of
 that hour replayed the stored reproducers and priced the build; it did not
-probe contracts. Both folders are kept unchanged.
+probe contracts. Both folders are kept as recorded, except the `model` field
+of the 19:12 session, which we changed on 1 Dec (0100642) to "a language
+model, not named"; nothing else in either folder was edited.
 
 | Evidence | Where |
 |---|---|
@@ -149,7 +151,8 @@ above. The target file of each patched build declares the contracts
   stands in for a supplier's rebuild. It measures no timing, and no run so
   far produced a "new" or "not replayed" row on the guest: those are covered
   by host tests only. A mixed result (one finding fixed, one still affected)
-  was seen on the guest once, in the first referee session.
+  was seen on the guest for the 4096-cap candidate: in the first referee
+  session, its re-check and the four-candidate session.
 - The referee sessions. The four scripted candidates were written by us, one
   per path (too loose, a declared check forgotten, correct but slow,
   complete), so their refusals show that the referee tells them apart, not a

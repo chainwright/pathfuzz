@@ -45,6 +45,12 @@ pathfuzz accept --target <target.json of your build> --json --out <folder>
   keeps every client waiting is refused here) and `contract`. `reasons` has
   the sentences.
 
+The one recorded budget refusal (`sessions/referee_20261201-210810Z`, a
+handler that waits 120 ms) rests on requests that time out and the watchdog's
+restarts (10 of 10 runs), not only on the meter: a reply that is slow but
+still arrives counts as one missed deadline, so a slow handler that does not
+make requests time out costs far less. See `CLAIMS.md` and `EVIDENCE.md`.
+
 A patch passes when both commands exit `0`. A person merges it. You do not.
 
 ## What the JSON says

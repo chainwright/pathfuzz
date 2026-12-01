@@ -102,6 +102,13 @@ def _cmd_campaign(args: argparse.Namespace) -> int:
         from .targetspec import load_target
         describe_target(load_target(args.target, REPO))
         return 0
+    if args.target and not args.run:
+        # P1-22: a bare `campaign --target X` used to go live. A live campaign
+        # must be asked for with --run; --dry-run lists the variants offline.
+        print("campaign --target needs --run to go live, or --dry-run to list the "
+              "variants without contacting anything. Nothing was started.",
+              file=sys.stderr)
+        return 2
     if args.target:
         from .cov_runner import main as cov_main
         argv = ["--target", args.target]

@@ -56,6 +56,12 @@ measured in one session on 27 Nov 2026 (`acceptance/`).
 Verdict for the three planted drivers: REJECT. The same command on the clean
 twin of each: 0 findings, ACCEPT.
 
+Each row is one event, read as excess over its own quiet baseline: finding 1
+is 42 − 4 = 38 missed deadlines for the 1 kHz client. The "after the guard"
+column is measured against the guarded build's own quiet baseline (2–8 in
+those runs), so it is the cost of the rebuilt driver, not a change from the
+first column's baseline.
+
 Read these numbers with two things in mind.
 
 - **Our client is late in this emulator.** Under emulation our 1 kHz client
@@ -175,9 +181,9 @@ person merges. A refused patch is refused for a named reason. Three refusals
 and a pass are recorded on the guest for the planted `sensor_rm`
 (`sessions/referee_20261201-210810Z`, 1 Dec 2026):
 
-- **Refused by replay.** A cap of 4096 on the length stops the overflow and
-  still trusts a count larger than the buffer: 1 of 2 stored reproducers still
-  reproduces, exit 1.
+- **Refused by replay.** A cap of 4096 on the length stops the crash and still
+  lets a length larger than the 64-byte buffer through: 1 of 2 stored
+  reproducers still reproduces, exit 1.
 - **Refused by contract.** A patch that bounds the length stops both
   reproducers and never checks the reserved field. The target file of the
   build declares its contracts (`reserved`, `equals`, `max`, `window`);
@@ -192,17 +198,20 @@ and a pass are recorded on the guest for the planted `sensor_rm`
 - **Passed.** The complete patch: FIXED, contracts held, ACCEPT, 1 (0–2)
   against 1 (0–3).
 
-We wrote those four candidates to show each path. What we did not plan: the
-contract probe also refuses our own earlier "good" candidate and the one patch
-a language model wrote on 1 Dec, both of which the tool had passed before the
-probe existed. Those two sessions are kept as they were, and each was judged
-again in a new dated record (`sessions/recheck_*`).
+We wrote those four candidates to show each path. When we added the contract
+probe, after review found that a language-model patch passed earlier on 1 Dec
+never checked the reserved field, the probe refused that patch and also our own
+earlier "good" candidate (both the tool had passed before the probe existed).
+Those two sessions are kept as recorded, except the `model` field of the 19:12
+session, which we changed on 1 Dec (0100642) to "a language model, not named";
+nothing else in either folder was edited. Each was judged again in a new dated
+record (`sessions/recheck_*`).
 
 Six more sessions asked a language model (not named) for a patch to each of
-the three planted drivers, twice, from a prompt with the header, the source as
-delivered and the findings as bytes, with no fault line. All six patches
-passed in their first round, so these sessions show no refusal of a model's
-patch. The scoreboard is `SESSIONS.md`, generated from the records:
+the three planted drivers, twice, from a prompt with the header and its field
+comments (including "reserved, must be 0"), the source as delivered and the
+findings as bytes, with no fault line. All six patches passed in their first
+round, so these sessions show no refusal of a model's patch. The scoreboard is `SESSIONS.md`, generated from the records:
 
 | | proposed | refused by replay | refused by contract | refused by budget | passed |
 |---|---:|---:|---:|---:|---:|
@@ -253,8 +262,8 @@ outcomes decided by execution; minimised reproducers; bystander cost and
 two-lane timeline; guard generation and proof; harness watchdog; clients a
 silent driver cannot hold; security-policy fragment and image; acceptance
 pack with SARIF, JUnit and a handling record; three planted demo drivers with
-clean twins; a binary-only run; one unmodified open-source target (a second
-run is held back); `regress`; a contract probe; `--json` verdicts with the
+clean twins; a binary-only run; one unmodified open-source target; `regress`;
+a contract probe; `--json` verdicts with the
 reason for a refusal, and a session script for patch proposers. Built and
 planned, with file names: `docs/BUILT.md`. Evidence by row: `EVIDENCE.md`.
 Every claim tagged: `CLAIMS.md`. Criterion to file: `JUDGES.md`. Dates of the

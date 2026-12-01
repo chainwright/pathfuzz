@@ -40,7 +40,7 @@ How to read it:
 
 ## Earlier sessions, and what the current tool says about their patches
 
-These two sessions were recorded on 1 Dec 2026 before the contract probe existed. They are kept unchanged as the record of what the tool said then. Each was judged again by the current tool; the re-check is its own dated record.
+These two sessions were recorded on 1 Dec 2026 before the contract probe existed. They are kept as the record of what the tool said then, except the `model` field of the 19:12 session, which we changed on 1 Dec (0100642) to "a language model, not named"; nothing else in either folder was edited. Each was judged again by the current tool; the re-check is its own dated record.
 
 | earlier session | proposer | then | re-check record | now |
 |---|---|---|---|---|

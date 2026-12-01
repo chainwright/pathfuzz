@@ -170,12 +170,17 @@ def source_name(driver: str) -> str:
     return os.path.basename(DRIVERS[driver]["source"])
 
 
-def target_json(k: int, src_rel: str, driver: str = "sensor_rm") -> dict:
+def target_json(k: int, src_rel: str, driver: str = "sensor_rm",
+                build_tag: str | None = None) -> dict:
     """The target file of the patched build: the delivered (planted) build
     flags, the patched source, a plain and an instrumented binary, and the
-    contracts the driver's interface declares."""
+    contracts the driver's interface declares.
+
+    `build_tag` (the session's own stamp) makes the build name unique per
+    session, so two sessions never share `sensor_rm_patch_1` (r6 P1-15)."""
     d = DRIVERS[driver]
-    plain, cov = f"{driver}_patch_{k}", f"{driver}_patch_{k}_cov"
+    base = f"{driver}_patch_{k}" if build_tag is None else f"{driver}_{build_tag}_{k}"
+    plain, cov = base, f"{base}_cov"
     cflags = f"{CFLAGS_BASE} -D{d['macro']} -I{os.path.dirname(d['source'])}"
     build = (f"{d['base_build']} && "
              f"qcc {cflags} -o {OUT_BIN}/{plain} {src_rel} && "
@@ -268,14 +273,16 @@ def write_diff(rdir: str, driver: str) -> dict:
             "base": {"file": d["source"], "sha256": sha256(os.path.join(REPO, d["source"]))}}
 
 
-def judge_round(k: int, rdir: str, driver: str, rnd: dict, log: list, with_accept: bool):
+def judge_round(k: int, rdir: str, driver: str, rnd: dict, log: list, with_accept: bool,
+                build_tag: str | None = None):
     """Write the round's target file, run `regress` and, when it exits 0,
     `accept`. Fills rnd["regress"], rnd["accept"], rnd["decision"] and
     rnd["refused_by"]; returns (regress JSON, accept JSON)."""
     rel = os.path.relpath(rdir, REPO)
     pack = DRIVERS[driver]["pack"]
     with open(os.path.join(rdir, "target.json"), "w", encoding="utf-8") as fh:
-        json.dump(target_json(k, os.path.join(rel, source_name(driver)), driver), fh, indent=2)
+        json.dump(target_json(k, os.path.join(rel, source_name(driver)), driver, build_tag),
+                  fh, indent=2)
         fh.write("\n")
     code, rep, err = pathfuzz(["regress", "--pack", pack, "--target",
                                os.path.join(rel, "target.json"), "--json",
@@ -373,6 +380,7 @@ def close_session(session: dict, log: list, out: str, passed) -> None:
 def run_session(args) -> int:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%SZ")
     out = os.path.abspath(args.out or os.path.join(REPO, "sessions", f"referee_{stamp}"))
+    build_tag = stamp.split("-", 1)[1]           # per-session build names (P1-15)
     session = new_session(out, args.driver, {})
     history, log, passed = [], [], None
     max_rounds = args.max_rounds or (3 if args.proposer_cmd else 4)
@@ -385,7 +393,7 @@ def run_session(args) -> int:
             rnd["decision"] = "no change proposed"
             session["rounds"].append(rnd)
             break
-        rep, acc = judge_round(k, rdir, args.driver, rnd, log, args.accept)
+        rep, acc = judge_round(k, rdir, args.driver, rnd, log, args.accept, build_tag)
         session["rounds"].append(rnd)
         with open(os.path.join(rdir, "patch.diff"), encoding="utf-8") as fh:
             history.append({"round": k, "patch": fh.read(), "regress": rep, "accept": acc,
@@ -408,6 +416,7 @@ def recheck(args) -> int:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%SZ")
     out = os.path.abspath(args.out or os.path.join(
         REPO, "sessions", f"recheck_{stamp}__{os.path.basename(old_dir)}"))
+    build_tag = stamp.split("-", 1)[1]           # per-session build names (P1-15)
     session = new_session(out, driver, {
         "recheck_of": os.path.relpath(old_dir, REPO),
         "recheck_note": "No patch was proposed here. The patched source stored in each round "
@@ -440,7 +449,7 @@ def recheck(args) -> int:
                             "earlier_decision": r.get("decision"),
                             "source_sha256": sha256(os.path.join(rdir, name))},
                "patch": dict(r["patch"])}
-        judge_round(k, rdir, driver, rnd, log, args.accept)
+        judge_round(k, rdir, driver, rnd, log, args.accept, build_tag)
         session["rounds"].append(rnd)
         if rnd["decision"] == "passed" and passed is None:
             passed = k
