@@ -23,7 +23,10 @@ pathfuzz accept   --target targets/<name>.json             # live: campaign + pr
 
 ## Your own driver, from source
 
-1. Copy `sensor_rm.json`. Set `name`, `header`, `device_path`, `seeds`.
+1. Copy `sensor_rm.json`. Set `name`, `header`, `device_path`, `seeds`. The
+   file can live in your own tree: a relative path in it is looked up beside
+   the target file first, then in the Pathfuzz folder. The `build` line runs
+   in the SDK container, in the Pathfuzz folder.
 2. `dcmd_macros` maps a short name to each `devctl` macro of your header.
 3. Write `seeds.json`: one valid message per format, field by field (see
    `drivers/sensor_rm/seeds.json`). Flag one as `"probe": true`; it is the
@@ -31,7 +34,10 @@ pathfuzz accept   --target targets/<name>.json             # live: campaign + pr
 4. `build` is the shell line that builds your binaries in the SDK container.
    `driver_instrumented` is the build with `-fsanitize-coverage=trace-pc`
    linked with `drivers/common/cov_rt.o`; `confirm_buggy` is the plain build.
-5. Run the dry run, then the campaign.
+5. Run the dry run, then the campaign. A live command always needs
+   `--target`; `campaign --run` without one refuses to start. A setup error
+   (a missing file, a build or guest command that failed) is one line and
+   exit 2; `PF_TRACEBACK=1` shows the traceback.
 
 The header is read as delivered. It may include system headers; the tool
 preprocesses it with `qcc -E` and keeps only the structs defined in the header

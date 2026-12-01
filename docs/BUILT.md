@@ -78,6 +78,19 @@ in `docs/HISTORY.md`.
     fixed, still affected, not replayed; new when the new build's own pack is
     given. Recorded on the planted `sensor_rm` and its clean twin
     (`regress.py`, `regress/`). It measures no timing.
+19. **A referee for proposed patches**: `accept --json` and `regress --json`
+    (one JSON object, same exit code), `AGENTS.md`, and
+    `examples/agent_referee/run_session.py`, which takes a patch from a
+    proposer outside the tool (fixed candidates, or any command), builds the
+    patched driver, and lets `regress` and `accept` decide. Two recorded
+    sessions on the planted `sensor_rm` (`sessions/`): two scripted candidates
+    (first refused, second passed) and one patch proposed by a language model
+    (passed).
+20. **Hand-over of a counts-only pack**: a pack written with
+    `private_findings: true` names an owner bundle beside it (the full pack),
+    and `regress` stops on the counts-only pack before anything is built or
+    sent (`accept.py`, `regress.py`). Host tests only; no private pack with
+    findings has been produced on the guest.
 
 ## Planned, not built
 
@@ -102,7 +115,9 @@ These do not exist in code and are not part of any claim.
 - **ASan / UBSan oracle.** The ASan build of the resource manager faults at
   start-up in this setup (`docs/ASAN_OPEN_ITEM.md`); it ran only in the spike.
 - **`trace-cmp`.** The runtime accepts the callbacks and ignores them.
-- **A model that labels header fields.** No model is used anywhere.
+- **A model that labels header fields.** No model is used in the tool.
+- **An agent loop inside the tool, automatic merging, a hosted agent
+  integration.** The proposer stays outside; a person merges.
 - **SDP services, closed supplier binaries, more open-source targets.**
 - **More planted defect classes.** Three of the ten in `docs/case_set_plan.md`.
 - **Hardware timing, KVM, a second architecture.**

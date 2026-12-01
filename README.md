@@ -168,6 +168,26 @@ reproducers on that next build: fixed, still affected, or (given its own
 pack) new; exit 0 / 1 / 2. Recorded in `regress/`: clean twin 2 of 2 fixed,
 planted build 2 of 2 still affected. The pack is a test record, not a certificate.
 
+### A referee for proposed patches
+
+`accept --json` and `regress --json` print one JSON object, so a script or a
+coding agent can act on the verdict (`AGENTS.md`). Whatever proposes a patch
+stays outside the tool; execution decides, and a person merges. Two sessions
+on the planted `sensor_rm` are recorded in `sessions/` (1 Dec 2026, on the
+guest):
+
+- **Two scripted candidate patches.** The first, a cap that is too loose, is
+  refused: `regress` 1 of 2 still affected, exit 1. The second passes:
+  2 of 2 fixed, exit 0, then `accept` on the patched build: 0 findings in 300
+  inputs, ACCEPT, exit 0. We wrote the first candidate to be insufficient.
+- **One patch proposed by a language model.** It was shown the planted
+  function and the two findings, not the clean twin. Its patch passed first
+  time (2 of 2 fixed; ACCEPT). Model, prompt, reply and diff are in the run
+  folder. One run; it says nothing about models in general.
+
+`python3 examples/agent_referee/run_session.py --check sessions/<name>`
+re-derives each verdict offline.
+
 ## Why it matters
 
 - QNX's 8.0 System Security Guide: "Most vulnerabilities in resource managers
@@ -209,7 +229,8 @@ two-lane timeline; guard generation and proof; harness watchdog; clients a
 silent driver cannot hold; security-policy fragment and image; acceptance
 pack with SARIF, JUnit and a handling record; three planted demo drivers with
 clean twins; a binary-only run; one unmodified open-source target (a second
-run is held back); `regress`. Built and
+run is held back); `regress`; `--json` verdicts and a session script for
+patch proposers. Built and
 planned, with file names: `docs/BUILT.md`. Evidence by row: `EVIDENCE.md`.
 Every claim tagged: `CLAIMS.md`. Criterion to file: `JUDGES.md`. Dates of the
 iterations: `docs/HISTORY.md`.
@@ -250,8 +271,11 @@ Run timing measurements with one guest up. The security-policy image is a separa
   Recovery times follow from its settings (10 ms / 20 ms / 3) and the emulator.
 - **Policy.** The security-policy image is checked for what it blocks; no pack or
   watchdog ran on it, and we publish no timing comparison between QNX images.
-- **CI, model.** CI ran locally with `act`, never on GitHub. No model is used:
-  field roles come from a name heuristic and `target.json`.
+- **CI.** CI ran locally with `act`, never on GitHub.
+- **AI.** No model runs inside the tool or decides a finding or a verdict;
+  field roles come from a name heuristic and `target.json`. A language model
+  was used once, outside the tool, to propose one patch that the tool then
+  checked (`sessions/`).
 - **Transport.** root over ssh to a throwaway local guest, host keys not checked.
 
 **Reporting.** Findings in code we did not write go to its owner first; public text

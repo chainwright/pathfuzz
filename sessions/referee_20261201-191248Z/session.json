@@ -1,0 +1,98 @@
+{
+  "schema": "pathfuzz.referee-session/1",
+  "started_utc": "2026-12-01T19:12:48Z",
+  "label": "QEMU TCG, emulated",
+  "tool": {
+    "commit": "68c6589a4a25576bc5831b25d3a0ea466a9f5519",
+    "dirty": false
+  },
+  "stored_pack": "acceptance/sensor_rm",
+  "driver_source": "drivers/sensor_rm/sensor_rm.c",
+  "rule": "a patch passes only when `regress` exits 0 on the stored reproducers and, if run, `accept` exits 0 on the patched build",
+  "rounds": [
+    {
+      "round": 1,
+      "proposer": {
+        "kind": "command",
+        "exit_code": 0,
+        "self_description": {
+          "kind": "language model",
+          "model": "see model_reported_by_the_command",
+          "prompt": "You are proposing a patch to a C resource manager for QNX 8.0. An acceptance-test\ntool rejected the delivered build: the requests listed below make the driver exit or stop\nserving. Propose a fix.\n\nRules:\n- Change only the function do_config.\n- Reply with the complete new text of do_config in one fenced ```c block, and nothing else.\n- Your patch will be built and the stored requests replayed on it. The replay decides.\n\n## Message layout (from the driver's header)\n```c\nstruct sensor_config {\n    uint16_t type;        /* message discriminator */\n    uint16_t version;     /* plain scalar */\n    uint32_t dcmd;        /* device command */\n    uint32_t nbytes;      /* claimed length of data[] */\n    uint32_t zero;        /* reserved, must be 0 */\n    uint8_t  data[64];    /* variable region governed by nbytes */\n};\n#define SENSOR_CONFIG_TYPE    0x5343u\n#define SENSOR_CONFIG_VERSION 1u\n```\n\n## Driver state and helper\n```c\nstatic uint8_t cfg_data[64];\nstatic struct {\n    uint32_t cfg_len;\n    uint32_t ring[SENSOR_RING_SAMPLES];\n    uint32_t seq;\n    uint32_t io_len;     /* bytes currently held in io_store (io_write/io_read) */\n} dev;\n\nstatic size_t payload_received(resmgr_context_t *ctp) {\n    size_t total = (size_t)ctp->info.srcmsglen;\n    return total > sizeof(io_devctl_t) ? total - sizeof(io_devctl_t) : 0;\n}\n```\n\n## The function to patch (sensor_rm.c)\n```c\nstatic int do_config(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct sensor_config *cfg = _DEVCTL_DATA(msg->i);\n\n    /* Both builds: the fixed part of the struct must have arrived. */\n    if (payload_received(ctp) < offsetof(struct sensor_config, data) ||\n        msg->i.nbytes < offsetof(struct sensor_config, data))\n        return EINVAL;\n    if (cfg->type != SENSOR_CONFIG_TYPE || cfg->version != SENSOR_CONFIG_VERSION)\n        return EINVAL;\n\n    memcpy(cfg_data, cfg->data, cfg->nbytes);\n    dev.cfg_len = cfg->nbytes;\n\n    msg->o.ret_val = 0;\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));\n}\n```\n\n## Stored findings\n- finding 1: outcome `hang` (the driver stops serving valid requests); one devctl 0x80500551, 16 payload bytes (hex) `43530100ffffffff0404000081000000`; no source line\n- finding 2: outcome `crash` (the driver exits); one devctl 0x80500551, 16 payload bytes (hex) `4353010000000000ffffff7f00000000`; faults at sensor_rm/sensor_rm.c:75 in do_config\n",
+          "reply": "```c\nstatic int do_config(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct sensor_config *cfg = _DEVCTL_DATA(msg->i);\n    size_t hdr = offsetof(struct sensor_config, data);\n    size_t received = payload_received(ctp);\n\n    /* The fixed part of the struct must have arrived. */\n    if (received < hdr || msg->i.nbytes < hdr)\n        return EINVAL;\n    if (cfg->type != SENSOR_CONFIG_TYPE || cfg->version != SENSOR_CONFIG_VERSION)\n        return EINVAL;\n\n    /* nbytes is untrusted: bound it by the destination, the bytes actually\n     * received, and the length declared in the devctl header. */\n    uint32_t n = cfg->nbytes;\n    if (n > sizeof(cfg_data) ||\n        n > sizeof(cfg->data) ||\n        (size_t)n > received - hdr ||\n        (size_t)n > (size_t)msg->i.nbytes - hdr)\n        return EINVAL;\n\n    memcpy(cfg_data, cfg->data, n);\n    dev.cfg_len = n;\n\n    msg->o.ret_val = 0;\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));\n}\n```",
+          "exit_code": 0,
+          "shown": "struct, driver state, do_config as the planted build compiles it, the stored findings, earlier patches with their verdicts",
+          "not_shown": "the clean twin's checks, the file header comment, the generated guard, the pack's remediation text",
+          "model_reported_by_the_command": "claude-sonnet-5-5",
+          "applied": true
+        }
+      },
+      "patch": {
+        "file": "patch.diff",
+        "sha256": "f7b2ebe42e442a408cf8e05c847f3121248cfa007563173f395a09d95490cebd",
+        "added": 16,
+        "removed": 17,
+        "base": {
+          "file": "drivers/sensor_rm/sensor_rm.c",
+          "sha256": "2c9b8c466a41b34f72372b1ad4dc2a52f1ee3ff110fddbc19e528d836369e786"
+        }
+      },
+      "regress": {
+        "exit_code": 0,
+        "verdict": "FIXED",
+        "counts": {
+          "fixed": 2,
+          "still affected": 0,
+          "not replayed": 0,
+          "new": null
+        },
+        "replays": {
+          "1": [
+            "ok",
+            "ok",
+            "ok"
+          ],
+          "2": [
+            "ok",
+            "ok",
+            "ok"
+          ]
+        },
+        "control": {
+          "request": "c0100552 (16 bytes, the target's probe seed)",
+          "verdict": "ok"
+        },
+        "new_build": {
+          "target_json": "sessions/referee_20261201-191248Z/round_1/target.json",
+          "target": "sensor_rm_patch_1",
+          "driver": "sensor_rm_patch_1",
+          "binary": "build/out/gcc_ntox86_64/sensor_rm_patch_1",
+          "sha256": "af6c2584050d9fe568be2698e0fb40e3b78a8d542e3294af37fcf42a50d9955b",
+          "replays_per_finding": 3,
+          "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+        },
+        "report": "regress/regress.json"
+      },
+      "accept": {
+        "exit_code": 0,
+        "verdict": "ACCEPT",
+        "findings": 0,
+        "executed_inputs": 300,
+        "budget": {
+          "max_missed_per_message": 5,
+          "from": "target.json"
+        },
+        "reasons": [
+          "0 findings in 300 executed inputs, and every priced message kept the 1 kHz bystander inside the budget of 5 missed deadlines. This bounds the run; it is not a proof of absence."
+        ],
+        "pack": "acceptance"
+      },
+      "decision": "passed"
+    }
+  ],
+  "ended_utc": "2026-12-01T19:14:44Z",
+  "proposed": 1,
+  "refused": 0,
+  "passed_round": 1,
+  "outcome": "1 patch(es) proposed, 0 refused by the tool, round 1 passed; nothing was merged: a person reads this record and decides"
+}

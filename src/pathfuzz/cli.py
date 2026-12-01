@@ -2,12 +2,13 @@
 
     python3 -m pathfuzz.cli extract  <preprocessed_header.h>   [--json]
     python3 -m pathfuzz.cli campaign --dry-run <preprocessed_header.h> [--seeds s.json]
-    python3 -m pathfuzz.cli campaign --run     (live: needs SDK + a running guest)
+    python3 -m pathfuzz.cli campaign --target <target.json>   (live: SDK + a running guest)
     python3 -m pathfuzz.cli report   <results.json> [--html out.html]
 
 `extract` and `campaign --dry-run` and `report` need only Python 3 + pycparser.
-`campaign --run` needs the QNX SDP toolchain (build/build_in_container.sh) and a
-QEMU target up (build/qemu_run.sh start).
+A live campaign needs the QNX SDP toolchain (build/build_in_container.sh) and a
+QEMU target up (build/qemu_run.sh start), and always a `--target`: the tool
+never picks a driver for you.
 """
 
 from __future__ import annotations
@@ -110,8 +111,12 @@ def _cmd_campaign(args: argparse.Namespace) -> int:
             argv += ["--rt-runs", str(args.rt_runs)]
         return cov_main(argv)
     if args.run:
-        from .runner import main as runner_main
-        return runner_main()
+        # r4 P1-20: without a target file this used to start the one-field
+        # campaign on our own demo driver, whatever the user meant to test
+        print("campaign --run: give --target <target.json>; the tool does not pick a driver "
+              "for you. Nothing was started. (Our demo driver: --target "
+              "targets/sensor_rm.json.)", file=sys.stderr)
+        return 2
     if not args.header:
         print("campaign --dry-run needs a preprocessed header "
               "(or use --run for a live campaign).", file=sys.stderr)
@@ -183,8 +188,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="no SDK, nothing is contacted: list the variants of a header, or "
                         "with --target show what a live run of that target would use")
     c.add_argument("--run", action="store_true",
-                   help="run the live one-field campaign (needs SDK + a running guest)")
-    c.add_argument("--target", help="a target.json: run the coverage-guided loop against it")
+                   help="run live (needs SDK + a running guest); refuses to start without "
+                        "--target")
+    c.add_argument("--target", help="a target.json: run the coverage-guided loop against it "
+                                    "(relative paths in it are looked up beside the file "
+                                    "first, then in the tool's folder)")
     c.add_argument("--execs", type=int, help="coverage-guided: execution budget (with --target)")
     c.add_argument("--rt-runs", type=int, help="coverage-guided: bystander cost repeats (with --target)")
     c.add_argument("--seeds", help="seeds.json (valid messages) for --dry-run")
@@ -255,8 +263,27 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run one command. A setup error (a target file that is missing or not
+    valid, a seed file that is not there, a build or guest command that
+    failed) is one line on stderr and exit 2, not a traceback; set
+    PF_TRACEBACK=1 to see the traceback."""
+    import os
+    import subprocess
     args = build_parser().parse_args(argv)
-    return args.func(args)
+    if os.environ.get("PF_TRACEBACK"):
+        return args.func(args)
+    try:
+        return args.func(args)
+    except subprocess.CalledProcessError as e:
+        cmd = e.cmd if isinstance(e.cmd, str) else " ".join(map(str, e.cmd))
+        print(f"pathfuzz {args.cmd}: a build or guest command failed (exit {e.returncode}): "
+              f"{cmd[:160]}. Is the SDK container up and the guest running "
+              "(build/qemu_run.sh status)? PF_TRACEBACK=1 shows more.", file=sys.stderr)
+        return 2
+    except (OSError, ValueError) as e:
+        print(f"pathfuzz {args.cmd}: {' '.join(str(e).split())} (PF_TRACEBACK=1 shows more)",
+              file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

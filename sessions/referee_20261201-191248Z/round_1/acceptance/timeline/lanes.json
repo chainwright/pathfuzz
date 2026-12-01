@@ -1,0 +1,85 @@
+{
+  "label": "QEMU TCG, emulated",
+  "panels": [
+    {
+      "tag": "valid",
+      "title": "Valid message (sensor_config) \u2014 build as delivered",
+      "caption": "A valid message is delivered at the dashed line.",
+      "event_ns": 390791045908,
+      "send": {
+        "result": "ok",
+        "errno": 0,
+        "ret_val": 0,
+        "bytes": 80,
+        "elapsed_us": 115,
+        "t0_ns": 390791045908
+      },
+      "driver_exits": [],
+      "supervisor": {
+        "config": {
+          "path": "/dev/sensor",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        },
+        "restarts": 0,
+        "restarts_before_message": 0,
+        "cause": null,
+        "detect_ms": null,
+        "restart_ms": null,
+        "restore_ms": null,
+        "misses_before_kill": null,
+        "blocked_call": false,
+        "miss_rc": [
+          9
+        ],
+        "exit_status": [],
+        "restart_ns": [],
+        "first_spawn_ns": 389731786427,
+        "stray_misses": 1
+      },
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_valid_A.log",
+          "summary": {
+            "ok": 2997,
+            "late": 3,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 1,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 3,
+            "late_wakeups": 1151
+          },
+          "sha256": "2412c0f2c96d3eac020ccefb1432054bcaa33efc84f23b764524dbfbcf9e66b5"
+        },
+        {
+          "name": "B",
+          "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
+          "log": "ticks_valid_B.log",
+          "summary": {
+            "ok": 2996,
+            "late": 4,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 1,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 4,
+            "late_wakeups": 1190
+          },
+          "sha256": "2a6616ab13bdc4399d4f80ea9561860f520c639ea5df1d1f2e3b362d7b8f3baf"
+        }
+      ]
+    }
+  ]
+}

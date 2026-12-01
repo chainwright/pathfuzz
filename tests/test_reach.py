@@ -253,6 +253,14 @@ class DryRunStaysDry(unittest.TestCase):
         from pathfuzz import runner
         boom = mock.Mock(side_effect=AssertionError("live"))
         with mock.patch.object(runner, "main", boom):
+            rc, _, err = self._run(["campaign", "--run"])
+            self.assertEqual(rc, 2)                 # r4 P1-20: never our demo driver by default
+            self.assertIn("give --target", err)
+            self.assertIn("Nothing was started", err)
+            rc, _, err = self._run(["campaign", "--dry-run", "--target", "/nonexistent/t.json"])
+            self.assertEqual(rc, 2)
+            self.assertEqual(len(err.strip().splitlines()), 1)     # one line, no traceback
+            self.assertIn("target file not found", err)
             rc, _, err = self._run(["campaign", "--dry-run", "--run"])
         self.assertEqual(rc, 2)
         self.assertIn("--dry-run", err)

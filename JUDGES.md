@@ -9,7 +9,7 @@ tagged in `CLAIMS.md`; what is built and what is planned is listed in
 | Technological Implementation | `acceptance/sensor_rm/report.html` | `src/pathfuzz/`, `drivers/common/`, `docs/TRANSCRIPTS_2026-11-27.md` |
 | Design | `README.md` (first screen), `targets/README.md` | `acceptance/sensor_rm/` (the whole pack) |
 | Potential Impact | README "Why it matters" | `acceptance/*/handling.json` |
-| Innovation | README table, `docs/DETAILS.md` | `docs/SILENT_DRIVER_2026-11-27.md` |
+| Innovation & AI Creativity | README table, `AGENTS.md` | `sessions/`, `docs/DETAILS.md`, `docs/SILENT_DRIVER_2026-11-27.md` |
 | QNX evidence | `EVIDENCE.md` "Measured live" | `acceptance/*/record.json`, `runs/` |
 
 ## Category
@@ -74,7 +74,7 @@ what it blocks; the driver's part of that policy is generated from
   (`build/secpol_check.sh`, `docs/secpol_evidence_2026-11-27/`). We publish no
   timing comparison between QNX images.
 - Builds with `qcc` (GCC 12.2) for QNX 8.0; runs the target in QEMU.
-- 298 host unit tests, no SDK needed. The CI workflow re-checks the committed
+- 326 host unit tests, no SDK needed. The CI workflow re-checks the committed
   evidence offline. It has been run locally: with `act`, both Python legs
   green, and in a container with GCC 14.2 and Clang 19.1 (both in iteration 4,
   with 202 tests). It has not run on GitHub yet (`docs/CI_LOCAL_2026-11-27.md`).
@@ -96,7 +96,11 @@ what it blocks; the driver's part of that policy is generated from
   tick logs, `pathfuzz.sarif`, `junit.xml`, `handling.json`. Open
   `acceptance/sensor_rm/report.html` to see it.
 - `pathfuzz campaign --dry-run --target <file>` shows what a live run would
-  use and contacts nothing.
+  use and contacts nothing. A live command needs `--target`; a setup error is
+  one line and exit 2.
+- `accept --json` and `regress --json` print one JSON object for a script or
+  a coding agent; `AGENTS.md` says how to call the tool and how to read the
+  verdict.
 - Results are published per target, including the zero-finding ones: three
   clean twins and `devnow`, a small read-only example resource manager from
   an individual's public repository.
@@ -162,8 +166,22 @@ what it blocks; the driver's part of that policy is generated from
   QNX behaviour and not our finding; our part is a harness that measures that
   case instead of stopping in it, and a test that shows the earlier harness
   stopping.
-- No AI model is used today; field roles come from a deterministic name
-  heuristic (what the unit tests pin). A model-assisted labeller is planned
+- AI use, stated plainly. No model runs inside Pathfuzz, and no model decides
+  a finding or a verdict; field roles come from a deterministic name
+  heuristic (what the unit tests pin). What a model does here is propose a
+  patch from outside, and the tool checks it. Two sessions on the planted
+  `sensor_rm` are recorded (1 Dec 2026, on the guest; `sessions/`):
+  - a language model was shown the planted function and the two stored
+    findings (not the clean twin) and returned one patch. `regress`: 2 of 2
+    fixed, exit 0. `accept` on the patched build: 0 findings in 300 inputs,
+    ACCEPT, exit 0. Model name, prompt, reply and diff are in
+    `sessions/referee_20261201-191248Z/round_1/`. One run, passed first time;
+  - two fixed candidate patches fed by a script. The first, a cap we wrote to
+    be too loose, is refused: 1 of 2 still affected, exit 1. The second
+    passes: 2 of 2 fixed, exit 0; ACCEPT, exit 0
+    (`sessions/referee_20261201-190827Z/`).
+  Nothing is merged by the tool: the session ends with a record for a person.
+  A model-assisted field labeller is planned, not built
   (`docs/format_extractor_design.md` §AI role).
 
 ## Reproduce it yourself

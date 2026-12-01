@@ -17,8 +17,10 @@ repository. What is planned and not built: `docs/BUILT.md`.
 | Verdicts of all eight packs recomputed offline; a run of another target is refused | `build/check_quickstart.sh`, `tests/test_accept.py`, `tests/test_reach.py` | `./build/check_quickstart.sh` |
 | SARIF 2.1.0, JUnit and the handling record are derived from the record; the eight committed SARIF files validate against the OASIS schema | `src/pathfuzz/exports.py`, `tests/test_exports.py`, `docs/SARIF_SCHEMA_CHECK_2026-12-01.md` | `make test`; with the OASIS schema file: `build/sarif_schema_check.sh /path/sarif-schema-2.1.0.json` |
 | `regress`: fixed / still affected / not replayed / new, exit codes, a changed reproducer file or another device refused; the two recorded runs recomputed | `src/pathfuzz/regress.py`, `tests/test_regress.py` | `make test`; `pathfuzz regress --from regress/sensor_rm__sensor_rm_twin/regress.json` |
+| `--json` verdicts; the two recorded referee sessions re-derived from their stored replays and runs, patches checked by hash | `examples/agent_referee/run_session.py`, `tests/test_referee_session.py`, `tests/test_regress.py` | `python3 examples/agent_referee/run_session.py --check sessions/referee_20261201-190827Z` |
+| A counts-only pack names its owner bundle; `regress` stops on it with one line and exit 2 | `tests/test_accept.py`, `tests/test_regress.py` | `make test` |
 | Policy fragment generated from `target.json` | `tests/test_secpol.py` | `pathfuzz secpol --target targets/sensor_rm.json` |
-| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 298 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
+| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 326 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
 
 ## Measured live (QNX 8.0 on QEMU x86_64, TCG, emulated), iteration 5
 
@@ -61,6 +63,18 @@ gives the tool a header: no coverage feedback, no layout check, no guard.
 | The fetch checks the commit, the hashes and the licence text in `LICENSE` and in the source header | `build/fetch_third_party.sh` |
 | Both packs say which mode ran | `record.json` → `campaign.meta.mode`, `header_read` |
 | `regress` (14:47 UTC, clean tree at `2f8f885`): the two reproducers of the `sensor_rm` pack, 3 replays each; clean twin 2 of 2 fixed, planted build 2 of 2 still affected | `regress/sensor_rm__sensor_rm_twin/`, `regress/sensor_rm__sensor_rm/` |
+
+## Measured live on 1 Dec 2026 (iteration 7), referee sessions
+
+Two sessions on the guest, 19:08–19:14 UTC, the planted `sensor_rm` with a
+patch applied to a copy of its source; same pack, meter, budget and watchdog
+settings as above. The repository's driver source is not edited.
+
+| Evidence | Where |
+|---|---|
+| Scripted candidates, clean tree at `4fb0049`. Patch 1: `regress` STILL AFFECTED, 1 of 2, exit 1 (refused, not priced). Patch 2: `regress` FIXED, 2 of 2, exit 0; `accept` 300 inputs, 0 findings, ACCEPT, exit 0 | `sessions/referee_20261201-190827Z/`, `runs/cov_20261201-190921Z/` |
+| One patch proposed by a language model, clean tree at `68c6589`: `regress` FIXED, 2 of 2, exit 0; `accept` 300 inputs, 0 findings, ACCEPT, exit 0. Model name, prompt, reply, diff | `sessions/referee_20261201-191248Z/` (`round_1/proposer.json`, `patch.diff`), `runs/cov_20261201-191333Z/` |
+| Each session: the patch, the target file of the patched build, both JSON verdicts, a plain log of the commands | `session.json`, `SESSION.md`, `round_*/` |
 
 ## Measured live in earlier iterations, not repeated
 
@@ -117,7 +131,16 @@ gives the tool a header: no coverage feedback, no layout check, no guard.
 - `regress` was shown on our own planted driver and its clean twin, which
   stands in for a supplier's rebuild. It measures no timing, and no run so
   far produced a "new" or "not replayed" row on the guest: those are covered
-  by host tests only.
+  by host tests only. A mixed result (one finding fixed, one still affected)
+  was seen on the guest once, in the first referee session.
+- The referee sessions: the first scripted candidate was written by us to be
+  insufficient, so its refusal shows the path, not a discovery. The model
+  session is one run on one planted defect and passed first time; the model
+  was not shown the clean twin's checks, but the defect is a simple one. A
+  passed patch means the two stored reproducers no longer reproduce and 300
+  inputs found nothing. The model is called through a local command that is
+  not in this repository; `examples/agent_referee/llm_proposer.py` builds the
+  prompt and takes any such command.
 - Every bystander number was taken with the driver under the harness watchdog
   and with the system core dumper stopped; both are in each record.
 - Recovery times are a property of the watchdog settings and the emulator.

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="pathfuzz.sensor_rm_patch_1" tests="2" failures="0" errors="0" skipped="0" timestamp="2026-12-01T19:14:44Z">
+  <properties>
+    <property name="verdict" value="ACCEPT"/>
+    <property name="budget" value="5"/>
+    <property name="measured_on" value="QEMU TCG, emulated"/>
+  </properties>
+  <testcase classname="pathfuzz.sensor_rm_patch_1" name="no finding in 300 executed inputs"/>
+  <testcase classname="pathfuzz.sensor_rm_patch_1" name="valid message: sensor_config: bystander inside the budget of 5">
+    <system-out>Bystander cost: median 1 missed 1 ms deadlines (range 0-12) against a quiet baseline of 2.5; excess 0, budget 5.</system-out>
+  </testcase>
+</testsuite>

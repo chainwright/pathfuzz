@@ -132,16 +132,46 @@ def load_seeds(path: str) -> dict:
         return {k: v for k, v in json.load(fh).items() if not k.startswith("_")}
 
 
+def resolve_path(p: str, target_file: str, repo: str) -> str:
+    """Where a relative path named in a target file points.
+
+    Beside the target file first, so a target kept in your own tree can name
+    its header, seeds and binaries relative to itself. If nothing is there,
+    in the tool's folder `repo` (how the targets committed here are written:
+    `drivers/...`, `build/out/...`). A file that exists in neither place yet
+    (a binary the build line will create) is expected beside the target file
+    when that file lives outside the tool's folder, else in the tool's folder."""
+    if os.path.isabs(p):
+        return p
+    here = os.path.dirname(os.path.abspath(target_file))
+    beside, in_repo = os.path.join(here, p), os.path.join(repo, p)
+    if os.path.exists(beside):
+        return beside
+    if os.path.exists(in_repo):
+        return in_repo
+    root = os.path.abspath(repo)
+    inside = os.path.commonpath([root, here]) == root
+    return in_repo if inside else beside
+
+
 def load_target(path: str, repo: str) -> TargetSpec:
-    """Load and validate a target.json. Relative paths resolve against `repo`."""
+    """Load and validate a target.json. Relative paths are looked up beside
+    the target file first, then in `repo` (see `resolve_path`)."""
+    if not os.path.isfile(path):
+        raise ValueError(f"target file not found: {path}")
     with open(path, encoding="utf-8") as fh:
-        d = json.load(fh)
+        try:
+            d = json.load(fh)
+        except ValueError as e:
+            raise ValueError(f"{path} is not valid JSON ({e})") from None
+    if not isinstance(d, dict):
+        raise ValueError(f"{path}: a target file is one JSON object")
     for req in ("name", "device_path", "seeds"):
         if req not in d:
             raise ValueError(f"target.json missing required field: {req!r}")
 
     def rel(p):
-        return p if os.path.isabs(p) else os.path.join(repo, p)
+        return resolve_path(p, path, repo)
 
     warnings = [f"unknown key {k!r} is ignored" for k in sorted(d)
                 if k not in KNOWN_KEYS and not k.startswith("_")]

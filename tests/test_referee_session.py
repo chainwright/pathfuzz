@@ -85,6 +85,43 @@ class RecordedSessions(unittest.TestCase):
         self.assertEqual((rec["proposed"], rec["refused"], rec["passed_round"]), (2, 1, 2))
         self.assertIn("nothing was merged", rec["outcome"])
 
+    def test_a_model_proposed_session_records_model_prompt_and_diff(self):
+        seen = 0
+        for s in self.sessions:
+            with open(os.path.join(s, "session.json")) as fh:
+                rec = json.load(fh)
+            for r in rec["rounds"]:
+                if r["proposer"]["kind"] != "command":
+                    continue
+                seen += 1
+                rdir = os.path.join(s, f"round_{r['round']}")
+                with open(os.path.join(rdir, "proposer.json")) as fh:
+                    p = json.load(fh)
+                self.assertTrue(p.get("model_reported_by_the_command") or p.get("model"))
+                self.assertIn("Stored findings", p["prompt"])
+                self.assertIn("do_config", p["reply"])
+                # the answer was not on the page
+                self.assertNotIn("PLANT_1", p["prompt"])
+                self.assertNotIn("sizeof(cfg_data)", p["prompt"])
+                self.assertTrue(os.path.getsize(os.path.join(rdir, "patch.diff")) > 0)
+        if not seen:
+            self.skipTest("no model-proposed session recorded")
+
+    def test_the_prompt_leaves_out_the_clean_twin_checks(self):
+        spec = importlib.util.spec_from_file_location(
+            "llm_proposer", os.path.join(REPO, "examples", "agent_referee", "llm_proposer.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with open(os.path.join(REPO, "drivers", "sensor_rm", "sensor_rm.c")) as fh:
+            src = fh.read()
+        prompt = mod.build_prompt({"pack": "acceptance/sensor_rm", "earlier_rounds": []}, src)
+        self.assertNotIn("PLANT_1", prompt)
+        self.assertNotIn("sizeof(cfg_data)", prompt)
+        self.assertIn("43530100ffffffff0404000081000000", prompt)
+        a, b = mod.function_span(src)
+        self.assertTrue(src[a:b].startswith("static int do_config("))
+        self.assertTrue(src[a:b].rstrip().endswith("}"))
+
     def test_no_session_names_a_merge(self):
         for s in self.sessions:
             with open(os.path.join(s, "SESSION.md")) as fh:
