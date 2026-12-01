@@ -170,5 +170,43 @@ class ReportTests(unittest.TestCase):
         self.assertIn("Pathfuzz results", report.render_report(summaries, findings, meta))
 
 
+class GeneratorArrayLengthTests(unittest.TestCase):
+    """Regression for the r3 generator defect (SUMMARY §4, §6 P1-8): the name
+    heuristic labels a member literally named `bytes` a length, but `bytes` is
+    an array arm of a union. A scalar length/offset/count boundary cannot be
+    written into an array (`layout.pack` turns an int into zero bytes), so the
+    candidate came out byte-identical to the seed. Those no-ops must not be
+    emitted, while scalar role fields keep mutating."""
+
+    def _can_tx(self):
+        fixture = os.path.join(os.path.dirname(__file__), "fixtures", "can_msg.h")
+        with open(fixture) as fh:
+            fmts = {f.name: f for f in extract_formats(fh.read())}
+        fmt = fmts["can_tx"]
+        layout = compute_layout(fmt)
+        # the `bytes` arm is an array the heuristic flags as a length
+        self.assertTrue(any(f.name == "bytes" and f.role.value == "length"
+                            and f.is_array for f in layout.fmt.fields))
+        seed = {"count": 1, "bytes": b"\x00\x00\x00\x00"}
+        return layout, seed
+
+    def test_array_length_field_emits_no_noop_candidates(self):
+        layout, seed = self._can_tx()
+        seed_bytes = layout.pack(seed)
+        cands = list(Generator().candidates(layout, seed, dcmd=0x1))
+        # not a single candidate repeats the seed bytes
+        self.assertFalse([c for c in cands if c.raw == seed_bytes])
+        # the array `bytes` field is skipped, not mutated into no-ops
+        self.assertFalse([c for c in cands if c.mutation.startswith("bytes(")])
+
+    def test_scalar_role_field_still_mutates(self):
+        layout, seed = self._can_tx()
+        cands = list(Generator().candidates(layout, seed, dcmd=0x1))
+        # the scalar `count` field is untouched by the fix and still varies
+        count_cands = [c for c in cands if c.mutation.startswith("count(count)=")]
+        self.assertTrue(count_cands)
+        self.assertTrue(all(c.raw != layout.pack(seed) for c in count_cands))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

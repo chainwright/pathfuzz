@@ -112,6 +112,15 @@ class Generator:
         }
         for fl in self._targets(layout.fmt):
             fld = layout.field(fl.name)
+            if fl.role in by_role and (fld.field.is_array or fld.count > 1):
+                # A length/offset/count boundary is a scalar integer, and an
+                # array field cannot carry one: layout.pack turns an int into
+                # zero bytes, so the candidate comes out byte-identical to the
+                # seed (a no-op). The name heuristic can label an array field
+                # a length -- e.g. a member literally named `bytes`. Skip the
+                # scalar-boundary mutation here; the field-aware mutator still
+                # exercises the array. (judging r3 SUMMARY §4 and §6 P1-8.)
+                continue
             if fl.role in by_role:
                 vals = list(by_role[fl.role])
                 # boundary values derived from the governed region's size
