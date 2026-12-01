@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 PACKS = ("sensor_rm", "logbuf_rm", "ring_rm", "sensor_rm_twin", "logbuf_rm_twin",
          "ring_rm_twin")
+ALL_PACKS = PACKS + ("sensor_bin", "devnow")
 
 
 class CommittedPacks(unittest.TestCase):
@@ -20,10 +21,38 @@ class CommittedPacks(unittest.TestCase):
                 rec = json.load(fh)
             self.assertTrue("timing_note" in rec, name)
             self.assertIsNotNone(rec["timing_note"]["late_wakeups_per_run"], name)
-            with open(os.path.join(REPO, "acceptance", name, "report.html")) as fh:
-                self.assertIn("not counted as missed", fh.read(), name)
             with open(os.path.join(REPO, "acceptance", name, "VERDICT.txt")) as fh:
                 self.assertIn("woke", fh.read(), name)
+
+    def test_every_pack_carries_the_corrected_late_wakeup_rule(self):
+        # r4 P0-2: "late ticks are not counted as missed" was false about our
+        # own client; every generated file of every pack has the current text
+        from pathfuzz import accept
+        for name in ALL_PACKS:
+            d = os.path.join(REPO, "acceptance", name)
+            with open(os.path.join(d, "record.json")) as fh:
+                rec = json.load(fh)
+            self.assertEqual(rec["timing_note"]["text"],
+                             accept.timing_note_from_stats(rec)["text"], name)
+            for f in ("VERDICT.txt", "report.html", "record.json", "pathfuzz.sarif",
+                      "handling.json", "junit.xml"):
+                with open(os.path.join(d, f)) as fh:
+                    text = fh.read()
+                self.assertNotIn("not counted as missed", text, f"{name}/{f}")
+                self.assertNotIn("neighbour", text, f"{name}/{f}")
+            for f in ("VERDICT.txt", "report.html"):
+                with open(os.path.join(d, f)) as fh:
+                    text = fh.read()
+                self.assertIn("The wake-up delay itself is not charged", text, f"{name}/{f}")
+                self.assertIn("still counts as missed if its request fails or is slow", text,
+                              f"{name}/{f}")
+                self.assertIn("our 1 kHz client", text, f"{name}/{f}")
+
+    def test_the_read_only_third_party_pack_says_only_the_probe_was_priced(self):
+        with open(os.path.join(REPO, "acceptance", "devnow", "VERDICT.txt")) as fh:
+            text = fh.read()
+        self.assertIn("0 findings in 300 executed inputs; only the probe was priced", text)
+        self.assertNotIn("every priced message", text)
 
 
 

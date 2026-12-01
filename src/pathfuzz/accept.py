@@ -264,6 +264,18 @@ def timing_note(result: dict) -> dict:
             "ticks_per_run": TICKS_PER_RUN, "share_of_ticks": share, "text": text}
 
 
+def timing_note_from_stats(record: dict) -> dict:
+    """The timing note a pack record should carry today, recomputed from the
+    late wake-up statistics stored in that record (used to check that a
+    committed pack has the current wording; nothing is measured)."""
+    stored = (record.get("timing_note") or {}).get("late_wakeups_per_run")
+    if not stored:
+        return timing_note({})
+    s = {"min": stored["min"], "max": stored["max"],
+         "median": stored["median_of_row_medians"]}
+    return timing_note({"valid_message_costs": [{"rt_cost": {"stats": {"late_wakeups": s}}}]})
+
+
 def _n(x):
     try:
         v = float(x)

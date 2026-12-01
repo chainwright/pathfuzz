@@ -51,5 +51,31 @@ class RulesTextTests(unittest.TestCase):
             self.assertNotIn("39 to 69 % of its ticks", t, p)
 
 
+    def test_late_wakeups_are_not_said_to_be_excluded_from_missed(self):
+        # r4 P0-2: rt_client.c counts a late wake-up and still times that
+        # tick's request, so no public text may say late ticks are not missed
+        for p in PUBLIC + [os.path.join("targets", "README.md")]:
+            t = flat(p)
+            for gone in ("are not missed deadlines", "not counted as missed",
+                         "excluded from missed"):
+                if p == "EVIDENCE.md" and gone == "not counted as missed":
+                    continue        # quoted there once, as the corrected sentence
+                self.assertNotIn(gone, t, p)
+
+    def test_the_priced_client_is_not_called_a_neighbour(self):
+        # r4 P1-13: lane A is a client of the driver under test
+        for p in ("README.md", "JUDGES.md", "CLAIMS.md", "EVIDENCE.md", "AGENTS.md"):
+            if os.path.isfile(os.path.join(REPO, p)):
+                self.assertNotIn("neighbour", flat(p), p)
+
+    def test_the_third_party_wording_never_puts_the_vendor_next_to_the_author(self):
+        # r4 section 6: one wording for devnow everywhere, nothing about its author
+        for p in PUBLIC + [os.path.join("targets", "README.md")]:
+            t = flat(p)
+            self.assertNotIn("qnx engineer", t, p)
+            self.assertNotIn("qnx specialist", t, p)
+            self.assertNotIn("probe requests only, 3", t, p)
+
+
 if __name__ == "__main__":
     unittest.main()

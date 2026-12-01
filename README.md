@@ -1,16 +1,17 @@
 # Pathfuzz
 
 **You maintain a QNX 8.0 resource manager. Pathfuzz tells you what one malformed
-message costs the real-time loop next to it, hands you a one-file reproducer,
-proposes a guard, and proves by replay that the guard works.**
+message costs a 1 kHz client of that driver, hands you a one-file reproducer,
+proposes a guard, and shows by replay that the guard stops the recorded
+messages.**
 
-Today a driver team writes negative tests by hand, one `devctl` at a time;
-those tests check the reply, not what the message costs the neighbouring 1 kHz loop.
-Pathfuzz reads the message layout from your header, sends malformed messages in
-a coverage-guided loop, and for anything that makes the driver exit, stop
-serving or go silent it writes down three things: the smallest message that
-does it, what it cost a healthy client on the same system, and whether a
-generated input check stops it.
+One way teams test today: negative tests written by hand, one `devctl` at a
+time. Those tests check the reply, not what the message costs a client with a
+deadline. Pathfuzz reads the message layout from your header, sends malformed
+messages in a coverage-guided loop, and for anything that makes the driver
+exit, stop serving or go silent it writes down three things: the smallest
+message that does it, what it cost a 1 kHz client of that driver, and whether
+a generated input check stops it.
 
 - **Your driver:** copy `targets/sensor_rm.json`, point it at your header and
   device path, run `pathfuzz campaign --dry-run --target <file>`. Unions and
@@ -57,15 +58,16 @@ twin of each: 0 findings, ACCEPT.
 
 Read these numbers with two things in mind.
 
-- **Our client is late in this emulator.** Our 1 kHz client woke more than
-  1 ms after its slot on 15 to 69 % of its ticks: in the 27 Nov packs 1168 to
-  2068 of 3000 per run (39 to 69 %) in every row but one, and 452 to 665
-  (15 to 22 %) in the `ring_rm` no-watchdog row, where it was blocked for
-  most of the run; in the 1 Dec packs 36 to 67 % (each `VERDICT.txt`). Those ticks are counted separately
-  (`late_wakeups`) and are not missed deadlines: a deadline is measured from
-  the moment a request is issued to its reply, and the threshold is one full
-  period. So this is not a strictly periodic 1 kHz load. We did not isolate
-  the cause, and there is no hardware run.
+- **Our client is late in this emulator.** Under emulation our 1 kHz client
+  woke more than 1 ms after its slot on 15 to 69 % of its ticks: in the
+  27 Nov packs 1168 to 2068 of 3000 per run (39 to 69 %) in every row but
+  one, and 452 to 665 (15 to 22 %) in the `ring_rm` no-watchdog row, where it
+  was blocked for most of the run; in the 1 Dec packs 36 to 67 % (each
+  `VERDICT.txt`). The wake-up delay itself is not charged: each deadline is
+  timed from when the request is issued. A tick that woke late still counts
+  as missed if its request fails or is slow. So this is not a strictly
+  periodic 1 kHz load. This describes our client in our emulated setup; we
+  did not isolate the cause, and there is no hardware run.
 - **"1972.5" is the length of the run.** Without a supervisor the driver stays
   down, the message arrives 1 s into a 3 s run, and the number is the rest of
   that run.
@@ -81,9 +83,11 @@ same meter and budget (`acceptance/sensor_bin/`, `acceptance/devnow/`).
 - **Binary only.** Our planted `sensor_rm`, stripped, with no header: 2
   findings, one 16-byte message each (stops serving 45 (41–56) against 0;
   exits 15 (11–23) against 1), REJECT. Our driver, our two seed messages.
-- **Third party.** `devnow`, [github.com/xtang2010/articles](https://github.com/xtang2010/articles)
-  @ `b99748e`, BSD-2-Clause, built unmodified: 0 findings, ACCEPT. It
-  answers reads only, so the run is shallow.
+- **Third party.** `devnow`, a small read-only example resource manager from
+  an individual's public repository
+  ([github.com/xtang2010/articles](https://github.com/xtang2010/articles) @
+  `b99748e`, BSD-2-Clause, © 2020 its author), built unmodified: 300 inputs,
+  0 findings, ACCEPT. It answers reads only, so the run is shallow.
 
 `eventfd-mgr` (BlackBerry QNX) was run once on 27 Nov; its results are held
 back until the organisers say whether it counts as QNX-provided software. No
@@ -135,8 +139,10 @@ B   |..............................l..........................l.l....l....l.....
 ```
 
 In this timeline run (one extra run, not one of the ten in the table) lane A
-lost 43 ticks; the watchdog declared the driver stuck 33 ms after the message
-and lane A was answered again after 43.3 ms. Lane B had no failed request.
+lost 43 ticks. The watchdog declared the driver stuck 33 ms after the message;
+lane A's outage lasted 43.3 ms, and the driver was answering 46.5 ms after the
+message. Lane B, a client of a different driver, lost no request: in this run
+the cost stayed with the faulty driver.
 
 During the measurements the driver runs under `pf_watchdog`, a test fixture
 that restarts it when it exits or stops answering its heartbeat. QNX's own
@@ -187,12 +193,12 @@ planted build 2 of 2 still affected. The pack is a test record, not a certificat
   the loop that had a deadline". That is the number Pathfuzz reports.
 
 Message fuzzing on QNX is not new
-([QNXSecurity](https://github.com/scriptingxss/QNXSecurity) by Plaskett and
+([QNXSecurity](https://github.com/alexplaskett/QNXSecurity) by Plaskett and
 Geshev), and other entries in this contest also test QNX 8.0 resource
 managers. That a client cannot time out of a silent driver is documented QNX
 behaviour and has been written up by others. What we add is what happens after
-a finding: its price for a real-time neighbour, a standalone reproducer, and a
-guard proved by replay.
+a finding: its price for a 1 kHz client of the driver, a standalone
+reproducer, and a guard shown by replay to stop the recorded messages.
 
 ## What is built, and where to look
 
@@ -202,7 +208,8 @@ outcomes decided by execution; minimised reproducers; bystander cost and
 two-lane timeline; guard generation and proof; harness watchdog; clients a
 silent driver cannot hold; security-policy fragment and image; acceptance
 pack with SARIF, JUnit and a handling record; three planted demo drivers with
-clean twins; a binary-only run; unmodified open-source targets; `regress`. Built and
+clean twins; a binary-only run; one unmodified open-source target (a second
+run is held back); `regress`. Built and
 planned, with file names: `docs/BUILT.md`. Evidence by row: `EVIDENCE.md`.
 Every claim tagged: `CLAIMS.md`. Criterion to file: `JUDGES.md`. Dates of the
 iterations: `docs/HISTORY.md`.
@@ -230,10 +237,11 @@ Run timing measurements with one guest up. The security-policy image is a separa
 
 - **Emulator.** Every timing number is from QEMU TCG on Apple silicon, one
   architecture, one image. No hardware and no KVM run exists. The late
-  wake-ups above are excluded from missed deadlines; cause not isolated.
+  wake-ups above are our client's, under emulation: the delay is not charged,
+  the tick's request still is; cause not isolated.
 - **Targets.** Three drivers we wrote, each with one planted defect, their
-  clean twins, and one third-party open-source driver that only answers
-  reads (one blind run). No SDP service and no closed supplier binary.
+  clean twins, and one small third-party example resource manager that only
+  answers reads (one blind run). No SDP service and no closed supplier binary.
 - **Header shapes.** Bit-fields and flexible array members are not laid out; such a format is skipped and named.
 - **Guards.** Length, window and limit contracts on `devctl` messages, for a
   driver that can be rebuilt. Proved for the recorded reproducers, not for
@@ -247,4 +255,5 @@ Run timing measurements with one guest up. The security-policy image is a separa
 - **Transport.** root over ssh to a throwaway local guest, host keys not checked.
 
 **Reporting.** Findings in code we did not write go to its owner first; public text
-gives counts only (`"private_findings": true`). We do not test other contest entries.
+gives counts only (`"private_findings": true`; the reproducers then go to an
+owner bundle beside the pack). We do not test other contest entries.

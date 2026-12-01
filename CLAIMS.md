@@ -12,20 +12,23 @@ Every number or assertion the project makes, tagged:
 
 Live results come from three test drivers we wrote, each with one planted
 defect, their clean twins, a stripped build of one of them run with no header,
-and one unmodified third-party open-source driver. No service shipped in the
+and one unmodified third-party example resource manager that answers reads
+only. No service shipped in the
 SDP and no closed supplier binary has been run. Six packs were measured on
 27 Nov 2026, 08:43–09:18 UTC, in one session; two more (`sensor_bin`,
 `devnow`) on 1 Dec 2026, 14:33–14:41 UTC (`docs/HISTORY.md`).
 
 ## One caveat on every timing number
 
-- **[live]** In this emulator our 1 kHz client woke more than 1 ms late on
+- **[live]** Under emulation (QEMU TCG) our 1 kHz client woke more than 1 ms late on
   452 to 2068 of 3000 ticks per run (15 to 69 %) across the six 27 Nov packs:
   1168 to 2068 (39 to 69 %) in every row but one, and 452 to 665 (15 to 22 %)
   in the `ring_rm` no-watchdog row, where its loop was blocked for most of the
   run. In the two 1 Dec packs: 1065 to 2010 (36 to 67 %) for `sensor_bin`,
-  1087 to 1786 (36 to 60 %) for `devnow`. Those ticks are counted as `late_wakeups` and are not missed deadlines,
-  because a deadline is measured from issue to reply.
+  1087 to 1786 (36 to 60 %) for `devnow`. Those ticks are counted as
+  `late_wakeups`. The wake-up delay itself is not charged: each deadline is
+  timed from when the request is issued. A tick that woke late still counts
+  as missed if its request fails or is slow (`drivers/common/rt_client.c`).
   `acceptance/*/record.json` → `timing_note`,
   `bystander_table[].late_wakeups` and `.baseline_late_wakeups`; each pack's
   `VERDICT.txt` gives its own range.
@@ -35,7 +38,7 @@ SDP and no closed supplier binary has been run. Six packs were measured on
 ## Novelty
 
 - **[not claimed]** First to fuzz QNX messages. Prior art: Plaskett and
-  Geshev, QNXSecurity (https://github.com/scriptingxss/QNXSecurity).
+  Geshev, QNXSecurity (https://github.com/alexplaskett/QNXSecurity).
 - **[not claimed]** That a client cannot time out of a silent driver. It is
   documented QNX behaviour and others have written it up.
 - **[live]** Bystander cost of one message, median and range over 10 runs,
@@ -72,12 +75,12 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   serving; exits), each minimised to one 16-byte `devctl` message and replayed
   3/3. No twin replay, no source line and no guard in this mode. We wrote the
   driver and its two seed messages. `runs/cov_20261201-143328Z/`.
-- **[live]** `devnow` (third party, BSD-2-Clause,
-  https://github.com/xtang2010/articles @ `b99748e`, built unmodified, not
-  instrumented; one run, 1 Dec 2026): 300 inputs (420 reads, 80 closes), no
-  coverage feedback, 0 findings, 0 held requests. The driver answers reads
-  only and parses no client data, so this is a shallow run.
-  `runs/cov_20261201-143950Z/`.
+- **[live]** `devnow`, a small read-only example resource manager from an
+  individual's public repository (`github.com/xtang2010/articles` @
+  `b99748e`, BSD-2-Clause, © 2020 its author), built unmodified: 300 inputs,
+  0 findings, ACCEPT. It answers reads only, so the run is shallow. Not
+  instrumented; one run, 1 Dec 2026; 420 reads and 80 closes, no coverage
+  feedback, 0 held requests. `runs/cov_20261201-143950Z/`.
 - **[live]** Every distinct finding replays 3/3 on the planted build and is
   `ok` 3/3 on the clean twin (the `sensor_bin` findings: 3/3, no twin).
 - **[live]** Verdicts at budget 5: three planted drivers and `sensor_bin`
@@ -109,7 +112,7 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   at the end of 10/10 runs. After the guard: 5 (0–9) vs 6.
 - **[live]** `sensor_bin` (blind, 1 Dec): stops serving 45 (41–56) vs
   baseline 0 (0–1) with the watchdog, 1976 (1970–1983) vs 1 (0–2) without;
-  exits 15 (11–23) vs 1 (0–2). `devnow`: probe requests only, 3 (0–5).
+  exits 15 (11–23) vs 1 (0–2).
 - **[live]** Valid messages: `sensor_config` 1 (0–5) vs 3; `logbuf_put`
   5 (1–7) vs 2; `ring_config` 3.5 (2–13) vs 5.5.
 - **[live]** Recovery, `sensor_rm` stops serving: declared stuck 30.8 ms
@@ -152,12 +155,13 @@ SDP and no closed supplier binary has been run. Six packs were measured on
 - **[reproducible]** The verdict of every committed pack is recomputed offline
   from its run; a run of another target is refused.
   `build/check_quickstart.sh`, `tests/test_reach.py`.
-- **[reproducible]** `pathfuzz.sarif` in the six 27 Nov packs validates against
-  the OASIS SARIF 2.1.0 schema (checked 27 Nov 2026 with `jsonschema` against
+- **[reproducible]** `pathfuzz.sarif` in all eight packs validates against
+  the OASIS SARIF 2.1.0 schema (checked 1 Dec 2026 with `jsonschema` against
   the schema file downloaded from docs.oasis-open.org, SHA-256 `c3b4bb2d…682e`;
-  the schema is not committed). `tests/test_exports.py` repeats it when
-  `PF_SARIF_SCHEMA` points at the file. The two 1 Dec packs were not checked
-  against the schema.
+  the schema is not committed, the output is:
+  `docs/SARIF_SCHEMA_CHECK_2026-12-01.md`). `build/sarif_schema_check.sh
+  <schema>` repeats it, and `tests/test_exports.py` does when
+  `PF_SARIF_SCHEMA` points at the file.
 
 ## Need (not ours to prove)
 

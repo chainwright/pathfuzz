@@ -54,14 +54,18 @@ in `docs/HISTORY.md`.
 14. **Three planted defect classes**, each in its own driver with a clean
     twin: a trusted length (`sensor_rm`), a window check that wraps
     (`logbuf_rm`), a value that makes a wait endless (`ring_rm`).
-15. **Two unmodified open-source targets**, each fetched at a pinned commit,
-    checked by hash and licence text, built with `qcc` and run through
-    `launch`: `devnow` (BSD-2-Clause, an individual's repository; a read as
-    the probe; `targets/devnow.json`, `acceptance/devnow/`) and BlackBerry
-    QNX's eventfd manager (a `write` as the probe;
-    `targets/eventfd_mgr.json`; results held back). And **one binary-only
-    run**: our planted `sensor_rm`, stripped, with no header
-    (`targets/sensor_bin.json`, `acceptance/sensor_bin/`).
+15. **One unmodified open-source target with published counts**, fetched at
+    a pinned commit, checked by hash and licence text, built with `qcc` and
+    run through `launch`: `devnow`, a small read-only example resource manager
+    from an individual's public repository (`github.com/xtang2010/articles` @
+    `b99748e`, BSD-2-Clause, © 2020 its author), built unmodified: 300 inputs,
+    0 findings, ACCEPT. It answers reads only, so the run is shallow
+    (`targets/devnow.json`, `acceptance/devnow/`).
+    A second open-source target, the eventfd manager of
+    `gitlab.com/qnx/projects/shim-demo`, is wired the same way
+    (`targets/eventfd_mgr.json`, a `write` as the probe); its results are held
+    back. And **one binary-only run**: our planted `sensor_rm`, stripped, with
+    no header (`targets/sensor_bin.json`, `acceptance/sensor_bin/`).
 16. **Security-policy image** that confines the demo driver, its fragment
     generated from `target.json`, and a ten-point live check of what it
     blocks (`secpol.py`, `build/make_secpol_image.sh`,

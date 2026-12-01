@@ -4,16 +4,16 @@
     "title": "Handling record for sensor_bin",
     "tracking": {
       "id": "PF-sensor_bin-20261201-143328Z",
-      "generated_utc": "2026-12-01T14:39:28Z",
+      "generated_utc": "2026-12-01T18:59:50Z",
       "generator": {
         "name": "pathfuzz",
-        "commit": "ba2377afe772ba6b32bdd5f131d6a77b60d2ffd8"
+        "commit": "a4cbf83143e20ad4857cf08eb408fc86010133d8"
       }
     },
     "notes": [
       "Field names follow the CSAF/VEX vocabulary (product, status, impact, remediation) so the entries are easy to map. This is not a CSAF document and it was not validated as one.",
       "A test record against a stated budget. It makes no statement about any standard or regulation and is not a certificate.",
-      "Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on 1065 to 2010 of 3000 ticks per run (36-67 % of the ticks; median of the row medians 1562.5). A missed deadline is a request that failed or took longer than 1 ms from issue to reply. A period in which the client's own loop woke more than 1 ms after its slot is counted separately (late_wakeups) and is not counted as missed: the slot was already over before a request was issued, and the driver had no part in that. The threshold is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+      "Under emulation (QEMU TCG) our 1 kHz client woke more than 1 ms late on 1065 to 2010 of 3000 ticks per run (36-67 % of the ticks; median of the row medians 1562.5). A missed deadline is a request of our client that failed or took longer than 1 ms from issue to reply. A period in which our client's own loop woke more than 1 ms after its slot is also counted as a late wake-up (late_wakeups). The wake-up delay itself is not charged: each deadline is timed from when the request is issued. A tick that woke late still counts as missed if its request fails or is slow. The threshold for a late wake-up is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
     ]
   },
   "product": {
@@ -68,7 +68,7 @@
         "source": null
       },
       "impact": {
-        "metric": "missed 1 ms deadlines of a neighbouring 1 kHz client, median over repeated runs, minus the quiet baseline",
+        "metric": "missed 1 ms deadlines of a 1 kHz client of the driver, median over repeated runs, minus the quiet baseline",
         "missed_deadlines": {
           "n": 10,
           "median": 45,
@@ -166,7 +166,7 @@
         "source": null
       },
       "impact": {
-        "metric": "missed 1 ms deadlines of a neighbouring 1 kHz client, median over repeated runs, minus the quiet baseline",
+        "metric": "missed 1 ms deadlines of a 1 kHz client of the driver, median over repeated runs, minus the quiet baseline",
         "missed_deadlines": {
           "n": 10,
           "median": 15,

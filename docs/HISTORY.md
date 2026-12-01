@@ -13,7 +13,8 @@ Times are UTC, taken from the commit dates and from the run folder names.
 | 3 | 27 Nov, 03:57–05:04 | `08d373b`..`c2c37a1` | harness watchdog and recovery statistics, second demo driver (`logbuf_rm`), security-policy image with a ten-point check |
 | 4 | 27 Nov, 05:59–06:44 | `7a6e0c2`..`b5f4252` | third demo driver that goes silent (`ring_rm`), harness clients that cannot be held, policy fragment generated from `target.json`, CI file run locally with `act` |
 | 5 | 27 Nov, from 08:02 | `5a9e936`.. | the fixes after an internal review: late wake-ups disclosed, qcc layout check in the coverage-guided path, header shapes of real drivers, binary-only and headerless targets, one unmodified open-source target, SARIF / JUnit / handling record, all packs re-measured with one meter |
-| 6 | 1 Dec, from 14:17 | `0ac5de3`.. | a generator fix (no scalar boundary on an array field); two blind runs: our planted `sensor_rm` as a stripped binary with no header, and one third-party open-source target (`devnow`); `pathfuzz regress` |
+| 6 | 1 Dec, from 14:17 | `0ac5de3`.. | a generator fix (no scalar boundary on an array field); two blind runs: our planted `sensor_rm` as a stripped binary with no header, and `devnow`, a small read-only example resource manager from an individual's public repository; `pathfuzz regress` |
+| 7 | 1 Dec, from 18:57 | `fb9d7f1`.. | text and hand-over fixes after an internal review: the late wake-up rule corrected in every pack (re-packed offline, nothing re-measured), an owner bundle for a counts-only pack, `regress` stops on a counts-only pack, `--json` verdicts and `AGENTS.md`, one recorded session in which `regress` referees two proposed patches |
 
 Iterations 1 to 5 span about 15 hours of wall-clock time on 26 and 27
 November 2026. Nothing here was iterated over calendar weeks.
@@ -37,3 +38,4 @@ recorded, with their own numbers:
 Six acceptance packs in `acceptance/` are from iteration 5: all of them were
 measured in one session with the current meter. `sensor_bin` and `devnow` are
 from iteration 6, measured with the same meter (`EVIDENCE.md` names the runs).
+All eight were re-packed offline in iteration 7 from those stored runs.

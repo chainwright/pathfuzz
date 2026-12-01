@@ -1,7 +1,9 @@
 # Targets
 
 A target file tells Pathfuzz what to test. One file, one driver. Every key
-that is read is used; a key the tool does not know is reported as a warning.
+that is read is used, with one exception: `budget.period_us` is recorded only,
+and the client runs at 1 kHz. A key the tool does not know is reported as a
+warning.
 
 ```sh
 pathfuzz campaign --dry-run --target targets/<name>.json   # what a live run would use; contacts nothing
@@ -16,7 +18,7 @@ pathfuzz accept   --target targets/<name>.json             # live: campaign + pr
 | `sensor_rm.json`, `logbuf_rm.json`, `ring_rm.json` | our three demo drivers, one planted defect each | us (planted) |
 | `*_twin.json` | the same drivers without the defect | us (clean twin) |
 | `eventfd_mgr.json` | BlackBerry QNX's eventfd manager from `gitlab.com/qnx/projects/shim-demo`, built unmodified at a pinned commit | third party, Apache-2.0 |
-| `devnow.json` | `devnow` from `github.com/xtang2010/articles`, built unmodified at a pinned commit; read-only, started through `launch` | third party, BSD-2-Clause |
+| `devnow.json` | `devnow`, a small read-only example resource manager from an individual's public repository (`github.com/xtang2010/articles` @ `b99748e`, BSD-2-Clause, © 2020 its author), built unmodified; started through `launch` | third party, BSD-2-Clause |
 | `sensor_bin.json` | a stripped, uninstrumented build of our planted `sensor_rm`, given to the tool as a binary only: no header, no coverage | us (planted), run blind |
 
 ## Your own driver, from source
@@ -121,7 +123,7 @@ been tried.
 | `contracts` | bounds the header cannot express: `window` (offset + length against a limit) or `max` (one field against a limit) |
 | `bystander_b` | binary for lane B (default: the clean twin) |
 | `watchdog` | `{period_ms, deadline_ms, max_miss}` of the harness supervisor; absent = a plain restart loop |
-| `budget` | `{period_us, max_missed_per_message}`; the default of `accept`, which `--budget N` overrides |
+| `budget` | `{period_us, max_missed_per_message}`; the default of `accept`, which `--budget N` overrides. `period_us` is recorded only: the client runs at 1 kHz |
 | `private_findings` | counts only in the pack; the full pack goes to `<pack>.owner/` |
 | `secpol` | facts for `pathfuzz secpol` |
 

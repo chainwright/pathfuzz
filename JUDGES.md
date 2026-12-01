@@ -14,8 +14,8 @@ tagged in `CLAIMS.md`; what is built and what is planned is listed in
 
 ## Category
 
-Developer Tooling & Host Tools — a host tool (macOS/Linux) that tests software
-targeting QNX 8.0. Also entered for the bonus **Best use of QNX-specific
+Developer Tooling & Host Tools — a host tool (tested on macOS; the SDK runs in
+a container) that tests software targeting QNX 8.0. Also entered for the bonus **Best use of QNX-specific
 Technologies** (resource managers, native message passing, `devctl` handlers,
 `dumper` cores, SCHED_FIFO timing, kernel timeouts and the unblock rules of
 `_NTO_CHF_UNBLOCK`, security policies). The harden step is a source-level
@@ -40,15 +40,18 @@ what it blocks; the driver's part of that policy is generated from
 - Oracles by execution: crash (abnormal exit; `dumper` core → `ntox86_64-gdb`
   backtrace to a source line), "stops serving" (a valid probe is answered with
   an error) and "goes silent" (a valid probe is received and never answered).
-  ASan builds of the
-  resource manager fault at start-up and are not used (`docs/ASAN_OPEN_ITEM.md`).
-- Bystander cost: a 1 kHz SCHED_FIFO client measures missed deadlines per
-  message, median and range over 10 runs against a quiet baseline, and logs
-  every tick for a two-lane timeline. Under QEMU TCG our client woke more than
-  1 ms late on 15 to 69 % of its ticks (per pack: `VERDICT.txt`); those ticks are counted separately and are not
-  missed deadlines, and we did not isolate the cause (README, "What the
-  committed runs found") (`drivers/common/rt_client.c`,
-  `src/pathfuzz/timeline.py`).
+  Our ASan build of our own driver did not start in our emulated setup
+  (cause not isolated; a trivial ASan program worked), so the crash oracle is
+  the exit signal (`docs/ASAN_OPEN_ITEM.md`).
+- Bystander cost: a nominal 1 kHz SCHED_FIFO client of the driver measures
+  missed deadlines per message, median and range over 10 runs against a quiet
+  baseline, and logs every tick for a two-lane timeline. Under emulation
+  (QEMU TCG) our client woke more than 1 ms late on 15 to 69 % of its ticks
+  (per pack: `VERDICT.txt`). The wake-up delay itself is not charged: each
+  deadline is timed from when the request is issued. A tick that woke late
+  still counts as missed if its request fails or is slow. We did not isolate
+  the cause (README, "What the committed runs found")
+  (`drivers/common/rt_client.c`, `src/pathfuzz/timeline.py`).
 - Harden and prove: a guard is generated from the finding and the layout, or
   from a window bound named in `target.json`, compiled into the driver and
   proved by replaying the unchanged reproducer (`src/pathfuzz/harden.py`).
@@ -66,7 +69,8 @@ what it blocks; the driver's part of that policy is generated from
   (`docs/SILENT_DRIVER_2026-11-27.md`, `build/silent_selfcheck.sh`).
 - Security policy: a second image built with `mkqnximage --secpol`, a policy
   fragment for the driver generated from `target.json` (`pathfuzz secpol`),
-  and ten checks of what it blocks, decided on the booted system
+  and ten checks of our generated fragment for our driver: what it lets our
+  clients do and what it refuses, decided on the booted system
   (`build/secpol_check.sh`, `docs/secpol_evidence_2026-11-27/`). We publish no
   timing comparison between QNX images.
 - Builds with `qcc` (GCC 12.2) for QNX 8.0; runs the target in QEMU.
@@ -80,7 +84,8 @@ what it blocks; the driver's part of that policy is generated from
 *A complete, coherent product experience.*
 
 - The flow covers the finding and what to do about it: find, shrink to one
-  message, price against a neighbour, propose a guard, prove it, hand over a
+  message, price for a 1 kHz client of the driver, propose a guard, prove it
+  on the recorded messages, hand over a
   record with a verdict (`pathfuzz extract | campaign | report | timeline | secpol |
   accept | regress`).
 - `pathfuzz regress --pack <pack> --target <new build>` replays the pack's
@@ -93,7 +98,8 @@ what it blocks; the driver's part of that policy is generated from
 - `pathfuzz campaign --dry-run --target <file>` shows what a live run would
   use and contacts nothing.
 - Results are published per target, including the zero-finding ones: three
-  clean twins and the third-party `devnow`.
+  clean twins and `devnow`, a small read-only example resource manager from
+  an individual's public repository.
 - A one-message `.c` reproducer, built with one `qcc` line and run by hand on
   the guest, shows the outcome without this tool
   (`docs/TRANSCRIPTS_2026-11-27.md`).
@@ -110,20 +116,19 @@ what it blocks; the driver's part of that policy is generated from
   biggest challenge named, by 44% of developers. QNX software is in more than
   275 million vehicles (vendor figure). Links: `CLAIMS.md`.
 - The cost metric states the consequence for a real-time client. In the
-  committed runs one 16-byte message cost the neighbouring 1 kHz loop 11 missed
-  deadlines when the driver exited. When the driver stopped serving it cost 42
-  with the watchdog restarting it, against baselines of 3 to 5 (QEMU TCG,
-  emulated). When the third driver went silent it cost 118.5 with the
-  watchdog. With no supervisor both cost the rest of the 3 s run (about 1970).
-  The price of having no health monitor is in the same table as the price of
-  the defect.
+  committed runs (QEMU TCG, emulated) a 1 kHz client of the driver missed 11
+  deadlines against a baseline of 3 when one 16-byte message made the driver
+  exit (cost 8). When the driver stopped serving and the watchdog restarted
+  it: 42 against 4 (cost 38). When the third driver went silent, with the
+  watchdog: 118.5 against 4 (cost 114.5). With no supervisor the client
+  missed the rest of the 3 s run in both cases (about 1970). The price of
+  having no health monitor is in the same table as the price of the defect.
 - The silent case is the one a plain client timeout does not cover (QNX
   documentation, pages in `docs/SILENT_DRIVER_2026-11-27.md`). A loop that
   calls such a driver directly does not miss deadlines; it stops until the
   driver replies or dies. The tool measures that case instead of hanging in it.
-- The second lane shows that the cost stays with the driver under test in
-  these runs: a loop that talks to a different driver of ours had no failed
-  request while the driver under test was down.
+- Lane B, a client of a different driver, lost no request: the cost stays
+  with the faulty driver in these timeline runs (one run per finding).
 - The acceptance pack is aimed at the hand-off between a driver supplier and
   an integrator: a budget, a verdict, and the evidence behind it. It is a test
   record, not a certificate.
@@ -133,8 +138,11 @@ what it blocks; the driver's part of that policy is generated from
 - Scope today: our own three drivers, one planted defect each, and their
   clean twins. Two blind runs on 1 Dec: one of those drivers as a stripped
   binary with no header (2 findings, REJECT, `acceptance/sensor_bin/`), and
-  one third-party open-source driver, `devnow`, BSD-2-Clause, built unmodified
-  (reads only; 300 inputs, 0 findings, `acceptance/devnow/`). A second
+  `devnow`, a small read-only example resource manager from an individual's
+  public repository (`github.com/xtang2010/articles` @ `b99748e`,
+  BSD-2-Clause, © 2020 its author), built unmodified: 300 inputs, 0 findings,
+  ACCEPT (`acceptance/devnow/`). It answers reads only, so the run is
+  shallow. A second
   open-source driver, from BlackBerry QNX, was run once; its results are held
   back until the organisers say whether BlackBerry-published code counts as
   QNX-provided software under their 27 Nov forum answer. No SDP service and
@@ -146,8 +154,8 @@ what it blocks; the driver's part of that policy is generated from
 
 - Prior art acknowledged (QNXSecurity; other entries in this contest test
   resource managers too). What we lead with is the real-time cost of one
-  message to a healthy neighbour, in missed deadlines, next to the cost of
-  having no supervisor. Then a one-message standalone reproducer and a
+  message to a 1 kHz client of the driver, in missed deadlines, next to the
+  cost of having no supervisor. Then a one-message standalone reproducer and a
   generated guard that is proved by replay rather than asserted. The security-policy check ends by showing its
   own limit: the same message still stops the driver when an allowed client
   sends it. That a client cannot time out of a silent driver is documented
@@ -162,5 +170,6 @@ what it blocks; the driver's part of that policy is generated from
 
 - No SDK: `make test`, the commands at the top of the README, and
   `build/check_quickstart.sh` (it rebuilds all eight packs from the
-  recorded runs and requires the same verdicts).
+  recorded runs, requires the same verdicts, and recomputes the two recorded
+  `regress` runs).
 - With the SDK: `docs/build_plan.md` and `docs/spike_go_no_go.md`.

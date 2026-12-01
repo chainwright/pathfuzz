@@ -5,7 +5,8 @@ driver is built and started. For a driver with a message header it also names
 the header and the `devctl` macro map. The coverage-guided runner
 (`cov_runner`) consumes it, so the same engine runs against our demo drivers,
 a driver built from somebody else's source, or a binary you only have the
-executable of. Every key that is read is used; unknown keys are reported.
+executable of. Every key that is read is used, except `budget.period_us`,
+which is recorded only (the client runs at 1 kHz); unknown keys are reported.
 
 Our first demo driver, `targets/sensor_rm.json`:
 

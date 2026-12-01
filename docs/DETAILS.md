@@ -7,10 +7,12 @@ numbers are from the iteration-5 packs in `acceptance/` (27 Nov 2026,
 otherwise. "Iteration N" is explained in `docs/HISTORY.md`.
 
 Every missed-deadline number below shares one caveat, stated once in the README
-under "Limits": in this emulator our 1 kHz client woke more than 1 ms late on
-15 to 69 % of its ticks (39 to 69 % in every row but the `ring_rm`
-no-watchdog one), those ticks are not counted as missed, and we did not
-isolate the cause.
+under "What the committed runs found": under emulation our 1 kHz client woke
+more than 1 ms late on 15 to 69 % of its ticks (39 to 69 % in every row but
+the `ring_rm` no-watchdog one). The wake-up delay itself is not charged: each
+deadline is timed from when the request is issued. A tick that woke late
+still counts as missed if its request fails or is slow. We did not isolate
+the cause.
 
 ## Recovery when a driver stops serving
 
@@ -181,7 +183,10 @@ The part of the policy that concerns the driver is generated:
 from the `secpol` block of the target file (the path the driver attaches, the
 abilities recorded for the binaries, the launcher type).
 `build/secpol_check.sh` then decides ten checks by execution on the booted
-image. Everything runs as uid 0; only the policy type differs.
+image. They check our generated fragment for our driver: what it lets our own
+test processes do and what it refuses. They are not a test of the
+security-policy feature itself. Everything runs as uid 0; only the policy
+type differs.
 
 - The policy is loaded and enforcing, and the driver runs as `pf_driver_t`.
 - A `pf_client_t` process sends the valid probe and gets a normal reply.
@@ -194,8 +199,9 @@ image. Everything runs as uid 0; only the policy type differs.
 - The same message from `pf_client_t` still stops the planted build.
 
 The last check is the limit, shown on purpose: a policy narrows who can send a
-message. It does not repair the handler. The same script fails on the
-non-enforcing image, which is how we know the refusals come from the policy.
+message. It does not repair the handler. Our script fails on our
+image built without enforcement, which is how we know the refusals come from
+the policy file.
 Logs: `docs/secpol_evidence_2026-11-26/` (iteration 3, hand-written fragment) and
 `docs/secpol_evidence_2026-11-27/` (generated fragment, all ten checks pass).
 

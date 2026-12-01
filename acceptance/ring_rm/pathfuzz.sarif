@@ -7,7 +7,7 @@
         "driver": {
           "name": "pathfuzz",
           "semanticVersion": "0.0.0",
-          "version": "f227f2a0feea",
+          "version": "a4cbf83143e2",
           "rules": [
             {
               "id": "PF001",
@@ -52,7 +52,7 @@
               "id": "PF010",
               "name": "bystander-budget-exceeded",
               "shortDescription": {
-                "text": "One request cost a neighbouring 1 kHz client more missed deadlines than the budget allows."
+                "text": "One request cost a 1 kHz client of the driver more missed deadlines than the budget allows."
               },
               "fullDescription": {
                 "text": "Median missed 1 ms deadlines with the request, minus the quiet baseline, is over the stated budget."
@@ -83,7 +83,7 @@
       "invocations": [
         {
           "executionSuccessful": true,
-          "endTimeUtc": "2026-11-27T09:18:07Z"
+          "endTimeUtc": "2026-12-01T18:59:50Z"
         }
       ],
       "results": [
@@ -143,7 +143,7 @@
         "exitCode": 1,
         "budget": 5,
         "measuredOn": "QEMU TCG, emulated",
-        "timingNote": "Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on 452 to 1950 of 3000 ticks per run (15-65 % of the ticks; median of the row medians 1597.75). A missed deadline is a request that failed or took longer than 1 ms from issue to reply. A period in which the client's own loop woke more than 1 ms after its slot is counted separately (late_wakeups) and is not counted as missed: the slot was already over before a request was issued, and the driver had no part in that. The threshold is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule.",
+        "timingNote": "Under emulation (QEMU TCG) our 1 kHz client woke more than 1 ms late on 452 to 1950 of 3000 ticks per run (15-65 % of the ticks; median of the row medians 1597.75). A missed deadline is a request of our client that failed or took longer than 1 ms from issue to reply. A period in which our client's own loop woke more than 1 ms after its slot is also counted as a late wake-up (late_wakeups). The wake-up delay itself is not charged: each deadline is timed from when the request is issued. A tick that woke late still counts as missed if its request fails or is slow. The threshold for a late wake-up is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule.",
         "executedInputs": 300,
         "note": "A test record against a stated budget; not a certificate."
       }

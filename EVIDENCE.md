@@ -10,12 +10,12 @@ repository. What is planned and not built: `docs/BUILT.md`.
 | Header → message formats and field roles, including unions, nested structs, typedef chains; a length named in `roles` | `src/pathfuzz/extractor.py`, `layout.py`, `tests/test_extractor.py`, `tests/test_shapes.py` | `make test`; `pathfuzz extract tests/fixtures/can_msg.h` |
 | The layout arithmetic agrees with a C compiler (host `cc`) | `tests/test_shapes.py` | `make test` |
 | Loop logic: corpus, coverage tracker, mutators, sequences, sequence minimiser | `tests/test_engine.py`, `tests/test_loop.py`, `tests/test_reach.py` | `make test` |
-| Every `target.json` key is used; unknown keys warned; binary-only and headerless targets load; a dry run with `--target` contacts nothing | `tests/test_reach.py`, `tests/test_targetspec.py` | `make test`; `pathfuzz campaign --dry-run --target targets/eventfd_mgr.json` |
+| Every `target.json` key is read (`budget.period_us` is recorded only); unknown keys warned; binary-only and headerless targets load; a dry run with `--target` contacts nothing | `tests/test_reach.py`, `tests/test_targetspec.py` | `make test`; `pathfuzz campaign --dry-run --target targets/eventfd_mgr.json` |
 | HTML report, tick timeline, restart marker from committed runs | `tests/test_html_report.py`, `tests/test_timeline.py`, `tests/test_watchdog.py` | `pathfuzz report runs/cov_20261127-084359Z/results.json --html r.html`; `pathfuzz timeline acceptance/sensor_rm/timeline/lanes.json` |
 | Guard generation; guards compiled and run on the reproducer bytes by every host compiler found | `tests/test_harden.py`, `tests/test_window.py`, `tests/test_block.py` | `make test`; `build/check_host_gcc.sh` (docker) |
 | Late wake-ups are stated in every record, report and verdict file | `tests/test_truth.py`, `tests/test_packs_current.py` | `make test`; `grep -A3 timing_note acceptance/sensor_rm/record.json` |
 | Verdicts of all eight packs recomputed offline; a run of another target is refused | `build/check_quickstart.sh`, `tests/test_accept.py`, `tests/test_reach.py` | `./build/check_quickstart.sh` |
-| SARIF 2.1.0, JUnit and the handling record are derived from the record | `src/pathfuzz/exports.py`, `tests/test_exports.py` | `make test`; with the OASIS schema file: `PF_SARIF_SCHEMA=/path/sarif-schema-2.1.0.json make test` |
+| SARIF 2.1.0, JUnit and the handling record are derived from the record; the eight committed SARIF files validate against the OASIS schema | `src/pathfuzz/exports.py`, `tests/test_exports.py`, `docs/SARIF_SCHEMA_CHECK_2026-12-01.md` | `make test`; with the OASIS schema file: `build/sarif_schema_check.sh /path/sarif-schema-2.1.0.json` |
 | `regress`: fixed / still affected / not replayed / new, exit codes, a changed reproducer file or another device refused; the two recorded runs recomputed | `src/pathfuzz/regress.py`, `tests/test_regress.py` | `make test`; `pathfuzz regress --from regress/sensor_rm__sensor_rm_twin/regress.json` |
 | Policy fragment generated from `target.json` | `tests/test_secpol.py` | `pathfuzz secpol --target targets/sensor_rm.json` |
 | The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 298 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
@@ -24,8 +24,10 @@ repository. What is planned and not built: `docs/BUILT.md`.
 
 All runs: 27 Nov 2026, 08:43–09:18 UTC, one session, one guest, the
 current meter. The six demo packs ran on a clean tree at `74bc8ab`, the
-`eventfd_mgr` run at `1ffaece`; the six packs were built at `f227f2a` (both
-commits are in each `record.json`).
+`eventfd_mgr` run at `1ffaece`. All eight pack folders were re-packed offline
+from these stored runs on 1 Dec 2026 at `a4cbf83` (wording of the verdict
+texts and exports; nothing re-measured). Each `record.json` names both
+commits: `environment.tool_at_run` and `tool`.
 
 | Evidence | Where |
 |---|---|
@@ -55,7 +57,7 @@ gives the tool a header: no coverage feedback, no layout check, no guard.
 | Evidence | Where |
 |---|---|
 | `sensor_bin`: our planted `sensor_rm`, stripped (`ntox86_64-strip --strip-all`), started through `launch`; 300 inputs, 2 distinct findings, each one 16-byte message, replay 3/3; REJECT | `runs/cov_20261201-143328Z/`, `acceptance/sensor_bin/` |
-| `devnow`: third party, BSD-2-Clause, `github.com/xtang2010/articles` @ `b99748e`, source SHA-256 in the target file, built unmodified; 300 inputs, 0 findings; ACCEPT | `runs/cov_20261201-143950Z/`, `acceptance/devnow/`, `targets/devnow.json` |
+| `devnow`, a small read-only example resource manager from an individual's public repository (`github.com/xtang2010/articles` @ `b99748e`, BSD-2-Clause, © 2020 its author), built unmodified: 300 inputs, 0 findings, ACCEPT. It answers reads only, so the run is shallow. Source SHA-256 in the target file | `runs/cov_20261201-143950Z/`, `acceptance/devnow/`, `targets/devnow.json` |
 | The fetch checks the commit, the hashes and the licence text in `LICENSE` and in the source header | `build/fetch_third_party.sh` |
 | Both packs say which mode ran | `record.json` → `campaign.meta.mode`, `header_read` |
 | `regress` (14:47 UTC, clean tree at `2f8f885`): the two reproducers of the `sensor_rm` pack, 3 replays each; clean twin 2 of 2 fixed, planted build 2 of 2 still affected | `regress/sensor_rm__sensor_rm_twin/`, `regress/sensor_rm__sensor_rm/` |
@@ -74,11 +76,17 @@ gives the tool a header: no coverage feedback, no layout check, no guard.
 - Every timing number is emulated (QEMU TCG). The quiet baseline is not zero
   (medians of 2 to 5.5 in these packs), so the cost charged to a message is
   the median excess over the baseline, with the range beside each median.
-- Our 1 kHz client woke more than 1 ms late on 15 to 69 % of its ticks: in
-  the 27 Nov packs 39 to 69 % in every row but one and 15 to 22 % in the
-  `ring_rm` no-watchdog row; in the two 1 Dec packs 36 to 67 %.
-  Those ticks are not missed deadlines, and we did not isolate the cause. See
-  the README, "What the committed runs found".
+- Under emulation our 1 kHz client woke more than 1 ms late on 15 to 69 % of
+  its ticks: in the 27 Nov packs 39 to 69 % in every row but one and 15 to
+  22 % in the `ring_rm` no-watchdog row; in the two 1 Dec packs 36 to 67 %.
+  The wake-up delay itself is not charged: each deadline is timed from when
+  the request is issued. A tick that woke late still counts as missed if its
+  request fails or is slow. We did not isolate the cause. See the README,
+  "What the committed runs found".
+- The packs said until 1 Dec that late ticks "are not counted as missed".
+  That sentence was wrong about our own client (`rt_client.c` counts a late
+  wake-up and still times that tick's request), and it is corrected in every
+  pack. No number changed.
 - "After the guard" is not perfectly clean: 1 to 3 late replies per lane
   remain in those timeline runs. They appear in both lanes and in quiet runs,
   so we attribute them to the emulator; there is no hardware control.
@@ -103,9 +111,9 @@ gives the tool a header: no coverage feedback, no layout check, no guard.
   our own header. What the run shows is that the `launch` path, with no header
   and no coverage, reaches the planted defect in 300 inputs; it says nothing
   about a binary whose message format we do not know.
-- `devnow`: one run, reads only, no lane B and no twin. The driver has no
-  write or `devctl` handler of its own, so 0 findings bounds very little. Its
-  source is not in this repository.
+- `devnow`: one run, reads only, no lane B and no twin. It has no write or
+  `devctl` handler of its own, so 0 findings bounds very little; only the
+  probe was priced. Its source is not in this repository.
 - `regress` was shown on our own planted driver and its clean twin, which
   stands in for a supplier's rebuild. It measures no timing, and no run so
   far produced a "new" or "not replayed" row on the guest: those are covered
