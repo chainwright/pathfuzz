@@ -295,6 +295,8 @@ class RecordedSessions(unittest.TestCase):
             self.assertEqual([n for n, _, _ in mod.functions_in(new)].count("main"), 1)
             # a reply with no function leaves the source alone
             self.assertEqual(mod.splice(src, ["int x = 1;"]), (src, [], []))
+        self.assertEqual(mod.reply_blocks("x\n```c\nA\n```\ny\n```\nB\n```\n``` C\nD\n```"),
+                         ["A\n", "B\n", "D\n"])
 
 
 class Scoreboard(unittest.TestCase):

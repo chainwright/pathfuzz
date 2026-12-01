@@ -169,6 +169,11 @@ def splice(source: str, blocks: list) -> tuple:
     return text, changed, added
 
 
+def reply_blocks(reply: str) -> list:
+    """The fenced code blocks of a reply (```c, ```C or a bare fence)."""
+    return re.findall(r"```[ \t]*(?:[cC]|cpp|h)?[ \t]*\n(.*?)```", reply, re.S)
+
+
 def finding_line(f: dict) -> str:
     what = ("the driver exits" if f["verdict"] == "crash"
             else "the driver stops serving valid requests")
@@ -228,7 +233,7 @@ def main() -> int:
                            "function name or backtrace of a finding; the generated guard; "
                            "the pack's remediation text; the contract list and the budget "
                            "of the target file"}
-    blocks = re.findall(r"```c\n(.*?)```", reply, re.S)
+    blocks = reply_blocks(reply)
     new_source, changed, added = (splice(source, blocks) if p.returncode == 0
                                   else (source, [], []))
     record["functions_changed"], record["functions_added"] = changed, added
