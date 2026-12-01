@@ -141,6 +141,9 @@ settings as above. The repository's driver source is not edited.
   inputs found nothing. The model is called through a local command that is
   not in this repository; `examples/agent_referee/llm_proposer.py` builds the
   prompt and takes any such command.
+- The two records in `regress/` were written on 1 Dec before the packs were
+  re-packed, so they name the `sensor_rm` pack by its 27 Nov generation time.
+  The reproducer files they replayed are unchanged (same SHA-256).
 - Every bystander number was taken with the driver under the harness watchdog
   and with the system core dumper stopped; both are in each record.
 - Recovery times are a property of the watchdog settings and the emulator.
