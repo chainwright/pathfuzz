@@ -27,8 +27,10 @@ Layering:
 
 `runner.Runner` wires `Campaign` to the live target, minimises each finding to a
 one-message reproducer (`minimiser`), measures its real-time cost (`target`),
-and writes the honest report (`report`). The devctl path is wired; io_write /
-io_read builders come next (PLAN 16-19.11).
+and writes the report (`report`). This one-field campaign builds devctl
+messages only. The coverage-guided runner (`cov_runner`) also sends io_write
+and io_read, as op sequences (`sequence`); header formats shape its devctl
+messages, not its writes.
 """
 
 from __future__ import annotations

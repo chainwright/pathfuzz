@@ -69,6 +69,12 @@ class Sarif(unittest.TestCase):
         self.assertEqual(len(s["runs"][0]["results"]), 1)
         self.assertIn("2 finding", s["runs"][0]["results"][0]["message"]["text"])
 
+    def test_the_metric_names_the_client_of_the_driver(self):
+        # r4 P1-13: the priced client is a client of the driver under test
+        s = json.dumps(self.x.sarif(record("sensor_rm")))
+        self.assertNotIn("neighbour", s)
+        self.assertNotIn("neighbour", json.dumps(self.x.handling_record(record("sensor_rm"))))
+
     def test_validates_against_the_schema_when_one_is_given(self):
         schema = os.environ.get("PF_SARIF_SCHEMA")
         if not schema or not os.path.isfile(schema):
@@ -79,8 +85,11 @@ class Sarif(unittest.TestCase):
             self.skipTest("jsonschema not installed")
         with open(schema) as fh:
             sch = json.load(fh)
-        for name in ("sensor_rm", "sensor_rm_twin", "ring_rm", "logbuf_rm"):
+        for name in ("sensor_rm", "sensor_rm_twin", "ring_rm", "ring_rm_twin", "logbuf_rm",
+                     "logbuf_rm_twin", "sensor_bin", "devnow"):
             jsonschema.validate(self.x.sarif(record(name)), sch)
+            with open(os.path.join(REPO, "acceptance", name, "pathfuzz.sarif")) as fh:
+                jsonschema.validate(json.load(fh), sch)      # the committed file itself
 
 
 class JUnit(unittest.TestCase):

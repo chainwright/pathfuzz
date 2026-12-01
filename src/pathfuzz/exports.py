@@ -36,7 +36,7 @@ RULES = {
               "and never answered it.",
               "The sender of the unanswered request stays blocked until the driver is "
               "restarted; its own timeout does not release it."),
-    "PF010": ("bystander-budget-exceeded", "One request cost a neighbouring 1 kHz client more "
+    "PF010": ("bystander-budget-exceeded", "One request cost a 1 kHz client of the driver more "
               "missed deadlines than the budget allows.",
               "Median missed 1 ms deadlines with the request, minus the quiet baseline, is "
               "over the stated budget."),
@@ -262,7 +262,7 @@ def handling_record(rec: dict) -> dict:
             "evidence": {"replays_on_delivered_build": f.get("replay_on_target"),
                          "replays_on_clean_twin": f.get("replay_on_clean_twin"),
                          "source": f.get("source")},
-            "impact": {"metric": "missed 1 ms deadlines of a neighbouring 1 kHz client, median "
+            "impact": {"metric": "missed 1 ms deadlines of a 1 kHz client of the driver, median "
                                  "over repeated runs, minus the quiet baseline",
                        "missed_deadlines": row.get("missed_deadlines"),
                        "baseline": row.get("baseline_missed_deadlines"),

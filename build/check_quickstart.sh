@@ -3,9 +3,9 @@
 # report, HTML report, offline accept for every committed pack, timeline) from
 # a fresh clone and checks their output. Not the block verbatim: it renders
 # more runs and writes to /tmp.
-# No SDK, no QEMU, no network: only Python 3 + pycparser. CI runs this on every
-# push (.github/workflows/ci.yml), so the first-minute path can never silently
-# rot again (judge P0 #3).
+# No SDK, no QEMU, no network: only Python 3 + pycparser. CI is set up to run
+# this on every push (.github/workflows/ci.yml; run locally, not yet run on
+# GitHub), so the first-minute path does not rot unnoticed.
 #
 #   build/check_quickstart.sh
 #
@@ -17,16 +17,16 @@ export PYTHONPATH=src
 PY=${PYTHON:-python3}
 fail() { echo "QUICKSTART FAIL: $1" >&2; exit 1; }
 
-echo "1/7 unit tests"
+echo "1/8 unit tests"
 $PY -m unittest discover -s tests >/dev/null 2>&1 || fail "make test"
 
-echo "2/7 extract a header"
+echo "2/8 extract a header"
 $PY -m pathfuzz.cli extract drivers/sensor_rm/sensor_msg.h >/tmp/pf_q_extract.txt \
   || fail "extract exited nonzero"
 grep -q "message sensor_config" /tmp/pf_q_extract.txt || fail "extract did not list the devctl message"
 grep -q "length" /tmp/pf_q_extract.txt || fail "extract did not label a length field"
 
-echo "3/7 dry-run the campaign (list the variants, no target)"
+echo "3/8 dry-run the campaign (list the variants, no target)"
 $PY -m pathfuzz.cli campaign --dry-run --target targets/sensor_rm.json >/tmp/pf_q_dry.txt \
   || fail "campaign --dry-run --target exited nonzero"
 grep -q "candidate messages" /tmp/pf_q_dry.txt || fail "dry-run printed no candidates"
@@ -35,21 +35,21 @@ $PY -m pathfuzz.cli campaign --dry-run tests/fixtures/can_msg.h >/tmp/pf_q_dry.t
   || fail "campaign --dry-run on a header with a union exited nonzero"
 grep -q "message can_set_filter" /tmp/pf_q_dry.txt || fail "dry-run did not lay out the union header"
 
-echo "4/7 render a committed run"
+echo "4/8 render a committed run"
 RUN=$(ls -d runs/campaign_*/results.json 2>/dev/null | head -1)
 [ -n "$RUN" ] || fail "no committed campaign results.json to render"
 $PY -m pathfuzz.cli report "$RUN" >/tmp/pf_q_report.txt || fail "report exited nonzero"
 grep -q "sensor_rm_p1_noasan" /tmp/pf_q_report.txt || fail "report did not render the target"
 grep -q "None reported" /tmp/pf_q_report.txt && fail "report says 'None reported' for a run with a finding"
 
-echo "5/7 one-page HTML report of a committed coverage-guided run"
+echo "5/8 one-page HTML report of a committed coverage-guided run"
 COV=runs/cov_20261127-084359Z/results.json      # the run the README names
 [ -f "$COV" ] || fail "no committed coverage-guided results.json"
 $PY -m pathfuzz.cli report "$COV" --html /tmp/pf_q_report.html >/dev/null || fail "report --html exited nonzero"
 grep -q "<svg" /tmp/pf_q_report.html || fail "HTML report has no coverage chart"
 grep -q "QEMU TCG, emulated" /tmp/pf_q_report.html || fail "HTML report lost the emulation label"
 
-echo "6/7 re-check the committed acceptance evidence offline (no target)"
+echo "6/8 re-check the eight committed acceptance packs offline (no target)"
 # Each committed pack names the run it was built from; rebuild the pack from
 # that run's recorded evidence and require the same verdict and exit code.
 for T in sensor_rm:1:REJECT sensor_rm_twin:0:ACCEPT logbuf_rm:1:REJECT logbuf_rm_twin:0:ACCEPT \
@@ -68,7 +68,8 @@ for T in sensor_rm:1:REJECT sensor_rm_twin:0:ACCEPT logbuf_rm:1:REJECT logbuf_rm
   [ -f /tmp/pf_q_acceptance/pathfuzz.sarif ] || fail "accept wrote no SARIF for $name"
 done
 
-# the recorded regress runs: verdict and exit code recomputed from their replays
+echo "7/8 recompute the two recorded regress runs (no target)"
+# verdict and exit code are recomputed from the recorded replays
 rc=0; $PY -m pathfuzz.cli regress --from regress/sensor_rm__sensor_rm_twin/regress.json \
     >/tmp/pf_q_accept.txt || rc=$?
 [ "$rc" -eq 0 ] && grep -q "^FIXED" /tmp/pf_q_accept.txt || fail "regress on the clean twin should be FIXED (0), got $rc"
@@ -76,7 +77,7 @@ rc=0; $PY -m pathfuzz.cli regress --from regress/sensor_rm__sensor_rm/regress.js
     >/tmp/pf_q_accept.txt || rc=$?
 [ "$rc" -eq 1 ] && grep -q "^STILL AFFECTED" /tmp/pf_q_accept.txt || fail "regress on the planted build should be STILL AFFECTED (1), got $rc"
 
-echo "7/7 the two-lane timeline of the committed run shows lane A recovering"
+echo "8/8 the two-lane timeline of the committed run shows lane A recovering"
 $PY -m pathfuzz.cli timeline acceptance/sensor_rm/timeline/lanes.json --no-color >/tmp/pf_q_tl.txt \
   || fail "timeline exited nonzero"
 grep -q "r = driver restarted" /tmp/pf_q_tl.txt || fail "timeline shows no supervisor restart"
@@ -86,4 +87,4 @@ rm -f /tmp/pf_q_tl.txt
 
 rm -f /tmp/pf_q_extract.txt /tmp/pf_q_dry.txt /tmp/pf_q_report.txt /tmp/pf_q_report.html /tmp/pf_q_accept.txt
 rm -rf /tmp/pf_q_acceptance
-echo "QUICKSTART OK (tests, extract, dry-run, report, HTML report, offline accept, timeline all work from a fresh clone)"
+echo "QUICKSTART OK (tests, extract, dry-run, report, HTML report, offline accept of the eight packs, the two recorded regress runs, timeline all work from a fresh clone)"
