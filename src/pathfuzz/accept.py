@@ -204,6 +204,16 @@ def bystander_rows(result: dict, budget: int) -> list:
 
 TICKS_PER_RUN = 3000          # target.QemuTarget.cost: 3 s at 1 kHz
 
+# the row a live run writes when nothing but the target's own probe could be
+# delivered (no finding, no second seed message): the quiet run against itself
+PROBE_ONLY = "probe requests only (nothing else delivered)"
+
+
+def owner_dir(out: str) -> str:
+    """Where the owner bundle of a counts-only pack goes: beside the pack,
+    never inside it, so the pack can be published on its own."""
+    return out.rstrip(os.sep) + ".owner"
+
 
 def _priced_costs(result: dict) -> list:
     out = []
@@ -217,21 +227,24 @@ def timing_note(result: dict) -> dict:
     """What the deadline meter leaves out, stated next to the numbers.
 
     rt_client counts a period as `late_wakeups` when its own loop woke more
-    than one deadline (1 ms) after the slot. Those periods are not missed
-    deadlines: a deadline is measured from issue to reply. Under QEMU TCG this
-    is a large share of all ticks, so every pack says so (judge round 2)."""
+    than one deadline (1 ms) after the slot. The delay itself is not charged
+    (a deadline is timed from issue to reply), but the same tick still issues
+    its request and is a missed deadline when that request fails or is slow
+    (rt_client.c: the two counters are independent). Under QEMU TCG late
+    wake-ups are a large share of all ticks, so every pack says so."""
     stats = []
     for c in _priced_costs(result):
         for k in ("stats", "baseline_stats"):
             s = (c.get(k) or {}).get("late_wakeups")
             if s:
                 stats.append(s)
-    rule = ("A missed deadline is a request that failed or took longer than 1 ms from issue "
-            "to reply. A period in which the client's own loop woke more than 1 ms after "
-            "its slot is counted separately (late_wakeups) and is not counted as missed: "
-            "the slot was already over before a request was issued, and the driver had no "
-            "part in that. The threshold is one full period; smaller wake-up delays are not "
-            "counted at all.")
+    rule = ("A missed deadline is a request of our client that failed or took longer than "
+            "1 ms from issue to reply. A period in which our client's own loop woke more than "
+            "1 ms after its slot is also counted as a late wake-up (late_wakeups). The wake-up "
+            "delay itself is not charged: each deadline is timed from when the request is "
+            "issued. A tick that woke late still counts as missed if its request fails or is "
+            "slow. The threshold for a late wake-up is one full period; smaller wake-up delays "
+            "are not counted at all.")
     if not stats:
         return {"late_wakeups_per_run": None, "ticks_per_run": TICKS_PER_RUN,
                 "share_of_ticks": None,
@@ -241,8 +254,8 @@ def timing_note(result: dict) -> dict:
     med = statistics.median(s["median"] for s in stats)
     med = int(med) if float(med).is_integer() else med
     share = f"{round(100 * lo / TICKS_PER_RUN)}-{round(100 * hi / TICKS_PER_RUN)} %"
-    text = (f"Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on {lo} to {hi} "
-            f"of {TICKS_PER_RUN} ticks per run ({share} of the ticks; median of the row "
+    text = (f"Under emulation (QEMU TCG) our 1 kHz client woke more than 1 ms late on {lo} to "
+            f"{hi} of {TICKS_PER_RUN} ticks per run ({share} of the ticks; median of the row "
             f"medians {med}). " + rule + " So the loop is not a strictly periodic 1 kHz load "
             "in this emulator: the numbers say what one message costs the requests that were "
             "issued, not what it costs a hard periodic schedule.")
@@ -282,6 +295,12 @@ def decide(result: dict, budget: int, proofs: Optional[list] = None) -> dict:
                                          "no bystander cost was measured."))
     elif over:
         verdict = "REJECT"
+    elif all(r["message"].endswith(PROBE_ONLY) for r in measured):
+        # nothing was delivered but the probe itself: the row is the quiet run
+        # against itself, so "inside the budget" would say nothing
+        verdict = "ACCEPT"
+        reasons.append(f"0 findings in {execs} executed inputs; only the probe was priced (no "
+                       "finding to price). This bounds the run; it is not a proof of absence.")
     else:
         verdict = "ACCEPT"
         reasons.append(f"0 findings in {execs} executed inputs, and every priced message kept "
@@ -339,6 +358,10 @@ def _prepare_out(out: str) -> None:
     os.makedirs(out, exist_ok=True)
 
 
+OWNER_NOTE = ("Owner bundle: the full record and the reproducers of a pack that is published "
+              "with counts only. It is for the owner of the code. Do not publish it.")
+
+
 class RunMismatch(ValueError):
     """The recorded run does not belong to the target file it is packed with."""
 
@@ -387,18 +410,40 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
                   budget_source: str = "--budget") -> dict:
     """Build the acceptance pack from the evidence recorded in `run_dir`
     (results.json, and proofs.json / lanes.json / environment.json when a live
-    `accept` wrote them). No target is contacted. Returns the record."""
+    `accept` wrote them). No target is contacted. Returns the record.
+
+    A target with `private_findings: true` gets a counts-only pack in `out`.
+    When that run has findings, the full pack (reproducers, findings, prices)
+    is written as well, to the owner bundle `<out>.owner`, and the counts-only
+    pack names it: the bundle is what goes to the owner of the code, and what
+    `pathfuzz regress --pack` replays on their next build."""
     repo = repo or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
     spec = load_target(target_json, repo)
     result = _load(os.path.join(run_dir, "results.json"), None)
     if result is None:
         raise FileNotFoundError(f"no results.json in {run_dir}")
+    bundle = None
+    if spec.private_findings and result.get("findings"):
+        bundle = owner_dir(out)
+        _write_pack(run_dir, target_json, budget, bundle, repo, allow_changed, budget_source,
+                    private=False, public_pack=out)
+    return _write_pack(run_dir, target_json, budget, out, repo, allow_changed, budget_source,
+                       private=spec.private_findings, bundle=bundle)
+
+
+def _write_pack(run_dir: str, target_json: str, budget: int, out: str, repo: str,
+                allow_changed: bool, budget_source: str, private: bool,
+                bundle: Optional[str] = None, public_pack: Optional[str] = None) -> dict:
+    """One pack folder. `private`: counts only (`bundle` = its owner bundle,
+    when one was written). `public_pack`: this folder is the owner bundle of
+    that counts-only pack."""
+    spec = load_target(target_json, repo)
+    result = _load(os.path.join(run_dir, "results.json"), None)
     proofs = _load(os.path.join(run_dir, "proofs.json"), [])
     env = _load(os.path.join(run_dir, "environment.json"), {})
     inputs_note = check_run_matches(result, env, spec, repo, allow_changed)
     lanes_json = os.path.join(run_dir, "lanes.json")
     label = (result.get("meta") or {}).get("label") or html_report.LABEL_DEFAULT
-    private = spec.private_findings
 
     verdict = decide(result, budget, proofs)
     _prepare_out(out)
@@ -480,9 +525,17 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
             verdict["reasons"].append(
                 f"{n} finding(s) in third-party code: counts only. Details go to the owner "
                 "of the code first.")
+            if bundle:
+                findings_out["owner_bundle"] = os.path.basename(bundle)
+                verdict["reasons"].append(
+                    f"Owner bundle: {os.path.basename(bundle)}/, written beside this pack "
+                    "(reproducers and the full record). It is for the owner of the code and "
+                    "is what `pathfuzz regress --pack` replays on their next build. Do not "
+                    "publish it.")
         else:
             verdict["reasons"].append("Third-party code: this pack would give counts only; "
-                                      "there is nothing to disclose.")
+                                      "there is nothing to disclose, and no owner bundle "
+                                      "was written.")
     else:
         findings_out = findings_rec
 
@@ -514,6 +567,9 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
                      "coverage_curve_exec_edges":
                          (result.get("coverage") or {}).get("curve_exec_edges")},
         "findings": findings_out,
+        "disclosure": ({"kind": "owner bundle",
+                        "public_pack": os.path.basename(public_pack.rstrip(os.sep)),
+                        "text": OWNER_NOTE} if public_pack else None),
         "timing_note": timing_note(result),
         # a private pack keeps the rows that say nothing about a finding
         "bystander_table": [r for r in bystander_rows(result, budget)
@@ -525,9 +581,12 @@ def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,
     }
     page = html_report.render_html(shown, repo=None, budget=budget, timeline_html=timeline_html,
                                    proofs=proofs_shown, verdict=verdict, limits=limits_for(env, result),
-                                   title="Pathfuzz acceptance record")
+                                   title="Pathfuzz acceptance record" + (
+                                       " (owner bundle, not for publication)"
+                                       if public_pack else ""))
     vtxt = (f"{verdict['verdict']}\n\ntarget: {spec.name}\nbudget: {budget} missed 1 ms "
             f"deadlines per message ({label})\n\n" + "\n".join("- " + r for r in verdict["reasons"])
+            + ("\n\n" + OWNER_NOTE if public_pack else "")
             + "\n\nTiming: " + timing_note(result)["text"]
             + "\n\nThis is a test record against a stated budget, not a certificate.\n")
     # machine-readable views (SARIF, JUnit, handling record), derived from the
@@ -623,7 +682,7 @@ def run_live(target_json: str, budget: int, execs: int, rt_runs: int, log=print)
         base = [tgt.cost(cfg.confirm_buggy, None, None) for _ in range(rt_runs)]
         from . import report as _rep
         result["valid_message_costs"].append({
-            "name": "probe requests only (nothing else delivered)", "dcmd": None,
+            "name": PROBE_ONLY, "dcmd": None,
             "rt_cost": _rep.rt_cost_summary(base, base)})
     if not findings and non_probe:
         name, dcmd, data = non_probe[0]
@@ -720,4 +779,7 @@ def main(args) -> int:
         print(" - " + r)
     print(f"pack -> {args.out}/ (record.json, report.html, reproducers/, pathfuzz.sarif, "
           "junit.xml, handling.json)")
+    if isinstance(rec["findings"], dict) and rec["findings"].get("owner_bundle"):
+        print(f"owner bundle -> {owner_dir(args.out)}/ (reproducers and the full record, for "
+              "the owner of the code; not for publication)")
     return rec["exit_code"]

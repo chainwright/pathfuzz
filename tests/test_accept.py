@@ -52,6 +52,15 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(v["verdict"], "REJECT")
         self.assertTrue(any("over the budget" in x for x in v["reasons"]))
 
+    def test_probe_only_accept_says_only_the_probe_was_priced(self):
+        r = clean_result([{"name": self.a.PROBE_ONLY, "rt_cost": cost(3, 3)}])
+        v = self.a.decide(r, budget=5)
+        self.assertEqual((v["verdict"], v["exit_code"]), ("ACCEPT", 0))
+        self.assertIn("0 findings in 300 executed inputs; only the probe was priced",
+                      v["reasons"][0])
+        r = clean_result([{"name": "sensor_config", "rt_cost": cost(6, 5)}])
+        self.assertIn("every priced message", self.a.decide(r, budget=5)["reasons"][0])
+
     def test_nothing_measured_is_not_an_accept(self):
         v = self.a.decide(clean_result([]), budget=5)
         self.assertEqual((v["verdict"], v["exit_code"]), ("INCONCLUSIVE", 2))
@@ -136,15 +145,19 @@ class PackTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self._pack()
 
-    def test_private_findings_give_counts_only(self):
+    def _private_target(self):
         with open(TARGET) as fh:
             spec = json.load(fh)
         spec["private_findings"] = True
         tj = os.path.join(self.tmp.name, "vendor.json")
         with open(tj, "w") as fh:
             json.dump(spec, fh)
-        rec = self.a.pack_from_run(RUN, tj, 5, self.out, repo=REPO)
-        self.assertEqual(rec["findings"], {"count": 2, "disclosure": "private"})
+        return tj
+
+    def test_private_findings_give_counts_only(self):
+        rec = self.a.pack_from_run(RUN, self._private_target(), 5, self.out, repo=REPO)
+        self.assertEqual(rec["findings"], {"count": 2, "disclosure": "private",
+                                           "owner_bundle": "acceptance.owner"})
         self.assertFalse(os.path.exists(os.path.join(self.out, "reproducers")))
         self.assertFalse([r for r in rec["bystander_table"] if r["kind"] != "valid"])
         self.assertEqual(rec["timeline"], [])
@@ -153,6 +166,52 @@ class PackTests(unittest.TestCase):
             if os.path.isfile(p):
                 with open(p) as fh:
                     self.assertNotIn("4353010000000000ffffff7f", fh.read(), f)
+
+    def test_a_private_pack_writes_an_owner_bundle_and_names_it(self):
+        # r4 P0-7: the supplier ticket needs the reproducers; the counts-only
+        # pack says where they are
+        self.a.pack_from_run(RUN, self._private_target(), 5, self.out, repo=REPO)
+        bundle = self.out + ".owner"
+        with open(os.path.join(self.out, "VERDICT.txt")) as fh:
+            self.assertIn("Owner bundle: acceptance.owner/", fh.read())
+        with open(os.path.join(bundle, "record.json")) as fh:
+            owner = json.load(fh)
+        self.assertEqual(owner["disclosure"]["kind"], "owner bundle")
+        self.assertEqual(owner["disclosure"]["public_pack"], "acceptance")
+        self.assertEqual(len(owner["findings"]), 2)
+        self.assertEqual(sorted(os.listdir(os.path.join(bundle, "reproducers"))),
+                         ["repro_1.c", "repro_2.c"])
+        with open(os.path.join(bundle, "VERDICT.txt")) as fh:
+            text = fh.read()
+        self.assertTrue(text.startswith("REJECT"))
+        self.assertIn("Do not publish it", text)
+        # the bundle is a pack `regress` can replay: files match their hashes
+        from pathfuzz import regress
+        self.assertIsNone(regress.counts_only_reason(bundle, owner))
+        self.assertEqual(sorted(regress.check_reproducers(bundle, owner)), ["1", "2"])
+
+    def test_a_public_pack_writes_no_owner_bundle(self):
+        self._pack()
+        self.assertFalse(os.path.exists(self.out + ".owner"))
+
+    def test_a_private_pack_without_findings_writes_no_owner_bundle(self):
+        import shutil
+        run = os.path.join(self.tmp.name, "run")
+        os.makedirs(run)
+        with open(os.path.join(RUN, "results.json")) as fh:
+            res = json.load(fh)
+        res["findings"] = []
+        res["valid_message_costs"] = [{"name": self.a.PROBE_ONLY, "rt_cost": cost(3, 3)}]
+        with open(os.path.join(run, "results.json"), "w") as fh:
+            json.dump(res, fh)
+        rec = self.a.pack_from_run(run, self._private_target(), 5, self.out, repo=REPO)
+        self.assertEqual(rec["verdict"], "ACCEPT")
+        self.assertEqual(rec["findings"], {"count": 0, "disclosure": "private"})
+        self.assertFalse(os.path.exists(self.out + ".owner"))
+        self.assertIn("no owner bundle was written", " ".join(rec["reasons"]))
+        # r4 P1-25: when only the probe was priced, the verdict says so
+        self.assertIn("only the probe was priced (no finding to price)", rec["reasons"][0])
+        self.assertNotIn("every priced message", " ".join(rec["reasons"]))
 
     def test_cli_exit_codes(self):
         from pathfuzz.cli import main

@@ -11,8 +11,12 @@ reproducer file from the pack, built with qcc, on a fresh driver each time):
     still affected   at least one replay made the driver exit, stop serving or
                      go silent (the outcomes are listed; a different outcome
                      than the stored one is still "still affected")
-    not replayed     the pack carries no reproducer for it (a counts-only
-                     pack), or the replay itself failed
+    not replayed     the pack carries no reproducer for it, or the replay
+                     itself failed
+
+A counts-only pack (`private_findings: true`) carries no reproducers at all.
+`regress` stops on it before anything is built or sent, with one line and
+exit 2; give it the owner bundle written beside that pack (`<pack>.owner`).
 
 "new" findings are not found by replay: a replay only re-asks old questions.
 They come from a second pack, the one `pathfuzz accept` wrote for the new
@@ -245,6 +249,20 @@ def _load_pack(pack: str) -> dict:
         return json.load(fh)
 
 
+def counts_only_reason(pack: str, rec: dict) -> Optional[str]:
+    """One line when the pack cannot be replayed because it gives counts
+    only; None for a pack with its findings listed."""
+    fs = rec.get("findings")
+    if not isinstance(fs, dict):
+        return None
+    bundle = fs.get("owner_bundle")
+    where = (f"use its owner bundle, {os.path.join(os.path.dirname(pack.rstrip(os.sep)), bundle)}"
+             if bundle else "use a pack written with private_findings: false, or its owner "
+                            "bundle (<pack>.owner)")
+    return (f"{pack} is a counts-only pack ({stored_count(rec)} finding(s), no reproducers), "
+            f"so there is nothing to replay; {where}. Nothing was built or sent.")
+
+
 def check_same_device(old_rec: dict, spec) -> None:
     old_path = (old_rec.get("target") or {}).get("device_path")
     if old_path != spec.device_path:
@@ -328,7 +346,16 @@ def main(args) -> int:
         print("regress: give --pack and --target (live), or --from regress.json (offline).",
               file=sys.stderr)
         return 2
-    new_rec = _load_pack(args.new_pack) if args.new_pack else None
+    try:
+        reason = counts_only_reason(args.pack, _load_pack(args.pack))
+        new_rec = _load_pack(args.new_pack) if args.new_pack else None
+    except (OSError, ValueError) as e:
+        print(f"regress: cannot read a pack record ({e}). Nothing was built or sent.",
+              file=sys.stderr)
+        return 2
+    if reason:
+        print(f"regress: {reason}", file=sys.stderr)
+        return 2
     try:
         replays, control, new_build, old_rec, tool = run_live(args.pack, args.target,
                                                               args.replays)

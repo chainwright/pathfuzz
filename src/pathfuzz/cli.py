@@ -226,8 +226,15 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=_cmd_secpol)
 
     g = sub.add_parser("regress", help="replay the stored reproducers of a pack on a new "
-                                       "build: fixed / still affected / new")
-    g.add_argument("--pack", help="an acceptance pack with reproducers (the earlier build)")
+                                       "build: fixed / still affected / new",
+                       description="Replay the stored reproducers of an acceptance pack on a "
+                                   "new build. Exit 0 fixed, 1 still affected or new, 2 "
+                                   "inconclusive. A counts-only pack (private_findings: true) "
+                                   "has no reproducers: regress stops before anything is built "
+                                   "or sent, prints one line and exits 2; give it the owner "
+                                   "bundle written beside that pack (<pack>.owner).")
+    g.add_argument("--pack", help="an acceptance pack with reproducers (the earlier build); "
+                                  "for a counts-only pack, its owner bundle <pack>.owner")
     g.add_argument("--target", help="the target.json of the new build (live: SDK and guest)")
     g.add_argument("--new-pack", metavar="DIR",
                    help="the pack `accept` wrote for the new build; findings in it that are "

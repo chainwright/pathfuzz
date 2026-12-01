@@ -22,3 +22,8 @@ core.*
 # editable-install metadata
 *.egg-info/
 .eggs/
+
+# the owner bundle of a counts-only pack (reproducers for the owner of the
+# code): written beside the pack, never committed
+*.owner/
+*.owner.prev-*/

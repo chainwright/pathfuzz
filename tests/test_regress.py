@@ -183,6 +183,71 @@ class TextAndOffline(unittest.TestCase):
             self.assertEqual(cli_main(["regress"]), 2)
 
 
+class CountsOnlyPack(unittest.TestCase):
+    """r4 P0-7: a counts-only pack has nothing to replay. `regress` says so in
+    one line and exits 2 before the SDK or the guest is touched."""
+
+    def _pack(self, tmp, findings):
+        pack = os.path.join(tmp, "acceptance")
+        os.makedirs(pack)
+        with open(os.path.join(pack, "record.json"), "w") as fh:
+            json.dump(dict(OLD, findings=findings), fh)
+        return pack
+
+    def _run(self, argv):
+        from unittest import mock
+        err = io.StringIO()
+        with mock.patch.object(regress, "run_live",
+                               side_effect=AssertionError("the guest was reached")), \
+                contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            rc = cli_main(argv)
+        return rc, err.getvalue()
+
+    def test_it_stops_before_the_guest_with_one_line_and_exit_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = self._pack(tmp, {"count": 2, "disclosure": "private",
+                                    "owner_bundle": "acceptance.owner"})
+            rc, err = self._run(["regress", "--pack", pack, "--target",
+                                 os.path.join(REPO, "targets", "sensor_rm_twin.json")])
+        self.assertEqual(rc, 2)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+        self.assertIn("counts-only pack (2 finding(s), no reproducers)", err)
+        self.assertIn(os.path.join(tmp, "acceptance.owner"), err)
+        self.assertIn("Nothing was built or sent", err)
+
+    def test_an_older_counts_only_pack_without_a_bundle_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = self._pack(tmp, {"count": 1, "disclosure": "private"})
+            rc, err = self._run(["regress", "--pack", pack, "--target",
+                                 os.path.join(REPO, "targets", "sensor_rm_twin.json")])
+        self.assertEqual(rc, 2)
+        self.assertIn("private_findings: false", err)
+
+    def test_a_missing_pack_is_one_line_not_a_traceback(self):
+        rc, err = self._run(["regress", "--pack", "/nonexistent/pack", "--target",
+                             os.path.join(REPO, "targets", "sensor_rm_twin.json")])
+        self.assertEqual(rc, 2)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+
+    def test_help_says_so(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            cli_main(["regress", "--help"])
+        text = " ".join(out.getvalue().split())
+        self.assertIn("counts-only pack", text)
+        self.assertIn("exits 2", text)
+        self.assertIn(".owner", text)
+
+    def test_the_documented_binary_only_template_keeps_its_reproducers(self):
+        with open(os.path.join(REPO, "targets", "README.md")) as fh:
+            doc = fh.read()
+        block = doc[doc.index('"name": "amp0"'):]
+        block = block[:block.index("```")]
+        self.assertIn('"private_findings": false', block)
+        self.assertIn("`private_findings: true`", doc)
+        self.assertIn(".owner", doc)
+
+
 class CommittedDemo(unittest.TestCase):
     """The demo recorded on the guest: the reproducers of the planted
     `sensor_rm` pack replayed on its clean twin and on the planted build."""

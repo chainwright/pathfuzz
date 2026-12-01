@@ -50,9 +50,14 @@ class LateWakeupDisclosure(unittest.TestCase):
         self.assertEqual(note["ticks_per_run"], 3000)
         self.assertEqual(note["share_of_ticks"], "39-64 %")
         text = note["text"]
-        for needle in ("more than 1 ms", "not counted as missed", "issue to reply",
-                       "QEMU TCG"):
+        for needle in ("more than 1 ms", "The wake-up delay itself is not charged",
+                       "still counts as missed if its request fails or is slow",
+                       "issue to reply", "our 1 kHz client", "Under emulation (QEMU TCG)"):
             self.assertIn(needle, text)
+        # r4 P0-2: a late wake-up is not excluded from the missed count
+        # (rt_client.c counts both for the same tick)
+        for gone in ("not counted as missed", "the driver had no part"):
+            self.assertNotIn(gone, text)
 
     def test_timing_note_absent_when_nothing_recorded(self):
         from pathfuzz import accept
@@ -68,7 +73,8 @@ class LateWakeupDisclosure(unittest.TestCase):
         page = html_report.render_html(result(), repo=None, budget=5)
         self.assertIn("woke late", page)
         self.assertIn("1646", page)
-        self.assertIn("not counted as missed", page)
+        self.assertIn("The wake-up delay itself is not charged", page)
+        self.assertNotIn("not counted as missed", page)
 
     def test_markdown_report_names_late_wakeups(self):
         from pathfuzz import report

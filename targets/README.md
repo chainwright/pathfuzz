@@ -71,7 +71,7 @@ findings, reproducers and prices, and no guard.
   "launch": "./amp_drv -v",
   "push": ["vendor/amp_drv"],
   "read_only": true,
-  "private_findings": true
+  "private_findings": false
 }
 ```
 
@@ -89,7 +89,14 @@ findings, reproducers and prices, and no guard.
   refused.
 - There is no clean twin and no guard. Lane B of the timeline is left out,
   because a driver that attaches one fixed path cannot run twice.
-- `private_findings: true`: reports and the pack carry counts only.
+- `private_findings: false` keeps the reproducers in the pack. A supplier
+  ticket and `pathfuzz regress` on the supplier's next build both need them.
+- Set `private_findings: true` when the pack itself will be published and the
+  code is not yours. The pack then carries counts only, and the full pack
+  (reproducers, findings, prices) is written beside it as `<pack>.owner/`,
+  named in `VERDICT.txt`. That owner bundle is what you send to the owner and
+  what `regress --pack` takes; on the counts-only pack `regress` stops with
+  one line and exit 2. The bundle never contains the driver binary.
 
 What this does not give you: the binary-only path has been run by us on
 `eventfd_mgr.json` and `devnow.json` (built from public source, not
@@ -115,7 +122,7 @@ been tried.
 | `bystander_b` | binary for lane B (default: the clean twin) |
 | `watchdog` | `{period_ms, deadline_ms, max_miss}` of the harness supervisor; absent = a plain restart loop |
 | `budget` | `{period_us, max_missed_per_message}`; the default of `accept`, which `--budget N` overrides |
-| `private_findings` | counts only in every output |
+| `private_findings` | counts only in the pack; the full pack goes to `<pack>.owner/` |
 | `secpol` | facts for `pathfuzz secpol` |
 
 ## Targets we did not write

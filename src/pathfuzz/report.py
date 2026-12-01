@@ -307,8 +307,9 @@ def render_report(summaries: list[TargetSummary], findings: list[Finding],
                          f"driver exits: {', '.join(c.get('driver_exits') or []) or 'none'}")
             lw = (c.get("stats") or {}).get("late_wakeups")
             if lw:
-                lines.append(f"- late wake-ups of the 1 kHz client itself (woke more than 1 ms "
-                             f"after its slot; not counted as missed deadlines): median "
+                lines.append(f"- late wake-ups of our 1 kHz client (woke more than 1 ms "
+                             f"after its slot; the delay itself is not charged, the tick's "
+                             f"request still is if it fails or is slow): median "
                              f"{lw['median']} of 3000 ticks per run (range {lw['min']}-{lw['max']})")
         lines.append("")
     return "\n".join(lines) + "\n"
