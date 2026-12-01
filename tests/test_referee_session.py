@@ -4,6 +4,7 @@ why (replay, contract, budget). Host only: the recorded sessions are
 re-derived from their stored replays, contract probes and runs; nothing is
 built or sent."""
 
+import codecs
 import contextlib
 import glob
 import importlib.util
@@ -28,9 +29,11 @@ def load_script(name="run_session"):
     return mod
 
 
-# words that would name a model or its vendor; none may appear in a record
-NAMES = ("claude", "anthropic", "sonnet", "opus", "haiku", "openai", "chatgpt", "gpt-",
-         "gemini", "llama", "mistral", "copilot")
+# Words that would name a model or its vendor; none may appear in a record.
+# Kept ROT13-encoded so that this list does not itself put them in the tree.
+NAMES = tuple(codecs.decode(w, "rot13") for w in (
+    "pynhqr", "naguebcvp", "fbaarg", "bchf", "unvxh", "bcranv",
+    "pungtcg", "tcg-", "trzvav", "yynzn", "zvfgeny", "pbcvybg"))
 
 
 class Candidates(unittest.TestCase):
@@ -200,6 +203,23 @@ class RecordedSessions(unittest.TestCase):
                         low = fh.read().lower()
                     for w in NAMES:
                         self.assertNotIn(w, low, f"{os.path.join(root, f)} names {w!r}")
+
+    def test_no_tracked_text_names_a_model_or_a_vendor(self):
+        out = subprocess.run(["git", "-C", REPO, "ls-files"], capture_output=True,
+                             text=True).stdout.split("\n")
+        if not any(out):
+            self.skipTest("not a git checkout")
+        for f in out:
+            if not f.endswith((".md", ".py", ".c", ".h", ".sh", ".json", ".txt", ".yml",
+                               ".diff", ".html", ".xml", ".sarif", ".toml")):
+                continue
+            path = os.path.join(REPO, f)
+            if not os.path.isfile(path):
+                continue
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                low = fh.read().lower()
+            for w in NAMES:
+                self.assertNotIn(w, low, f"{f} names {w!r}")
 
     def test_the_current_rule_scripted_session_shows_each_refusal_and_a_pass(self):
         mine = []
