@@ -68,6 +68,14 @@ for T in sensor_rm:1:REJECT sensor_rm_twin:0:ACCEPT logbuf_rm:1:REJECT logbuf_rm
   [ -f /tmp/pf_q_acceptance/pathfuzz.sarif ] || fail "accept wrote no SARIF for $name"
 done
 
+# the recorded regress runs: verdict and exit code recomputed from their replays
+rc=0; $PY -m pathfuzz.cli regress --from regress/sensor_rm__sensor_rm_twin/regress.json \
+    >/tmp/pf_q_accept.txt || rc=$?
+[ "$rc" -eq 0 ] && grep -q "^FIXED" /tmp/pf_q_accept.txt || fail "regress on the clean twin should be FIXED (0), got $rc"
+rc=0; $PY -m pathfuzz.cli regress --from regress/sensor_rm__sensor_rm/regress.json \
+    >/tmp/pf_q_accept.txt || rc=$?
+[ "$rc" -eq 1 ] && grep -q "^STILL AFFECTED" /tmp/pf_q_accept.txt || fail "regress on the planted build should be STILL AFFECTED (1), got $rc"
+
 echo "7/7 the two-lane timeline of the committed run shows lane A recovering"
 $PY -m pathfuzz.cli timeline acceptance/sensor_rm/timeline/lanes.json --no-color >/tmp/pf_q_tl.txt \
   || fail "timeline exited nonzero"

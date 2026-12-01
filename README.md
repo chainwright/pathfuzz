@@ -148,19 +148,19 @@ guards and the security-policy image are described in `docs/DETAILS.md`.
 
 ```sh
 pathfuzz accept --target targets/sensor_rm.json      # live; exit 0 ACCEPT / 1 REJECT / 2 INCONCLUSIVE
+pathfuzz regress --pack acceptance/sensor_rm --target targets/sensor_rm_twin.json   # the next build
 ```
 
 `record.json` (tool commit, versions, SHA-256 of image, binaries, header,
-seeds, reproducers and guard; campaign; findings; bystander table with
-late wake-ups; fix proof; limits), `report.html`, `reproducers/*.c`,
-`guards/pf_guard.h`, `timeline/`, and three machine-readable views:
-`pathfuzz.sarif` (SARIF 2.1.0, validated against the OASIS schema),
-`junit.xml`, and `handling.json` (one entry per finding: product, status,
-impact, reproducer, fix state; field names follow CSAF/VEX, it is not a CSAF
+seeds, reproducers and guard; campaign; findings; bystander table with late
+wake-ups; fix proof; limits), `report.html`, `reproducers/*.c`,
+`guards/pf_guard.h`, `timeline/`, `pathfuzz.sarif` (SARIF 2.1.0), `junit.xml`
+and `handling.json` (one entry per finding; CSAF/VEX field names, not a CSAF
 document). A proved guard does not turn REJECT into ACCEPT: the delivered
-build has to be rebuilt and tested again. The pack is a test record against a
-stated budget. It is not a certificate and makes no statement about any
-standard.
+build has to be rebuilt and tested again. `regress` replays the pack's
+reproducers on that next build: fixed, still affected, or (given its own
+pack) new; exit 0 / 1 / 2. Recorded in `regress/`: clean twin 2 of 2 fixed,
+planted build 2 of 2 still affected. The pack is a test record, not a certificate.
 
 ## Why it matters
 
@@ -202,7 +202,7 @@ outcomes decided by execution; minimised reproducers; bystander cost and
 two-lane timeline; guard generation and proof; harness watchdog; clients a
 silent driver cannot hold; security-policy fragment and image; acceptance
 pack with SARIF, JUnit and a handling record; three planted demo drivers with
-clean twins; a binary-only run; unmodified open-source targets. Built and
+clean twins; a binary-only run; unmodified open-source targets; `regress`. Built and
 planned, with file names: `docs/BUILT.md`. Evidence by row: `EVIDENCE.md`.
 Every claim tagged: `CLAIMS.md`. Criterion to file: `JUDGES.md`. Dates of the
 iterations: `docs/HISTORY.md`.

@@ -86,6 +86,16 @@ SDP and no closed supplier binary has been run. Six packs were measured on
 - **[not claimed]** That the binary-only path works on a closed supplier
   binary, or that 0 findings on `devnow` says more than these 300 inputs.
 
+- **[live]** `pathfuzz regress`, two runs on 1 Dec 2026: the two stored
+  reproducers of the `sensor_rm` pack, three replays each. On the clean twin:
+  2 of 2 fixed, none new against the twin's own pack, exit 0. On the planted
+  build: 2 of 2 still affected, exit 1. A valid request was answered by both
+  builds first. `regress/*/regress.json`.
+- **[reproducible]** Verdict and exit code of both are recomputed offline
+  from the recorded replays. `pathfuzz regress --from`, `tests/test_regress.py`.
+- **[not claimed]** That "fixed" covers anything but those reproducers, or
+  that `regress` was run on a supplier's rebuild: the twin stands in for one.
+
 ## Missed 1 ms deadlines of the bystander, median (range), 10 runs
 
 - **[live]** `sensor_rm`, stops serving: 42 (38–52) vs baseline 4 (0–8) with

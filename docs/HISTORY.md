@@ -13,7 +13,7 @@ Times are UTC, taken from the commit dates and from the run folder names.
 | 3 | 27 Nov, 03:57–05:04 | `08d373b`..`c2c37a1` | harness watchdog and recovery statistics, second demo driver (`logbuf_rm`), security-policy image with a ten-point check |
 | 4 | 27 Nov, 05:59–06:44 | `7a6e0c2`..`b5f4252` | third demo driver that goes silent (`ring_rm`), harness clients that cannot be held, policy fragment generated from `target.json`, CI file run locally with `act` |
 | 5 | 27 Nov, from 08:02 | `5a9e936`.. | the fixes after an internal review: late wake-ups disclosed, qcc layout check in the coverage-guided path, header shapes of real drivers, binary-only and headerless targets, one unmodified open-source target, SARIF / JUnit / handling record, all packs re-measured with one meter |
-| 6 | 1 Dec, from 14:17 | `0ac5de3`.. | a generator fix (no scalar boundary on an array field); two blind runs: our planted `sensor_rm` as a stripped binary with no header, and one third-party open-source target (`devnow`) |
+| 6 | 1 Dec, from 14:17 | `0ac5de3`.. | a generator fix (no scalar boundary on an array field); two blind runs: our planted `sensor_rm` as a stripped binary with no header, and one third-party open-source target (`devnow`); `pathfuzz regress` |
 
 Iterations 1 to 5 span about 15 hours of wall-clock time on 26 and 27
 November 2026. Nothing here was iterated over calendar weeks.

@@ -70,7 +70,7 @@ what it blocks; the driver's part of that policy is generated from
   (`build/secpol_check.sh`, `docs/secpol_evidence_2026-11-27/`). We publish no
   timing comparison between QNX images.
 - Builds with `qcc` (GCC 12.2) for QNX 8.0; runs the target in QEMU.
-- 278 host unit tests, no SDK needed. The CI workflow re-checks the committed
+- 298 host unit tests, no SDK needed. The CI workflow re-checks the committed
   evidence offline. It has been run locally: with `act`, both Python legs
   green, and in a container with GCC 14.2 and Clang 19.1 (both in iteration 4,
   with 202 tests). It has not run on GitHub yet (`docs/CI_LOCAL_2026-11-27.md`).
@@ -82,7 +82,10 @@ what it blocks; the driver's part of that policy is generated from
 - The flow covers the finding and what to do about it: find, shrink to one
   message, price against a neighbour, propose a guard, prove it, hand over a
   record with a verdict (`pathfuzz extract | campaign | report | timeline | secpol |
-  accept`).
+  accept | regress`).
+- `pathfuzz regress --pack <pack> --target <new build>` replays the pack's
+  reproducers on the next build and exits 0 / 1 / 2: fixed, still affected,
+  or new against that build's own pack (`regress/`, two recorded runs).
 - `pathfuzz accept --target target.json` exits 0 / 1 / 2 and writes one
   folder: `record.json`, a one-page `report.html`, reproducers, the guard, raw
   tick logs, `pathfuzz.sarif`, `junit.xml`, `handling.json`. Open

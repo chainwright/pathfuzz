@@ -1,0 +1,88 @@
+{
+  "schema": "pathfuzz.regress/1",
+  "verdict": "STILL AFFECTED",
+  "exit_code": 1,
+  "counts": {
+    "fixed": 0,
+    "still affected": 2,
+    "not replayed": 0,
+    "new": null
+  },
+  "reasons": [
+    "2 of 2 stored finding(s) still reproduce on the new build",
+    "no pack of the new build was given: new findings were not looked for"
+  ],
+  "label": "QEMU TCG, emulated",
+  "generated_utc": "2026-12-01T14:47:25Z",
+  "tool": {
+    "commit": "2f8f885bc4dcac37b2deeeda9ef0d5836d2fcc03",
+    "dirty": false,
+    "dirty_scope": "src drivers build targets"
+  },
+  "stored": {
+    "pack": "acceptance/sensor_rm",
+    "target": "sensor_rm",
+    "device_path": "/dev/sensor",
+    "pack_verdict": "REJECT",
+    "pack_generated_utc": "2026-11-27T09:18:07Z",
+    "findings": 2
+  },
+  "new_build": {
+    "target_json": "targets/sensor_rm.json",
+    "target": "sensor_rm",
+    "driver": "sensor_rm_p1_noasan",
+    "binary": "build/out/gcc_ntox86_64/sensor_rm_p1_noasan",
+    "sha256": "2f35c866cfefc76e8a276df773441414113f60045ca5619bd7851c5d3cf37370",
+    "replays_per_finding": 3,
+    "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+  },
+  "new_pack": null,
+  "control": {
+    "request": "c0100552 (16 bytes, the target's probe seed)",
+    "verdict": "ok"
+  },
+  "findings": [
+    {
+      "index": 1,
+      "stored_outcome": "hang",
+      "replays_on_new_build": [
+        "hang",
+        "hang",
+        "hang"
+      ],
+      "status": "still affected",
+      "reproducer": "reproducers/repro_1.c",
+      "bytes": 16
+    },
+    {
+      "index": 2,
+      "stored_outcome": "crash",
+      "replays_on_new_build": [
+        "crash",
+        "crash",
+        "crash"
+      ],
+      "status": "still affected",
+      "reproducer": "reproducers/repro_2.c",
+      "bytes": 16
+    }
+  ],
+  "new_findings": null,
+  "replays": {
+    "1": [
+      "hang",
+      "hang",
+      "hang"
+    ],
+    "2": [
+      "crash",
+      "crash",
+      "crash"
+    ]
+  },
+  "limits": [
+    "\"fixed\" means the stored reproducers no longer reproduce in these replays. It is not a proof for other inputs and says nothing about the defect class.",
+    "New findings are only known when a pack of the new build is given; a replay cannot find one.",
+    "Replays run in an emulator (QEMU TCG). No timing is measured here: pricing a build is `pathfuzz accept`."
+  ]
+}

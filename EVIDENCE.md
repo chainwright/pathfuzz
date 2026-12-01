@@ -16,8 +16,9 @@ repository. What is planned and not built: `docs/BUILT.md`.
 | Late wake-ups are stated in every record, report and verdict file | `tests/test_truth.py`, `tests/test_packs_current.py` | `make test`; `grep -A3 timing_note acceptance/sensor_rm/record.json` |
 | Verdicts of all eight packs recomputed offline; a run of another target is refused | `build/check_quickstart.sh`, `tests/test_accept.py`, `tests/test_reach.py` | `./build/check_quickstart.sh` |
 | SARIF 2.1.0, JUnit and the handling record are derived from the record | `src/pathfuzz/exports.py`, `tests/test_exports.py` | `make test`; with the OASIS schema file: `PF_SARIF_SCHEMA=/path/sarif-schema-2.1.0.json make test` |
+| `regress`: fixed / still affected / not replayed / new, exit codes, a changed reproducer file or another device refused; the two recorded runs recomputed | `src/pathfuzz/regress.py`, `tests/test_regress.py` | `make test`; `pathfuzz regress --from regress/sensor_rm__sensor_rm_twin/regress.json` |
 | Policy fragment generated from `target.json` | `tests/test_secpol.py` | `pathfuzz secpol --target targets/sensor_rm.json` |
-| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 278 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
+| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 298 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
 
 ## Measured live (QNX 8.0 on QEMU x86_64, TCG, emulated), iteration 5
 
@@ -57,6 +58,7 @@ gives the tool a header: no coverage feedback, no layout check, no guard.
 | `devnow`: third party, BSD-2-Clause, `github.com/xtang2010/articles` @ `b99748e`, source SHA-256 in the target file, built unmodified; 300 inputs, 0 findings; ACCEPT | `runs/cov_20261201-143950Z/`, `acceptance/devnow/`, `targets/devnow.json` |
 | The fetch checks the commit, the hashes and the licence text in `LICENSE` and in the source header | `build/fetch_third_party.sh` |
 | Both packs say which mode ran | `record.json` → `campaign.meta.mode`, `header_read` |
+| `regress` (14:47 UTC, clean tree at `2f8f885`): the two reproducers of the `sensor_rm` pack, 3 replays each; clean twin 2 of 2 fixed, planted build 2 of 2 still affected | `regress/sensor_rm__sensor_rm_twin/`, `regress/sensor_rm__sensor_rm/` |
 
 ## Measured live in earlier iterations, not repeated
 
@@ -104,6 +106,10 @@ gives the tool a header: no coverage feedback, no layout check, no guard.
 - `devnow`: one run, reads only, no lane B and no twin. The driver has no
   write or `devctl` handler of its own, so 0 findings bounds very little. Its
   source is not in this repository.
+- `regress` was shown on our own planted driver and its clean twin, which
+  stands in for a supplier's rebuild. It measures no timing, and no run so
+  far produced a "new" or "not replayed" row on the guest: those are covered
+  by host tests only.
 - Every bystander number was taken with the driver under the harness watchdog
   and with the system core dumper stopped; both are in each record.
 - Recovery times are a property of the watchdog settings and the emulator.

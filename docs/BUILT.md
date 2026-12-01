@@ -69,6 +69,11 @@ in `docs/HISTORY.md`.
     published.
 17. **Host checks under GCC and Clang** and the CI file run locally with
     `act` (`docs/CI_LOCAL_2026-11-26.md`, `docs/CI_LOCAL_2026-11-27.md`).
+18. **`pathfuzz regress`**: the stored reproducers of a pack, checked against
+    their recorded hashes, rebuilt with `qcc` and replayed on a new build:
+    fixed, still affected, not replayed; new when the new build's own pack is
+    given. Recorded on the planted `sensor_rm` and its clean twin
+    (`regress.py`, `regress/`). It measures no timing.
 
 ## Planned, not built
 
