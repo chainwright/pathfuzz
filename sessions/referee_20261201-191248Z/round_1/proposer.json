@@ -6,6 +6,5 @@
   "exit_code": 0,
   "shown": "struct, driver state, do_config as the planted build compiles it, the stored findings, earlier patches with their verdicts",
   "not_shown": "the clean twin's checks, the file header comment, the generated guard, the pack's remediation text",
-  "model_reported_by_the_command": "claude-sonnet-5-5",
   "applied": true
 }
