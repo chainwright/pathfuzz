@@ -1,0 +1,15 @@
+STILL AFFECTED  (stored reproducers of acceptance/sensor_rm replayed on sensor_rm_patch_1; QEMU TCG, emulated)
+ - 1 of 2 stored finding(s) still reproduce on the new build
+ - no pack of the new build was given: new findings were not looked for
+
+stored pack: acceptance/sensor_rm (sensor_rm, REJECT, 2 finding(s))
+new build:   sensor_rm_patch_1 from sessions/referee_20261201-190827Z/round_1/target.json, sha256 c8f8958e7a88
+control:     a valid request on the new build -> ok
+
+finding 1 (stored: hang, 16 bytes): STILL AFFECTED  [hang hang hang]
+finding 2 (stored: crash, 16 bytes): FIXED  [ok ok ok]
+new findings: not looked for (give --new-pack with the new build's own pack)
+
+limit: "fixed" means the stored reproducers no longer reproduce in these replays. It is not a proof for other inputs and says nothing about the defect class.
+limit: New findings are only known when a pack of the new build is given; a replay cannot find one.
+limit: Replays run in an emulator (QEMU TCG). No timing is measured here: pricing a build is `pathfuzz accept`.

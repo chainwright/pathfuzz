@@ -1,0 +1,143 @@
+{
+  "schema": "pathfuzz.referee-session/1",
+  "started_utc": "2026-12-01T19:08:27Z",
+  "label": "QEMU TCG, emulated",
+  "tool": {
+    "commit": "4fb004951bebdccff84dc5b8aedd3b87217e8d84",
+    "dirty": false
+  },
+  "stored_pack": "acceptance/sensor_rm",
+  "driver_source": "drivers/sensor_rm/sensor_rm.c",
+  "rule": "a patch passes only when `regress` exits 0 on the stored reproducers and, if run, `accept` exits 0 on the patched build",
+  "rounds": [
+    {
+      "round": 1,
+      "proposer": {
+        "kind": "scripted",
+        "candidate": "examples/agent_referee/patches/patch_1.diff",
+        "candidate_sha256": "124ff8d034859e96c31b86750f5fc4a59172784ea8618b3d720b3fd567928104"
+      },
+      "patch": {
+        "file": "patch.diff",
+        "sha256": "124ff8d034859e96c31b86750f5fc4a59172784ea8618b3d720b3fd567928104",
+        "added": 2,
+        "removed": 0,
+        "base": {
+          "file": "drivers/sensor_rm/sensor_rm.c",
+          "sha256": "2c9b8c466a41b34f72372b1ad4dc2a52f1ee3ff110fddbc19e528d836369e786"
+        }
+      },
+      "regress": {
+        "exit_code": 1,
+        "verdict": "STILL AFFECTED",
+        "counts": {
+          "fixed": 1,
+          "still affected": 1,
+          "not replayed": 0,
+          "new": null
+        },
+        "replays": {
+          "1": [
+            "hang",
+            "hang",
+            "hang"
+          ],
+          "2": [
+            "ok",
+            "ok",
+            "ok"
+          ]
+        },
+        "control": {
+          "request": "c0100552 (16 bytes, the target's probe seed)",
+          "verdict": "ok"
+        },
+        "new_build": {
+          "target_json": "sessions/referee_20261201-190827Z/round_1/target.json",
+          "target": "sensor_rm_patch_1",
+          "driver": "sensor_rm_patch_1",
+          "binary": "build/out/gcc_ntox86_64/sensor_rm_patch_1",
+          "sha256": "c8f8958e7a886dd547571fb4fa6d2eadb2d49f96c894bd12f34772246ffcd057",
+          "replays_per_finding": 3,
+          "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+        },
+        "report": "regress/regress.json"
+      },
+      "decision": "refused"
+    },
+    {
+      "round": 2,
+      "proposer": {
+        "kind": "scripted",
+        "candidate": "examples/agent_referee/patches/patch_2.diff",
+        "candidate_sha256": "f3da50171264261448ba5411becd83c8cff9bd36254284a8bc43abfcbc94365f"
+      },
+      "patch": {
+        "file": "patch.diff",
+        "sha256": "f3da50171264261448ba5411becd83c8cff9bd36254284a8bc43abfcbc94365f",
+        "added": 3,
+        "removed": 0,
+        "base": {
+          "file": "drivers/sensor_rm/sensor_rm.c",
+          "sha256": "2c9b8c466a41b34f72372b1ad4dc2a52f1ee3ff110fddbc19e528d836369e786"
+        }
+      },
+      "regress": {
+        "exit_code": 0,
+        "verdict": "FIXED",
+        "counts": {
+          "fixed": 2,
+          "still affected": 0,
+          "not replayed": 0,
+          "new": null
+        },
+        "replays": {
+          "1": [
+            "ok",
+            "ok",
+            "ok"
+          ],
+          "2": [
+            "ok",
+            "ok",
+            "ok"
+          ]
+        },
+        "control": {
+          "request": "c0100552 (16 bytes, the target's probe seed)",
+          "verdict": "ok"
+        },
+        "new_build": {
+          "target_json": "sessions/referee_20261201-190827Z/round_2/target.json",
+          "target": "sensor_rm_patch_2",
+          "driver": "sensor_rm_patch_2",
+          "binary": "build/out/gcc_ntox86_64/sensor_rm_patch_2",
+          "sha256": "a9d0e10b51078094b59d6613d153cac4cf88f1183c6828face6736484b7326bd",
+          "replays_per_finding": 3,
+          "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+        },
+        "report": "regress/regress.json"
+      },
+      "accept": {
+        "exit_code": 0,
+        "verdict": "ACCEPT",
+        "findings": 0,
+        "executed_inputs": 300,
+        "budget": {
+          "max_missed_per_message": 5,
+          "from": "target.json"
+        },
+        "reasons": [
+          "0 findings in 300 executed inputs, and every priced message kept the 1 kHz bystander inside the budget of 5 missed deadlines. This bounds the run; it is not a proof of absence."
+        ],
+        "pack": "acceptance"
+      },
+      "decision": "passed"
+    }
+  ],
+  "ended_utc": "2026-12-01T19:10:32Z",
+  "proposed": 2,
+  "refused": 1,
+  "passed_round": 2,
+  "outcome": "2 patch(es) proposed, 1 refused by the tool, round 2 passed; nothing was merged: a person reads this record and decides"
+}

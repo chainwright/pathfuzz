@@ -1,0 +1,11 @@
+--- a/sensor_rm.c
++++ b/sensor_rm.c
+@@ -72,6 +72,8 @@
+         return EINVAL;
+ #endif
+     /* PLANT_1: `nbytes` from the message is trusted as-is. */
++    if (cfg->nbytes > 4096)        /* refuse absurd lengths */
++        return EINVAL;
+     memcpy(cfg_data, cfg->data, cfg->nbytes);
+     dev.cfg_len = cfg->nbytes;
+ 
