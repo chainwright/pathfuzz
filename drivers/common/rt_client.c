@@ -157,16 +157,24 @@ static void run_loop(struct shared *sh, const char *path, uint64_t ticks, uint64
         recs[i].lat_us = (uint32_t)(lat / 1000);
         recs[i].wake_us = t0 > next ? (uint32_t)((t0 - next) / 1000) : 0;
 
-        /* A failed request that was outstanding for more than a period: the
-         * periods it covered had no request at all. Charge them and resume at
-         * the current period instead of running the backlog late. */
-        if (rc != EOK && lat > period) {
+        /* A request that was outstanding for more than a period: the periods
+         * it covered had no request at all, so each is a missed deadline.
+         * Charge them and resume at the current period instead of running the
+         * backlog late. This holds whether the request finally failed (a
+         * timeout or a killed driver) or finally succeeded late: a handler
+         * that keeps every reply slow costs the client every period it blocks,
+         * so the deadline budget sees it without needing the watchdog. The
+         * covered periods are 'f' after a failure (no reply came) and 'l'
+         * after a slow success (the reply came, just far too late). */
+        if (lat > period) {
             uint64_t cur = (t1 - start) / period;         /* period we are in now */
             if (cur > ticks) cur = ticks;
+            int req_failed = (rc != EOK);
             for (uint64_t j = i + 1; j < cur; j++) {
-                recs[j].code = 'f';
+                recs[j].code = req_failed ? 'f' : 'l';
                 recs[j].t_us = (uint32_t)(j * period / 1000);
-                sh->failed++; sh->missed++; sh->blocked_ticks++;
+                sh->missed++; sh->blocked_ticks++;
+                if (req_failed) sh->failed++;
             }
             if (cur > i + 1) {
                 next += (cur - 1 - i) * period;

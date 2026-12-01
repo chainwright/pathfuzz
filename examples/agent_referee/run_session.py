@@ -171,13 +171,16 @@ def source_name(driver: str) -> str:
 
 
 def target_json(k: int, src_rel: str, driver: str = "sensor_rm",
-                build_tag: str | None = None) -> dict:
+                build_tag: str | None = None, with_watchdog: bool = True) -> dict:
     """The target file of the patched build: the delivered (planted) build
     flags, the patched source, a plain and an instrumented binary, and the
     contracts the driver's interface declares.
 
     `build_tag` (the session's own stamp) makes the build name unique per
-    session, so two sessions never share `sensor_rm_patch_1` (r6 P1-15)."""
+    session, so two sessions never share `sensor_rm_patch_1` (r6 P1-15).
+    `with_watchdog=False` drops the supervisor from the target, so the budget
+    is measured on an unsupervised driver (r6 P0-4: the budget refusal stands
+    on the meter, not the watchdog's restarts)."""
     d = DRIVERS[driver]
     base = f"{driver}_patch_{k}" if build_tag is None else f"{driver}_{build_tag}_{k}"
     plain, cov = base, f"{base}_cov"
@@ -186,14 +189,16 @@ def target_json(k: int, src_rel: str, driver: str = "sensor_rm",
              f"qcc {cflags} -o {OUT_BIN}/{plain} {src_rel} && "
              f"qcc {cflags} -fsanitize-coverage=trace-pc -o {OUT_BIN}/{cov} {src_rel} "
              f"{OUT_BIN}/cov_rt.o")
-    return {"name": plain, "origin": "own", "licence": "Apache-2.0",
-            "header": d["header"], "device_path": d["device_path"], "seeds": d["seeds"],
-            "dcmd_macros": d["dcmd_macros"],
-            "build": build, "instrument": True, "driver_instrumented": cov,
-            "confirm_buggy": plain, "bystander_b": d["bystander_b"],
-            "contracts": d["contracts"],
-            "watchdog": {"period_ms": 10, "deadline_ms": 20, "max_miss": 3},
-            "budget": {"period_us": 1000, "max_missed_per_message": 5}}
+    tgt = {"name": plain, "origin": "own", "licence": "Apache-2.0",
+           "header": d["header"], "device_path": d["device_path"], "seeds": d["seeds"],
+           "dcmd_macros": d["dcmd_macros"],
+           "build": build, "instrument": True, "driver_instrumented": cov,
+           "confirm_buggy": plain, "bystander_b": d["bystander_b"],
+           "contracts": d["contracts"],
+           "budget": {"period_us": 1000, "max_missed_per_message": 5}}
+    if with_watchdog:
+        tgt["watchdog"] = {"period_ms": 10, "deadline_ms": 20, "max_miss": 3}
+    return tgt
 
 
 def refused_by(rnd: dict) -> str:
@@ -274,15 +279,15 @@ def write_diff(rdir: str, driver: str) -> dict:
 
 
 def judge_round(k: int, rdir: str, driver: str, rnd: dict, log: list, with_accept: bool,
-                build_tag: str | None = None):
+                build_tag: str | None = None, with_watchdog: bool = True):
     """Write the round's target file, run `regress` and, when it exits 0,
     `accept`. Fills rnd["regress"], rnd["accept"], rnd["decision"] and
     rnd["refused_by"]; returns (regress JSON, accept JSON)."""
     rel = os.path.relpath(rdir, REPO)
     pack = DRIVERS[driver]["pack"]
     with open(os.path.join(rdir, "target.json"), "w", encoding="utf-8") as fh:
-        json.dump(target_json(k, os.path.join(rel, source_name(driver)), driver, build_tag),
-                  fh, indent=2)
+        json.dump(target_json(k, os.path.join(rel, source_name(driver)), driver, build_tag,
+                              with_watchdog), fh, indent=2)
         fh.write("\n")
     code, rep, err = pathfuzz(["regress", "--pack", pack, "--target",
                                os.path.join(rel, "target.json"), "--json",
@@ -381,10 +386,19 @@ def run_session(args) -> int:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%SZ")
     out = os.path.abspath(args.out or os.path.join(REPO, "sessions", f"referee_{stamp}"))
     build_tag = stamp.split("-", 1)[1]           # per-session build names (P1-15)
-    session = new_session(out, args.driver, {})
+    with_wd = not getattr(args, "no_watchdog", False)
+    extra = {} if with_wd else {"no_watchdog": True,
+                                "no_watchdog_note": "The target of each build omits the "
+                                "watchdog, so the budget is measured on an unsupervised "
+                                "driver (P0-4: the budget refusal rests on the meter)."}
+    session = new_session(out, args.driver, extra)
     history, log, passed = [], [], None
     max_rounds = args.max_rounds or (3 if args.proposer_cmd else 4)
-    for k in range(1, max_rounds + 1):
+    if getattr(args, "rounds", None):
+        round_nums = [int(x) for x in args.rounds.split(",")]
+    else:
+        round_nums = list(range(1, max_rounds + 1))
+    for k in round_nums:
         rdir = os.path.join(out, f"round_{k}")
         os.makedirs(rdir)
         rnd = {"round": k, "proposer": propose(k, rdir, args, history)}
@@ -393,7 +407,7 @@ def run_session(args) -> int:
             rnd["decision"] = "no change proposed"
             session["rounds"].append(rnd)
             break
-        rep, acc = judge_round(k, rdir, args.driver, rnd, log, args.accept, build_tag)
+        rep, acc = judge_round(k, rdir, args.driver, rnd, log, args.accept, build_tag, with_wd)
         session["rounds"].append(rnd)
         with open(os.path.join(rdir, "patch.diff"), encoding="utf-8") as fh:
             history.append({"round": k, "patch": fh.read(), "regress": rep, "accept": acc,
@@ -600,6 +614,11 @@ def main() -> int:
     ap.add_argument("--proposer-cmd", help="a command that edits $PF_SOURCE in place")
     ap.add_argument("--max-rounds", type=int, default=0,
                     help="default: 4 for the scripted candidates, 3 for a command")
+    ap.add_argument("--rounds", help="scripted: run only these candidate rounds, e.g. '3' "
+                    "(applies patch_3 as round 3). Default: 1..max-rounds in order")
+    ap.add_argument("--no-watchdog", action="store_true",
+                    help="drop the watchdog from each build's target (P0-4: price the "
+                         "budget on an unsupervised driver)")
     ap.add_argument("--no-accept", dest="accept", action="store_false",
                     help="stop after regress (no campaign, no deadline budget)")
     ap.add_argument("--out", help="session folder (default sessions/referee_<utc stamp>)")
