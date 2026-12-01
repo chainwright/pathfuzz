@@ -174,7 +174,7 @@ what it blocks; the driver's part of that policy is generated from
   - a language model was shown the planted function and the two stored
     findings (not the clean twin) and returned one patch. `regress`: 2 of 2
     fixed, exit 0. `accept` on the patched build: 0 findings in 300 inputs,
-    ACCEPT, exit 0. Model name, prompt, reply and diff are in
+    ACCEPT, exit 0. Prompt, reply and diff (the model is not named) are in
     `sessions/referee_20261201-191248Z/round_1/`. One run, passed first time;
   - two fixed candidate patches fed by a script. The first, a cap we wrote to
     be too loose, is refused: 1 of 2 still affected, exit 1. The second

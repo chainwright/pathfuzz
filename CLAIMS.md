@@ -109,8 +109,8 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   `sessions/referee_20261201-190827Z/`, `runs/cov_20261201-190921Z/`.
 - **[live]** Referee session with one patch proposed by a language model
   (1 Dec 2026, 19:12–19:14 UTC, clean tree at `68c6589`): `regress` FIXED,
-  2 of 2, exit 0; `accept`: 300 inputs, 0 findings, ACCEPT, exit 0. The model
-  name, the prompt, the reply and the diff are in
+  2 of 2, exit 0; `accept`: 300 inputs, 0 findings, ACCEPT, exit 0. The prompt,
+  the reply and the diff (the model is not named) are in
   `sessions/referee_20261201-191248Z/round_1/`.
 - **[reproducible]** Every verdict of both sessions is re-derived offline
   from the stored replays and runs, and each patch is checked against its

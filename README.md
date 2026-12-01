@@ -182,8 +182,8 @@ guest):
   inputs, ACCEPT, exit 0. We wrote the first candidate to be insufficient.
 - **One patch proposed by a language model.** It was shown the planted
   function and the two findings, not the clean twin. Its patch passed first
-  time (2 of 2 fixed; ACCEPT). Model, prompt, reply and diff are in the run
-  folder. One run; it says nothing about models in general.
+  time (2 of 2 fixed; ACCEPT). Prompt, reply and diff are in the run folder;
+  the model is not named. One run; it says nothing about models in general.
 
 `python3 examples/agent_referee/run_session.py --check sessions/<name>`
 re-derives each verdict offline.

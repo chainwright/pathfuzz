@@ -3,7 +3,7 @@
 patch. Vendor-neutral: the model is whatever command you put in PF_LLM_CMD. It
 gets the prompt on stdin and must print the model's reply on stdout.
 
-    PF_LLM_CMD="<your model command>" PF_LLM_MODEL="<its name>" \\
+    PF_LLM_CMD="<your model command>" \\
       python3 examples/agent_referee/run_session.py \\
         --proposer-cmd "python3 examples/agent_referee/llm_proposer.py"
 
@@ -12,16 +12,16 @@ function `do_config` as the delivered (planted) build compiles it, plus each
 stored finding as a ticket would carry it (outcome, request bytes, source
 line when there is one) and, from round 2 on, its earlier patches with the
 tool's verdict on each. It is NOT shown the clean twin's checks, the file's
-header comment, the generated guard, or the remediation text of the pack:
-the answer is not on the page.
+header comment, the generated guard, or the remediation text of the pack.
+It IS shown the field comments and the fault line of the findings, so the
+fix is not hard to find: one easy case, not a benchmark.
 
 What it returns: the complete new text of `do_config` in one fenced C block.
 This script splices that function into the source copy at PF_SOURCE. It
 decides nothing: `regress` and `accept` do.
 
-Everything is recorded in PF_PROPOSER_RECORD: the model name as given in
-PF_LLM_MODEL (or, when PF_LLM_META names a file the model command wrote, what
-that file says), the exact prompt, the exact reply.
+Everything is recorded in PF_PROPOSER_RECORD: the exact prompt and the exact
+reply. The model itself is recorded only as "a language model, not named".
 """
 
 from __future__ import annotations
@@ -109,16 +109,12 @@ def main() -> int:
     prompt = build_prompt(ctx, source)
     p = subprocess.run(cmd, shell=True, input=prompt, capture_output=True, text=True)
     reply = p.stdout
-    record = {"kind": "language model", "model": os.environ.get("PF_LLM_MODEL", "not stated"),
+    record = {"kind": "language model", "model": "a language model, not named",
               "prompt": prompt, "reply": reply, "exit_code": p.returncode,
               "shown": "struct, driver state, do_config as the planted build compiles it, the "
                        "stored findings, earlier patches with their verdicts",
               "not_shown": "the clean twin's checks, the file header comment, the generated "
                            "guard, the pack's remediation text"}
-    meta = os.environ.get("PF_LLM_META")
-    if meta and os.path.isfile(meta):
-        with open(meta, encoding="utf-8") as fh:
-            record["model_reported_by_the_command"] = fh.read().strip()
     m = re.search(r"```c\n(.*?)```", reply, re.S)
     if p.returncode == 0 and m and "do_config" in m.group(1):
         a, b = function_span(source)

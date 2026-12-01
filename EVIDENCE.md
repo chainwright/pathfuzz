@@ -73,7 +73,7 @@ settings as above. The repository's driver source is not edited.
 | Evidence | Where |
 |---|---|
 | Scripted candidates, clean tree at `4fb0049`. Patch 1: `regress` STILL AFFECTED, 1 of 2, exit 1 (refused, not priced). Patch 2: `regress` FIXED, 2 of 2, exit 0; `accept` 300 inputs, 0 findings, ACCEPT, exit 0 | `sessions/referee_20261201-190827Z/`, `runs/cov_20261201-190921Z/` |
-| One patch proposed by a language model, clean tree at `68c6589`: `regress` FIXED, 2 of 2, exit 0; `accept` 300 inputs, 0 findings, ACCEPT, exit 0. Model name, prompt, reply, diff | `sessions/referee_20261201-191248Z/` (`round_1/proposer.json`, `patch.diff`), `runs/cov_20261201-191333Z/` |
+| One patch proposed by a language model, clean tree at `68c6589`: `regress` FIXED, 2 of 2, exit 0; `accept` 300 inputs, 0 findings, ACCEPT, exit 0. Prompt, reply, diff; the model is not named | `sessions/referee_20261201-191248Z/` (`round_1/proposer.json`, `patch.diff`), `runs/cov_20261201-191333Z/` |
 | Each session: the patch, the target file of the patched build, both JSON verdicts, a plain log of the commands | `session.json`, `SESSION.md`, `round_*/` |
 
 ## Measured live in earlier iterations, not repeated

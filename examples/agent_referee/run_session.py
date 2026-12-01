@@ -266,7 +266,21 @@ def check(session_dir: str) -> int:
     with open(os.path.join(session_dir, "session.json"), encoding="utf-8") as fh:
         s = json.load(fh)
     bad, log = [], []
+    def dangling(o, where):              # a value that points at a field must find it
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if isinstance(v, str) and v.startswith("see ") and v[4:] not in o:
+                    bad.append(f"{where}: {k} points at {v[4:]!r}, which is not in the record")
+                dangling(v, where)
+        elif isinstance(o, list):
+            for x in o:
+                dangling(x, where)
+    dangling(s, "session.json")
     for r in s["rounds"]:
+        pj = os.path.join(session_dir, f"round_{r['round']}", "proposer.json")
+        if os.path.isfile(pj):
+            with open(pj, encoding="utf-8") as fh:
+                dangling(json.load(fh), f"round {r['round']} proposer.json")
         rdir = os.path.join(session_dir, f"round_{r['round']}")
         if sha256(os.path.join(rdir, "patch.diff")) != r["patch"]["sha256"]:
             bad.append(f"round {r['round']}: patch.diff is not the recorded file")

@@ -97,7 +97,8 @@ class RecordedSessions(unittest.TestCase):
                 rdir = os.path.join(s, f"round_{r['round']}")
                 with open(os.path.join(rdir, "proposer.json")) as fh:
                     p = json.load(fh)
-                self.assertTrue(p.get("model_reported_by_the_command") or p.get("model"))
+                self.assertTrue(p.get("model"))
+                self.assertFalse(str(p.get("model")).startswith("see "))  # no dangling pointer
                 self.assertIn("Stored findings", p["prompt"])
                 self.assertIn("do_config", p["reply"])
                 # the answer was not on the page
