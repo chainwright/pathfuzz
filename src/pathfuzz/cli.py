@@ -211,6 +211,9 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--allow-changed-inputs", action="store_true",
                    help="with --from-run: pack even if the header, seeds or target file "
                         "changed since the run (the record says which)")
+    a.add_argument("--json", action="store_true",
+                   help="print one JSON object on stdout (verdict, exit_code, reasons, "
+                        "findings, pack paths); progress goes to stderr. See AGENTS.md")
     a.set_defaults(func=_cmd_accept)
 
     t = sub.add_parser("timeline", help="draw the per-tick deadline timeline of a run")
@@ -243,6 +246,9 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--out", metavar="DIR", help="write regress.json and REGRESS.txt here")
     g.add_argument("--from", dest="from_file", metavar="regress.json",
                    help="re-read a recorded regress.json offline (no target)")
+    g.add_argument("--json", action="store_true",
+                   help="print one JSON object on stdout (verdict, exit_code, reasons, one "
+                        "row per stored finding); the text goes to stderr. See AGENTS.md")
     g.set_defaults(func=_cmd_regress)
 
     return p

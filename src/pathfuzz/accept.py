@@ -765,7 +765,47 @@ def _ifs_path() -> str:
     return os.path.join(tdir, "vm-x86_64", "output", "ifs.bin")
 
 
+VERDICT_SCHEMA = "pathfuzz.verdict/1"
+
+
+def verdict_json(rec: dict, out: str) -> dict:
+    """The one object `accept --json` prints: what a script or a coding agent
+    needs to act on the verdict, with the paths of the evidence behind it."""
+    fs = rec["findings"]
+    private = isinstance(fs, dict)
+    return {"schema": VERDICT_SCHEMA, "command": "accept",
+            "verdict": rec["verdict"], "exit_code": rec["exit_code"],
+            "reasons": rec["reasons"], "label": rec["label"],
+            "target": rec["target"]["name"],
+            "budget": {k: rec["budget"][k] for k in ("max_missed_per_message", "from")},
+            "executed_inputs": (rec["campaign"]["meta"] or {}).get("execs"),
+            "findings": fs.get("count") if private else len(fs),
+            "findings_disclosure": "counts only" if private else "in the pack",
+            "guard_proved_for_all_findings": rec["guard_proved_for_all_findings"],
+            "pack": out, "record": os.path.join(out, "record.json"),
+            "owner_bundle": owner_dir(out) if private and fs.get("owner_bundle") else None,
+            "tool": rec["tool"]}
+
+
 def main(args) -> int:
+    """`pathfuzz accept`. With `--json`, stdout carries exactly one JSON object
+    (`verdict_json`); everything else, progress included, goes to stderr."""
+    import contextlib
+    import sys
+    as_json = getattr(args, "json", False)
+    if not as_json:
+        return _main(args)[0]
+    with contextlib.redirect_stdout(sys.stderr):
+        code, rec, err = _main(args)
+    obj = verdict_json(rec, args.out) if rec else {
+        "schema": VERDICT_SCHEMA, "command": "accept", "verdict": "INCONCLUSIVE",
+        "exit_code": code, "reasons": [err or "no pack was written"]}
+    print(json.dumps(obj, indent=2))
+    return code
+
+
+def _main(args) -> tuple:
+    """(exit code, record or None, error text or None); prints the human form."""
     import sys
     from .target import REPO
     spec = load_target(args.target, REPO)
@@ -784,7 +824,7 @@ def main(args) -> int:
                             budget_source=source)
     except RunMismatch as e:
         print(f"accept: {e}", file=sys.stderr)
-        return 2
+        return 2, None, str(e)
     print(f"{rec['verdict']}  (budget {budget} missed deadlines / message, from {source}; "
           f"{rec['label']})")
     for r in rec["reasons"]:
@@ -794,4 +834,4 @@ def main(args) -> int:
     if isinstance(rec["findings"], dict) and rec["findings"].get("owner_bundle"):
         print(f"owner bundle -> {owner_dir(args.out)}/ (reproducers and the full record, for "
               "the owner of the code; not for publication)")
-    return rec["exit_code"]
+    return rec["exit_code"], rec, None

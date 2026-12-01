@@ -248,6 +248,69 @@ class CountsOnlyPack(unittest.TestCase):
         self.assertIn(".owner", doc)
 
 
+class JsonOutput(unittest.TestCase):
+    """r4 P0-8: `--json` gives a script or a coding agent one object on
+    stdout; the exit code is the same as without it."""
+
+    def _run(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = cli_main(argv)
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_regress_json_is_one_object_with_the_same_exit_code(self):
+        for name, verdict, code in (("sensor_rm__sensor_rm", "STILL AFFECTED", 1),
+                                    ("sensor_rm__sensor_rm_twin", "FIXED", 0)):
+            path = os.path.join(REPO, "regress", name, "regress.json")
+            rc, out, err = self._run(["regress", "--from", path, "--json"])
+            obj = json.loads(out)                  # nothing but JSON on stdout
+            self.assertEqual((rc, obj["exit_code"], obj["verdict"]), (code, code, verdict))
+            self.assertEqual(obj["command"], "regress")
+            self.assertEqual([r["status"] for r in obj["findings"]],
+                             [regress.AFFECTED if code else regress.FIXED] * 2)
+            self.assertTrue(err.startswith(verdict))   # the text form moved to stderr
+
+    def test_regress_json_on_a_counts_only_pack_says_why(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = os.path.join(tmp, "acceptance")
+            os.makedirs(pack)
+            with open(os.path.join(pack, "record.json"), "w") as fh:
+                json.dump(dict(OLD, findings={"count": 2, "disclosure": "private"}), fh)
+            rc, out, _ = self._run(["regress", "--pack", pack, "--json", "--target",
+                                    os.path.join(REPO, "targets", "sensor_rm_twin.json")])
+        obj = json.loads(out)
+        self.assertEqual((rc, obj["exit_code"], obj["verdict"]), (2, 2, "INCONCLUSIVE"))
+        self.assertIn("counts-only pack", obj["reasons"][0])
+
+    def test_accept_json_is_one_object_with_the_same_exit_code(self):
+        for target, run, verdict, code, n in (
+                ("sensor_rm", "cov_20261127-084359Z", "REJECT", 1, 2),
+                ("sensor_rm_twin", "cov_20261127-085517Z", "ACCEPT", 0, 0)):
+            with tempfile.TemporaryDirectory() as tmp:
+                out_dir = os.path.join(tmp, "acceptance")
+                rc, out, err = self._run([
+                    "accept", "--target", os.path.join(REPO, "targets", target + ".json"),
+                    "--from-run", os.path.join(REPO, "runs", run), "--out", out_dir, "--json"])
+                obj = json.loads(out)
+                self.assertTrue(os.path.isfile(obj["record"]))
+            self.assertEqual((rc, obj["exit_code"], obj["verdict"]), (code, code, verdict))
+            self.assertEqual((obj["command"], obj["findings"], obj["executed_inputs"]),
+                             ("accept", n, 300))
+            self.assertEqual(obj["budget"]["max_missed_per_message"], 5)
+            self.assertIsNone(obj["owner_bundle"])
+            self.assertIn(verdict, err)
+
+    def test_accept_json_refusal_is_inconclusive_with_the_reason(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, out, _ = self._run([
+                "accept", "--target", os.path.join(REPO, "targets", "sensor_rm_twin.json"),
+                "--from-run", os.path.join(REPO, "runs", "cov_20261127-084359Z"),
+                "--out", os.path.join(tmp, "acceptance"), "--json"])
+        obj = json.loads(out)
+        self.assertEqual((rc, obj["verdict"]), (2, "INCONCLUSIVE"))
+        self.assertIn("does not match", obj["reasons"][0])
+
+
 class CommittedDemo(unittest.TestCase):
     """The demo recorded on the guest: the reproducers of the planted
     `sensor_rm` pack replayed on its clean twin and on the planted build."""

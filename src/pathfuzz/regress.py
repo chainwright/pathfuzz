@@ -337,31 +337,48 @@ def write_out(rep: dict, out: str) -> None:
 
 
 def main(args) -> int:
+    """`pathfuzz regress`. With `--json`, stdout carries exactly one JSON
+    object (the report, or the reason nothing was replayed); the text form and
+    all progress go to stderr."""
+    import contextlib
+    if not getattr(args, "json", False):
+        return _main(args)[0]
+    with contextlib.redirect_stdout(sys.stderr):
+        code, rep, err = _main(args)
+    obj = dict(rep, command="regress") if rep else {
+        "schema": SCHEMA, "command": "regress", "verdict": "INCONCLUSIVE", "exit_code": code,
+        "reasons": [err or "nothing was replayed"]}
+    print(json.dumps(obj, indent=2))
+    return code
+
+
+def _main(args) -> tuple:
+    """(exit code, report or None, error text or None); prints the text form."""
     if args.from_file:
         with open(args.from_file, encoding="utf-8") as fh:
             rep = recompute(json.load(fh))
         print(render_text(rep), end="")
-        return rep["exit_code"]
+        return rep["exit_code"], rep, None
     if not (args.pack and args.target):
-        print("regress: give --pack and --target (live), or --from regress.json (offline).",
-              file=sys.stderr)
-        return 2
+        err = "give --pack and --target (live), or --from regress.json (offline)."
+        print(f"regress: {err}", file=sys.stderr)
+        return 2, None, err
     try:
         reason = counts_only_reason(args.pack, _load_pack(args.pack))
         new_rec = _load_pack(args.new_pack) if args.new_pack else None
     except (OSError, ValueError) as e:
-        print(f"regress: cannot read a pack record ({e}). Nothing was built or sent.",
-              file=sys.stderr)
-        return 2
+        err = f"cannot read a pack record ({e}). Nothing was built or sent."
+        print(f"regress: {err}", file=sys.stderr)
+        return 2, None, err
     if reason:
         print(f"regress: {reason}", file=sys.stderr)
-        return 2
+        return 2, None, reason
     try:
         replays, control, new_build, old_rec, tool = run_live(args.pack, args.target,
                                                               args.replays)
     except PackMismatch as e:
         print(f"regress: {e}", file=sys.stderr)
-        return 2
+        return 2, None, str(e)
     rep = build_report(old_rec, replays, control, new_rec, args.pack.rstrip(os.sep), new_build,
                        new_pack=args.new_pack, tool=tool,
                        generated_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
@@ -370,4 +387,4 @@ def main(args) -> int:
     print(render_text(rep), end="")
     if args.out:
         print(f"wrote {args.out}/regress.json and REGRESS.txt")
-    return rep["exit_code"]
+    return rep["exit_code"], rep, None
