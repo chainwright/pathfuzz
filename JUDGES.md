@@ -90,7 +90,7 @@ what it blocks; the driver's part of that policy is generated from
   accept | regress`).
 - `pathfuzz regress --pack <pack> --target <new build>` replays the pack's
   reproducers on the next build and exits 0 / 1 / 2: fixed, still affected,
-  or new against that build's own pack (`regress/`, two recorded runs).
+  or new against that build's own pack (`regress/`, three recorded runs).
 - `pathfuzz accept --target target.json` exits 0 / 1 / 2 and writes one
   folder: `record.json`, a one-page `report.html`, reproducers, the guard, raw
   tick logs, `pathfuzz.sarif`, `junit.xml`, `handling.json`. Open

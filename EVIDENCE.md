@@ -63,6 +63,7 @@ gives the tool a header: no coverage feedback, no layout check, no guard.
 | The fetch checks the commit, the hashes and the licence text in `LICENSE` and in the source header | `build/fetch_third_party.sh` |
 | Both packs say which mode ran | `record.json` → `campaign.meta.mode`, `header_read` |
 | `regress` (14:47 UTC, clean tree at `2f8f885`): the two reproducers of the `sensor_rm` pack, 3 replays each; clean twin 2 of 2 fixed, planted build 2 of 2 still affected | `regress/sensor_rm__sensor_rm_twin/`, `regress/sensor_rm__sensor_rm/` |
+| `regress` once more for the film (22:00 UTC, clean tree at `7662b03`): the same two reproducers on the clean twin, 3 replays each, 2 of 2 fixed, exit 0; no pack of the new build given, so new findings were not looked for. The host terminal and the guest console (`uname -a`, `pidin`) were recorded together | `regress/live_20261201-220024Z__sensor_rm_twin/`, `docs/TRANSCRIPTS_2026-12-01_film.md` |
 
 ## Measured live on 1 Dec 2026 (iteration 7), referee sessions, before the contract probe
 
@@ -189,7 +190,7 @@ above. The target file of each patched build declares the contracts
   to a scratch folder, gave the same `record.json` (apart from the generation
   time, the tool commit and the export hashes) and the same `VERDICT.txt`.
   The records of iteration 8 carry the new hashes (`environment.binaries`).
-- The two records in `regress/` were written on 1 Dec before the packs were
+- The two 14:47 UTC records in `regress/` were written on 1 Dec before the packs were
   re-packed, so they name the `sensor_rm` pack by its 27 Nov generation time.
   The reproducer files they replayed are unchanged (same SHA-256).
 - Every bystander number was taken with the driver under the harness watchdog

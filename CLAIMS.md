@@ -93,7 +93,12 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   reproducers of the `sensor_rm` pack, three replays each. On the clean twin:
   2 of 2 fixed, none new against the twin's own pack, exit 0. On the planted
   build: 2 of 2 still affected, exit 1. A valid request was answered by both
-  builds first. `regress/*/regress.json`.
+  builds first. `regress/sensor_rm__*/regress.json`.
+- **[live]** A third `regress` run on the clean twin, recorded for the film
+  on 1 Dec 2026 (22:00 UTC) together with the guest console: 2 of 2 fixed,
+  exit 0. No pack of the new build was given, so new findings were not
+  looked for. `regress/live_20261201-220024Z__sensor_rm_twin/`,
+  `docs/TRANSCRIPTS_2026-12-01_film.md`.
 - **[reproducible]** Verdict and exit code of both are recomputed offline
   from the recorded replays. `pathfuzz regress --from`, `tests/test_regress.py`.
 - **[not claimed]** That "fixed" covers anything but those reproducers, or
