@@ -140,8 +140,9 @@ static void run_loop(struct shared *sh, const char *path, uint64_t ticks, uint64
                 sh->outage_start = 0;
             }
             /* Deadline is measured from the moment the request was issued, so
-             * emulator wake-up jitter (late_wakeups) is not charged to the
-             * target. Under QEMU/TCG the guest timer wakes late most ticks. */
+             * our client's own wake-up jitter (late_wakeups) is not charged to
+             * the target. This describes our client in our emulated setup, not
+             * QNX scheduling. */
             if (lat > deadline) sh->missed++;
             recs[i].code = lat > deadline ? 'l' : 'o';
         } else {

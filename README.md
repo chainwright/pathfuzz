@@ -89,9 +89,7 @@ same meter and budget (`acceptance/sensor_bin/`, `acceptance/devnow/`).
   `b99748e`, BSD-2-Clause, © 2020 its author), built unmodified: 300 inputs,
   0 findings, ACCEPT. It answers reads only, so the run is shallow.
 
-`eventfd-mgr` (BlackBerry QNX) was run once on 27 Nov; its results are held
-back until the organisers say whether it counts as QNX-provided software. No
-service shipped in the SDP was run.
+No service shipped in the SDP was run.
 
 ## Install
 

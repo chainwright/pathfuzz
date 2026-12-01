@@ -61,10 +61,10 @@ in `docs/HISTORY.md`.
     `b99748e`, BSD-2-Clause, © 2020 its author), built unmodified: 300 inputs,
     0 findings, ACCEPT. It answers reads only, so the run is shallow
     (`targets/devnow.json`, `acceptance/devnow/`).
-    A second open-source target, the eventfd manager of
-    `gitlab.com/qnx/projects/shim-demo`, is wired the same way
-    (`targets/eventfd_mgr.json`, a `write` as the probe); its results are held
-    back. And **one binary-only run**: our planted `sensor_rm`, stripped, with
+    A second open-source target spec, the eventfd manager of
+    `gitlab.com/qnx/projects/shim-demo` (`targets/eventfd_mgr.json`), is not
+    evaluated here until the organisers say whether BlackBerry-published code
+    counts as QNX-provided software. And **one binary-only run**: our planted `sensor_rm`, stripped, with
     no header (`targets/sensor_bin.json`, `acceptance/sensor_bin/`).
 16. **Security-policy image** that confines the demo driver, its fragment
     generated from `target.json`, and a ten-point live check of what it

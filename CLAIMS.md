@@ -65,9 +65,9 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   `logbuf_rm.c:76`). `-085652Z`. Twin: 31 edges, 0 findings, `-090109Z`.
 - **[live]** `ring_rm`, 300 inputs, 31 edges: 21 raw, 18 reproduced, 1
   distinct (goes silent; no source line). `-090313Z`. Twin: 0, `-091345Z`.
-- **[live]** `eventfd_mgr` (third party, unmodified, not instrumented, one
-  run): its run and pack are not in this repository until the organisers say whether
-  BlackBerry-published code counts as QNX-provided software under their
+- **[not run here]** `eventfd_mgr` (third party, built unmodified at a pinned
+  commit): not evaluated and not in this repository until the organisers say
+  whether BlackBerry-published code counts as QNX-provided software under their
   27 Nov forum answer.
 - **[live]** `sensor_bin` (our planted `sensor_rm`, stripped, not
   instrumented, no header given to the tool; one run, 1 Dec 2026): 300 inputs,

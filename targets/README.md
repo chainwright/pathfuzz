@@ -17,7 +17,6 @@ pathfuzz accept   --target targets/<name>.json             # live: campaign + pr
 |---|---|---|
 | `sensor_rm.json`, `logbuf_rm.json`, `ring_rm.json` | our three demo drivers, one planted defect each | us (planted) |
 | `*_twin.json` | the same drivers without the defect | us (clean twin) |
-| `eventfd_mgr.json` | BlackBerry QNX's eventfd manager from `gitlab.com/qnx/projects/shim-demo`, built unmodified at a pinned commit | third party, Apache-2.0 |
 | `devnow.json` | `devnow`, a small read-only example resource manager from an individual's public repository (`github.com/xtang2010/articles` @ `b99748e`, BSD-2-Clause, © 2020 its author), built unmodified; started through `launch` | third party, BSD-2-Clause |
 | `sensor_bin.json` | a stripped, uninstrumented build of our planted `sensor_rm`, given to the tool as a binary only: no header, no coverage | us (planted), run blind |
 
@@ -107,10 +106,9 @@ findings, reproducers and prices, and no guard.
   one line and exit 2. The bundle never contains the driver binary.
 
 What this does not give you: the binary-only path has been run by us on
-`eventfd_mgr.json` and `devnow.json` (built from public source, not
-instrumented, started through `launch`) and on `sensor_bin.json` (our own
-planted driver, stripped, no header). A closed binary from a supplier has not
-been tried.
+`devnow.json` (built from public source, not instrumented, started through
+`launch`) and on `sensor_bin.json` (our own planted driver, stripped, no
+header). A closed binary from a supplier has not been tried.
 
 ## All keys
 

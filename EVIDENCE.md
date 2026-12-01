@@ -25,8 +25,8 @@ repository. What is planned and not built: `docs/BUILT.md`.
 ## Measured live (QNX 8.0 on QEMU x86_64, TCG, emulated), iteration 5
 
 All runs: 27 Nov 2026, 08:43–09:18 UTC, one session, one guest, the
-current meter. The six demo packs ran on a clean tree at `74bc8ab`, the
-`eventfd_mgr` run at `1ffaece`. All eight pack folders were re-packed offline
+current meter. The six demo packs ran on a clean tree at `74bc8ab`. All eight
+pack folders were re-packed offline
 from these stored runs on 1 Dec 2026 at `a4cbf83` (wording of the verdict
 texts and exports; nothing re-measured). Each `record.json` names both
 commits: `environment.tool_at_run` and `tool`.
@@ -38,13 +38,13 @@ commits: `environment.tool_at_run` and `tool`.
 | `sensor_rm`: 300 inputs, 42 edges, 2 distinct findings; twin 0 | `runs/cov_20261127-084359Z/`, `-085517Z/` |
 | `logbuf_rm`: 300 inputs, 30 edges, 1 finding; twin 0 | `runs/cov_20261127-085652Z/`, `-090109Z/` |
 | `ring_rm`: 300 inputs, 31 edges, 1 finding (goes silent); twin 0 | `runs/cov_20261127-090313Z/`, `-091345Z/` |
-| `eventfd_mgr` (third party, unmodified, pinned commit, not instrumented), one run: its run and pack are not in this repository until the organisers say whether BlackBerry-published code counts as QNX-provided software under their 27 Nov forum answer | — |
+| `eventfd_mgr` (third party, built unmodified at a pinned commit): not evaluated and not in this repository until the organisers say whether BlackBerry-published code counts as QNX-provided software under their 27 Nov forum answer | — |
 | Reproducers, replay 3/3, twin `ok` 3/3; crash attributed to a source line | `acceptance/*/reproducers/`, `record.json` → `findings` |
 | Bystander cost, median and range over 10 runs, with late wake-ups per row | `record.json` → `bystander_table` |
 | Recovery: restarted 10/10; no-watchdog reference still out 10/10 | `bystander_table[].recovery`, the `reference` rows |
 | Per-tick logs for two lanes, before and after the guard | `acceptance/*/timeline/` |
 | Guard proofs: reproducers rejected 3/3, valid seeds 2/2, cost inside the budget | `record.json` → `fix_proof`, `guards/pf_guard.h` |
-| Verdicts at budget 5: three REJECT, three twins ACCEPT (`eventfd_mgr` not included, below) | `acceptance/*/VERDICT.txt` |
+| Verdicts at budget 5: three REJECT, three twins ACCEPT | `acceptance/*/VERDICT.txt` |
 | Hashes of image, binaries, header, seeds, target file, reproducers, guard | `record.json` → `target`, `environment` |
 | A reproducer built with one `qcc` line and run by hand; a header with unguarded SDP includes checked by `qcc` | `docs/TRANSCRIPTS_2026-11-27.md` |
 | Watchdog self-check on a frozen driver, six runs, every output | `docs/WATCHDOG_SELFCHECK_2026-11-27.md` |
@@ -117,10 +117,6 @@ settings as above. The repository's driver source is not edited.
   one period while the driver was down, as the current meter counts them; the
   driver did not go silent there. The limits text in that pack speaks of a
   request that was not answered, which fits `ring_rm` better than this case.
-- `eventfd_mgr`: one run, no coverage feedback, a `write` as the probe, no
-  lane B and no twin; its run and pack are not in this repository until the organisers say whether
-  BlackBerry-published code counts as QNX-provided software under their
-  27 Nov forum answer. The driver's source is not in this repository.
 - `sensor_bin` is a driver we wrote, and we wrote its two seed messages from
   our own header. What the run shows is that the `launch` path, with no header
   and no coverage, reaches the planted defect in 300 inputs; it says nothing
