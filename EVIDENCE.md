@@ -183,9 +183,12 @@ above. The target file of each patched build declares the contracts
 - pf_agent was rebuilt for the reply status (SHA-256 `8d0ca1ec…` →
   `fa3a0626…`) and rt_client for the comment edit of `e7d7dda` (`08b56365…` →
   `ebbb948d…`; `.text` and `.rodata` byte-identical, the debug line table
-  differs). The eight packs in `acceptance/` were not re-measured and not
-  re-packed: each still records the binaries that produced it. The records of
-  iteration 8 carry the new hashes (`environment.binaries`).
+  differs). The eight packs in `acceptance/` were not re-measured: each still
+  records the binaries that produced it. They were not overwritten either: a
+  re-pack of all eight from their stored runs with the current tool, written
+  to a scratch folder, gave the same `record.json` (apart from the generation
+  time, the tool commit and the export hashes) and the same `VERDICT.txt`.
+  The records of iteration 8 carry the new hashes (`environment.binaries`).
 - The two records in `regress/` were written on 1 Dec before the packs were
   re-packed, so they name the `sensor_rm` pack by its 27 Nov generation time.
   The reproducer files they replayed are unchanged (same SHA-256).
