@@ -16,6 +16,8 @@ pathfuzz accept   --target targets/<name>.json             # live: campaign + pr
 | `sensor_rm.json`, `logbuf_rm.json`, `ring_rm.json` | our three demo drivers, one planted defect each | us (planted) |
 | `*_twin.json` | the same drivers without the defect | us (clean twin) |
 | `eventfd_mgr.json` | BlackBerry QNX's eventfd manager from `gitlab.com/qnx/projects/shim-demo`, built unmodified at a pinned commit | third party, Apache-2.0 |
+| `devnow.json` | `devnow` from `github.com/xtang2010/articles`, built unmodified at a pinned commit; read-only, started through `launch` | third party, BSD-2-Clause |
+| `sensor_bin.json` | a stripped, uninstrumented build of our planted `sensor_rm`, given to the tool as a binary only: no header, no coverage | us (planted), run blind |
 
 ## Your own driver, from source
 
@@ -89,9 +91,11 @@ findings, reproducers and prices, and no guard.
   because a driver that attaches one fixed path cannot run twice.
 - `private_findings: true`: reports and the pack carry counts only.
 
-What this does not give you: a binary-only target has been run by us only
-through `eventfd_mgr.json` (built from public source, not instrumented, started
-through `launch`). A closed binary from a supplier has not been tried.
+What this does not give you: the binary-only path has been run by us on
+`eventfd_mgr.json` and `devnow.json` (built from public source, not
+instrumented, started through `launch`) and on `sensor_bin.json` (our own
+planted driver, stripped, no header). A closed binary from a supplier has not
+been tried.
 
 ## All keys
 

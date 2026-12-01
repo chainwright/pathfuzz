@@ -1,0 +1,23 @@
+{
+  "name": "sensor_bin",
+  "origin": "own",
+  "licence": "Apache-2.0",
+  "device_path": "/dev/sensor",
+  "seeds": "targets/sensor_bin.seeds.json",
+  "build": "make -C drivers all && cp build/out/gcc_ntox86_64/sensor_rm_p1_noasan build/out/sensor_bin && ntox86_64-strip --strip-all build/out/sensor_bin",
+  "instrument": false,
+  "launch": "./sensor_bin {device_path}",
+  "push": [
+    "build/out/sensor_bin"
+  ],
+  "private_findings": false,
+  "watchdog": {
+    "period_ms": 10,
+    "deadline_ms": 20,
+    "max_miss": 3
+  },
+  "budget": {
+    "period_us": 1000,
+    "max_missed_per_message": 5
+  }
+}

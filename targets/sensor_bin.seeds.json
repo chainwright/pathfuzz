@@ -1,0 +1,5 @@
+{
+  "_comment": "Binary-only run of our own driver: the tool is given no header, so seeds are op sequences (wire form of src/pathfuzz/sequence.py) and mutation is blind, byte-level. The two payloads are valid sensor_config messages; we wrote them from our own header (drivers/sensor_rm/sensor_msg.h), which the tool does not read in this run. The probe is one valid config devctl.",
+  "config": {"probe": true, "ops": ["D 0 80500551 4353010000000000040000000000000001020304000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"]},
+  "config_small": {"ops": ["D 0 80500551 43530100000000000100000000000000aa000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"]}
+}

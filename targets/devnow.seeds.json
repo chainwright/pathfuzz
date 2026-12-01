@@ -1,0 +1,5 @@
+{
+  "_comment": "Third-party target built unmodified from source (read_only: it implements io_read only). No header is given, so seeds are op sequences (wire form of src/pathfuzz/sequence.py) and mutation is blind. The probe is one valid read.",
+  "read": {"probe": true, "ops": ["R 0 64 0"]},
+  "read_small": {"ops": ["R 0 4 0"]}
+}

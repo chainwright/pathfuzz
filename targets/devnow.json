@@ -1,0 +1,23 @@
+{
+  "name": "devnow",
+  "origin": "third-party",
+  "licence": "BSD-2-Clause",
+  "upstream": {
+    "url": "https://github.com/xtang2010/articles",
+    "commit": "b99748e7265ce7ca4ed733b210a9d0c283dd12aa",
+    "file": "QNX_Resource_Manager/devnow/devnow.c",
+    "sha256": "51860462049536ce3f1a62c630756fca61942e4b17679fd572dd021cc093718a",
+    "fetch": "build/fetch_third_party.sh devnow",
+    "modified": false
+  },
+  "device_path": "/dev/now",
+  "seeds": "targets/devnow.seeds.json",
+  "build": "cd build/out/third_party/articles/QNX_Resource_Manager/devnow && qcc -Vgcc_ntox86_64 devnow.c -o ../../../devnow",
+  "instrument": false,
+  "read_only": true,
+  "launch": "./devnow",
+  "push": ["build/out/third_party/devnow"],
+  "watchdog": {"period_ms": 10, "deadline_ms": 20, "max_miss": 3},
+  "budget": {"period_us": 1000, "max_missed_per_message": 5},
+  "private_findings": true
+}
