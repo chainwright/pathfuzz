@@ -124,7 +124,7 @@ header). A closed binary from a supplier has not been tried.
 | `launch`, `push`, `process_names` | start command, files to copy, extra process names to clear |
 | `read_only` | generate no `io_write` |
 | `guard` | `{build, binary}` for the fix proof |
-| `contracts` | bounds the header cannot express: `window` (offset + length against a limit) or `max` (one field against a limit) |
+| `contracts` | what the messages promise and the header cannot express: `window` (offset + length against a limit), `max` (one field against a limit), `reserved` (a field that must be 0), `equals` (a field that must have one value). `regress` and `accept` probe each one on the build under test and refuse a build that does not enforce it, naming the contract; the guard generator uses `window` and `max` |
 | `bystander_b` | binary for lane B (default: the clean twin) |
 | `watchdog` | `{period_ms, deadline_ms, max_miss}` of the harness supervisor; absent = a plain restart loop |
 | `budget` | `{period_us, max_missed_per_message}`; the default of `accept`, which `--budget N` overrides. `period_us` is recorded only: the client runs at 1 kHz |

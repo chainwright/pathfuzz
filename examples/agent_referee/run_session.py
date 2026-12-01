@@ -348,15 +348,19 @@ def close_session(session: dict, log: list, out: str, passed) -> None:
     refused = sum(t[f"refused_by_{k}"] for k in REFUSED_BY)
     why = ", ".join(f"{t[f'refused_by_{k}']} by {k}" for k in REFUSED_BY
                     if t[f"refused_by_{k}"])
-    tail = ("; an earlier session judged again by the tool as it is now"
-            if session.get("recheck_of") else "")
+    if session.get("recheck_of"):
+        # nothing was proposed in a re-check: say what was judged, not "proposed"
+        outcome = (f"{t['proposed']} stored patch(es) of an earlier session judged again by "
+                   f"the tool as it is now: {refused} refused" + (f" ({why})" if why else "")
+                   + f", {t['passed']} passed")
+    else:
+        outcome = (f"{t['proposed']} patch(es) proposed, {refused} refused by the tool"
+                   + (f" ({why})" if why else "") + ", "
+                   + (f"round {passed} passed" if passed else "none passed"))
     session.update(ended_utc=utc(), proposed=t["proposed"], refused=refused,
                    scoreboard=t, passed_round=passed,
-                   outcome=(f"{t['proposed']} patch(es) proposed, {refused} refused by the tool"
-                            + (f" ({why})" if why else "") + ", "
-                            + (f"round {passed} passed" if passed else "none passed")
-                            + tail
-                            + "; nothing was merged: a person reads this record and decides"))
+                   outcome=outcome + "; nothing was merged: a person reads this record and "
+                                     "decides")
     with open(os.path.join(out, "session.json"), "w", encoding="utf-8") as fh:
         json.dump(session, fh, indent=2)
         fh.write("\n")
@@ -427,7 +431,9 @@ def recheck(args) -> int:
             raise SystemExit(f"round {k}: patch.diff of the earlier session is not the "
                              "recorded file; nothing was run")
         prop = r.get("proposer") or {}
-        kind = (prop.get("self_description") or {}).get("kind") or prop.get("kind")
+        kind = ("a language model, not named"
+                if (prop.get("self_description") or {}).get("kind") == "language model"
+                else {"scripted": "a scripted candidate"}.get(prop.get("kind"), prop.get("kind")))
         rnd = {"round": k,
                "proposer": {"kind": "recheck", "of": f"{session['recheck_of']}/round_{k}",
                             "earlier_proposer": kind,
@@ -447,7 +453,7 @@ def who(p: dict) -> str:
         return f"scripted candidate `{p['candidate']}`"
     if p["kind"] == "recheck":
         return (f"nobody: this is the patch of `{p['of']}` "
-                f"(then proposed by: {p.get('earlier_proposer')}; then: "
+                f"(proposed then by: {p.get('earlier_proposer')}; the tool's decision then: "
                 f"{p.get('earlier_decision')})")
     if (p.get("self_description") or {}).get("kind") == "language model":
         return ("a language model, not named (the exact prompt and reply are in "

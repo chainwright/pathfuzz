@@ -1,9 +1,10 @@
 # For coding agents
 
 Pathfuzz is a referee for driver patches. You propose a change to a QNX 8.0
-resource manager; Pathfuzz builds it, replays the stored reproducers on it and
-measures a 1 kHz client of the driver against a deadline budget. The verdict
-comes from execution on the target, never from reading the diff.
+resource manager; Pathfuzz builds it, replays the stored reproducers on it,
+probes the field contracts its target file declares and measures a 1 kHz
+client of the driver against a deadline budget. The verdict comes from
+execution on the target, never from reading the diff.
 
 No model runs inside Pathfuzz. Whatever proposes the patch, an agent, a script
 or a person, sits outside the tool and is checked by it.
@@ -17,8 +18,16 @@ pathfuzz regress --pack acceptance/<name> --target <target.json of your build> -
 ```
 
 - Report "fixed" only when the exit code is `0`.
-- Exit `1` means at least one stored reproducer still reproduces. Read
-  `findings[].replays_on_new_build`, change the patch, run it again.
+- Exit `1` means the patch is refused. `refusal` says why:
+  - `replay`: at least one stored reproducer still reproduces. Read
+    `findings[].replays_on_new_build`.
+  - `contract`: the stored reproducers are gone, but the build no longer
+    enforces a contract its target file declares (a reserved field that must
+    be 0, a length that must fit its buffer), or it now turns down its own
+    valid message. The verdict is `CONTRACT BROKEN` and `reasons` names the
+    contract. Do not "fix" a finding by deleting a check or by refusing
+    everything.
+  Change the patch and run it again.
 - Exit `2` means nothing was concluded. Say so; do not report it as a pass.
 
 Then price the patched build:
@@ -27,10 +36,14 @@ Then price the patched build:
 pathfuzz accept --target <target.json of your build> --json --out <folder>
 ```
 
-- Exit `0` (ACCEPT): no finding in the executed inputs, and every priced
-  message kept the client inside the budget.
-- Exit `1` (REJECT): a finding, or a message over the budget. `reasons` says
-  which; the pack in `pack` has the reproducers.
+- Exit `0` (ACCEPT): no finding in the executed inputs, every declared
+  contract held, and every priced message kept the client inside the budget.
+- Exit `1` (REJECT): `refusal` lists why, any of `finding` (a message made
+  the build exit or stop serving; the pack in `pack` has the reproducers),
+  `deadline budget` (no finding, but a priced message cost the 1 kHz client
+  more missed deadlines than the budget: a patch that stops the crash and
+  keeps every client waiting is refused here) and `contract`. `reasons` has
+  the sentences.
 
 A patch passes when both commands exit `0`. A person merges it. You do not.
 
@@ -41,9 +54,11 @@ go to stderr. The process exit code equals `exit_code`.
 
 | field | `regress` | `accept` |
 |---|---|---|
-| `verdict` | `FIXED`, `STILL AFFECTED`, `NEW FINDINGS`, `INCONCLUSIVE` | `ACCEPT`, `REJECT`, `INCONCLUSIVE` |
+| `verdict` | `FIXED`, `STILL AFFECTED`, `CONTRACT BROKEN`, `NEW FINDINGS`, `INCONCLUSIVE` | `ACCEPT`, `REJECT`, `INCONCLUSIVE` |
 | `exit_code` | 0 / 1 / 2 | 0 / 1 / 2 |
-| `reasons` | one sentence per reason | one sentence per reason |
+| `refusal` | `replay`, `contract`, `new finding` (when the target declares contracts) | `finding`, `deadline budget`, `contract` |
+| `reasons` | one sentence per reason; a refusal by contract or budget starts with `refused:` | the same |
+| `contracts`, `contract_probe` | names held and dropped; every probe message with its reply | `contracts`: names held and dropped (the probes are in the pack record) |
 | `findings` | one row per stored finding: `status`, `stored_outcome`, `replays_on_new_build`, `reproducer` | the number of findings |
 | `counts` | `fixed`, `still affected`, `not replayed`, `new` | n/a |
 | `control` | the valid request sent first, and its verdict | n/a |
@@ -51,7 +66,9 @@ go to stderr. The process exit code equals `exit_code`.
 | `pack`, `record`, `owner_bundle` | n/a | where the evidence was written |
 
 Outcomes in the replays: `ok`, `crash` (the driver exited), `hang` (it stopped
-serving or went silent).
+serving or went silent). `ok` says the driver survived, not that it took the
+request: whether a request was accepted or answered with an error is the reply
+status, which the contract probe reads.
 
 ## What you can run without the SDK
 
@@ -71,9 +88,12 @@ a running QEMU guest: see "Build and run" in `README.md`.
 
 ## Limits you must carry into your report
 
-- `FIXED` means the stored reproducers no longer reproduce in three replays.
+- `FIXED` means the stored reproducers no longer reproduce in three replays
+  and the declared contracts were held by a handful of probe messages each.
   It is not a proof for other inputs. Say "the stored reproducers no longer
   reproduce", not "the bug is fixed".
+- Only declared contracts are probed. A target file without `contracts` gets
+  no probe, and a check nobody declared can be dropped unseen.
 - `regress` does not look for new findings unless you give `--new-pack` with
   the pack `accept` wrote for your build. Without it, say that new findings
   were not looked for.
@@ -93,18 +113,23 @@ a running QEMU guest: see "Build and run" in `README.md`.
   the QNX SDP are not targets of this project.
 - Do not merge. The output of a session is a record for a person.
 
-## A recorded session
+## Recorded sessions
 
-`examples/agent_referee/run_session.py` runs the loop above on the demo
-driver `sensor_rm`: a proposer supplies a patch, `regress` and `accept` decide,
-and the session is written to `sessions/`. The proposer is either the two
-fixed candidate patches in `examples/agent_referee/patches/` or any command
-you name with `--proposer-cmd` (it gets the source file, the pack's handling
-record and the earlier verdicts).
+`examples/agent_referee/run_session.py` runs the loop above on one of the
+three demo drivers (`--driver sensor_rm | ring_rm | logbuf_rm`, the planted
+build): a proposer supplies a patch, `regress` and `accept` decide, and the
+session is written to `sessions/` with the reason for every refusal. The
+proposer is either the four fixed candidate patches for `sensor_rm` in
+`examples/agent_referee/patches/` or any command you name with
+`--proposer-cmd` (it gets the source file, the header, the pack and the
+earlier verdicts). `--recheck` judges the stored patches of an earlier session
+again with the tool as it is now and writes a new record.
 
 ```sh
 python3 examples/agent_referee/run_session.py --check sessions/<name>   # offline, no SDK
+python3 examples/agent_referee/scoreboard.py                            # offline: SESSIONS.md
 python3 examples/agent_referee/run_session.py                           # live: SDK and guest
 ```
 
-Recorded sessions and what each one shows are listed in `EVIDENCE.md`.
+The scoreboard of every recorded session is `SESSIONS.md`; what each one shows
+is listed in `EVIDENCE.md`.
