@@ -45,8 +45,7 @@ what it blocks; the driver's part of that policy is generated from
 - Bystander cost: a 1 kHz SCHED_FIFO client measures missed deadlines per
   message, median and range over 10 runs against a quiet baseline, and logs
   every tick for a two-lane timeline. Under QEMU TCG our client woke more than
-  1 ms late on 15 to 69 % of its ticks (39 to 69 % in every row but the
-  `ring_rm` no-watchdog one); those ticks are counted separately and are not
+  1 ms late on 15 to 69 % of its ticks (per pack: `VERDICT.txt`); those ticks are counted separately and are not
   missed deadlines, and we did not isolate the cause (README, "What the
   committed runs found") (`drivers/common/rt_client.c`,
   `src/pathfuzz/timeline.py`).
@@ -71,7 +70,7 @@ what it blocks; the driver's part of that policy is generated from
   (`build/secpol_check.sh`, `docs/secpol_evidence_2026-11-27/`). We publish no
   timing comparison between QNX images.
 - Builds with `qcc` (GCC 12.2) for QNX 8.0; runs the target in QEMU.
-- 273 host unit tests, no SDK needed. The CI workflow re-checks the committed
+- 278 host unit tests, no SDK needed. The CI workflow re-checks the committed
   evidence offline. It has been run locally: with `act`, both Python legs
   green, and in a container with GCC 14.2 and Clang 19.1 (both in iteration 4,
   with 202 tests). It has not run on GitHub yet (`docs/CI_LOCAL_2026-11-27.md`).
@@ -91,7 +90,7 @@ what it blocks; the driver's part of that policy is generated from
 - `pathfuzz campaign --dry-run --target <file>` shows what a live run would
   use and contacts nothing.
 - Results are published per target, including the zero-finding ones: three
-  clean twins.
+  clean twins and the third-party `devnow`.
 - A one-message `.c` reproducer, built with one `qcc` line and run by hand on
   the guest, shows the outcome without this tool
   (`docs/TRANSCRIPTS_2026-11-27.md`).
@@ -129,10 +128,14 @@ what it blocks; the driver's part of that policy is generated from
   result can go into a code-scanning view, a CI system and a supplier ticket
   without being retyped.
 - Scope today: our own three drivers, one planted defect each, and their
-  clean twins. One unmodified open-source driver from BlackBerry QNX was also
-  run once; its results are held back until the organisers say whether
-  BlackBerry-published code counts as QNX-provided software under their
-  27 Nov forum answer. No SDP service has been run.
+  clean twins. Two blind runs on 1 Dec: one of those drivers as a stripped
+  binary with no header (2 findings, REJECT, `acceptance/sensor_bin/`), and
+  one third-party open-source driver, `devnow`, BSD-2-Clause, built unmodified
+  (reads only; 300 inputs, 0 findings, `acceptance/devnow/`). A second
+  open-source driver, from BlackBerry QNX, was run once; its results are held
+  back until the organisers say whether BlackBerry-published code counts as
+  QNX-provided software under their 27 Nov forum answer. No SDP service and
+  no closed supplier binary has been run.
 - `-> EVIDENCE.md`, `CLAIMS.md`, `acceptance/`.
 
 ## Innovation & AI Creativity
@@ -155,6 +158,6 @@ what it blocks; the driver's part of that policy is generated from
 ## Reproduce it yourself
 
 - No SDK: `make test`, the commands at the top of the README, and
-  `build/check_quickstart.sh` (it rebuilds all six packs from the
+  `build/check_quickstart.sh` (it rebuilds all eight packs from the
   recorded runs and requires the same verdicts).
 - With the SDK: `docs/build_plan.md` and `docs/spike_go_no_go.md`.

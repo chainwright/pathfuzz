@@ -1,0 +1,52 @@
+{
+  "document": {
+    "category": "pathfuzz_test_record",
+    "title": "Handling record for devnow",
+    "tracking": {
+      "id": "PF-devnow-20261201-143950Z",
+      "generated_utc": "2026-12-01T14:41:01Z",
+      "generator": {
+        "name": "pathfuzz",
+        "commit": "ba2377afe772ba6b32bdd5f131d6a77b60d2ffd8"
+      }
+    },
+    "notes": [
+      "Field names follow the CSAF/VEX vocabulary (product, status, impact, remediation) so the entries are easy to map. This is not a CSAF document and it was not validated as one.",
+      "A test record against a stated budget. It makes no statement about any standard or regulation and is not a certificate.",
+      "Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on 1087 to 1786 of 3000 ticks per run (36-60 % of the ticks; median of the row medians 1675). A missed deadline is a request that failed or took longer than 1 ms from issue to reply. A period in which the client's own loop woke more than 1 ms after its slot is counted separately (late_wakeups) and is not counted as missed: the slot was already over before a request was issued, and the driver had no part in that. The threshold is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+    ]
+  },
+  "product": {
+    "name": "devnow",
+    "device_path": "/dev/now",
+    "origin": "third-party",
+    "licence": "BSD-2-Clause",
+    "upstream": {
+      "url": "https://github.com/xtang2010/articles",
+      "commit": "b99748e7265ce7ca4ed733b210a9d0c283dd12aa",
+      "file": "QNX_Resource_Manager/devnow/devnow.c",
+      "sha256": "51860462049536ce3f1a62c630756fca61942e4b17679fd572dd021cc093718a",
+      "fetch": "build/fetch_third_party.sh devnow",
+      "modified": false
+    },
+    "binaries_sha256": {
+      "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+      "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+      "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+      "rt_client": "08b56365a8d228de5d7acc2dc63c076e1f2853dee396240ebf6da9f65a567154",
+      "devnow": "3339d28a5ea9472c101eb00fe610cd1a0e39b5e68c21a226ffb702580932cb31"
+    },
+    "header": null,
+    "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+  },
+  "verdict": "ACCEPT",
+  "budget": {
+    "period_us": 1000,
+    "deadline_us": 1000,
+    "max_missed_per_message": 5,
+    "from": "target.json",
+    "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
+  },
+  "summary": "0 findings in 300 executed inputs",
+  "findings": []
+}

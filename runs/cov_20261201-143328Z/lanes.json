@@ -1,0 +1,132 @@
+{
+  "label": "QEMU TCG, emulated",
+  "panels": [
+    {
+      "tag": "before_1",
+      "title": "Finding 1 (hang) \u2014 build as delivered",
+      "caption": "One malformed message is delivered to the driver under test at the dashed line. The watchdog saw 3 heartbeats in a row fail (one every 10 ms, 20 ms to reply), declared the driver stuck 30.607 ms after the message, killed it and started it again; it was answering 49.257 ms after the message.",
+      "event_ns": 1204307997401,
+      "send": {
+        "result": "ok",
+        "errno": 0,
+        "ret_val": 0,
+        "bytes": 16,
+        "elapsed_us": 121,
+        "t0_ns": 1204307997401
+      },
+      "driver_exits": [],
+      "supervisor": {
+        "config": {
+          "path": "/dev/sensor",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        },
+        "restarts": 1,
+        "restarts_before_message": 0,
+        "cause": "watchdog",
+        "detect_ms": 30.607,
+        "restart_ms": 18.533,
+        "restore_ms": 49.257,
+        "misses_before_kill": 3,
+        "blocked_call": false,
+        "miss_rc": [
+          2,
+          25
+        ],
+        "exit_status": [],
+        "restart_ns": [
+          1204343450310
+        ],
+        "first_spawn_ns": 1203262888422,
+        "stray_misses": 0
+      },
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_before_1_A.log",
+          "summary": {
+            "ok": 2953,
+            "late": 1,
+            "fail": 46,
+            "broke": true,
+            "recovered": true,
+            "failed_ticks": 46,
+            "late_ticks": 1,
+            "outage_ms": 46.4,
+            "first_fail_ms": 1024.082,
+            "ticks": 3000,
+            "missed": 47,
+            "late_wakeups": 1534
+          }
+        }
+      ]
+    },
+    {
+      "tag": "before_2",
+      "title": "Finding 2 (crash) \u2014 build as delivered",
+      "caption": "One malformed message is delivered to the driver under test at the dashed line. The driver process exited and the supervisor started it again; it was answering 16.934 ms after the message.",
+      "event_ns": 1207652396521,
+      "send": {
+        "result": "server_gone",
+        "errno": 3,
+        "ret_val": 0,
+        "bytes": 16,
+        "elapsed_us": 321,
+        "t0_ns": 1207652396521
+      },
+      "driver_exits": [
+        "exit=139"
+      ],
+      "supervisor": {
+        "config": {
+          "path": "/dev/sensor",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        },
+        "restarts": 1,
+        "restarts_before_message": 0,
+        "cause": "exit",
+        "detect_ms": null,
+        "restart_ms": 15.719,
+        "restore_ms": 16.934,
+        "misses_before_kill": null,
+        "blocked_call": false,
+        "miss_rc": [
+          9
+        ],
+        "exit_status": [
+          139
+        ],
+        "restart_ns": [
+          1207656067786
+        ],
+        "first_spawn_ns": 1206613350330,
+        "stray_misses": 1
+      },
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_before_2_A.log",
+          "summary": {
+            "ok": 2985,
+            "late": 1,
+            "fail": 14,
+            "broke": true,
+            "recovered": true,
+            "failed_ticks": 14,
+            "late_ticks": 1,
+            "outage_ms": 14.7,
+            "first_fail_ms": 1020.93,
+            "ticks": 3000,
+            "missed": 15,
+            "late_wakeups": 1761
+          }
+        }
+      ]
+    }
+  ]
+}

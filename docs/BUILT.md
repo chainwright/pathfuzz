@@ -54,9 +54,14 @@ in `docs/HISTORY.md`.
 14. **Three planted defect classes**, each in its own driver with a clean
     twin: a trusted length (`sensor_rm`), a window check that wraps
     (`logbuf_rm`), a value that makes a wait endless (`ring_rm`).
-15. **One unmodified open-source target**: BlackBerry QNX's eventfd manager,
-    fetched at a pinned commit, built with `qcc`, run through `launch` with a
-    `write` as the probe (`targets/eventfd_mgr.json`).
+15. **Two unmodified open-source targets**, each fetched at a pinned commit,
+    checked by hash and licence text, built with `qcc` and run through
+    `launch`: `devnow` (BSD-2-Clause, an individual's repository; a read as
+    the probe; `targets/devnow.json`, `acceptance/devnow/`) and BlackBerry
+    QNX's eventfd manager (a `write` as the probe;
+    `targets/eventfd_mgr.json`; results held back). And **one binary-only
+    run**: our planted `sensor_rm`, stripped, with no header
+    (`targets/sensor_bin.json`, `acceptance/sensor_bin/`).
 16. **Security-policy image** that confines the demo driver, its fragment
     generated from `target.json`, and a ten-point live check of what it
     blocks (`secpol.py`, `build/make_secpol_image.sh`,

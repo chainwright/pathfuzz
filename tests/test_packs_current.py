@@ -56,6 +56,53 @@ class CommittedPacks(unittest.TestCase):
         self.assertEqual(dirty, {False})
 
 
+# Measured on 1 Dec 2026: a binary-only run of our own stripped driver and one
+# third-party open-source target. Neither is instrumented and neither has a
+# header, so they carry no layout check.
+PACKS_BLIND = ("sensor_bin", "devnow")
+
+
+class BlindPacks(unittest.TestCase):
+    def _rec(self, name):
+        with open(os.path.join(REPO, "acceptance", name, "record.json")) as fh:
+            return json.load(fh)
+
+    def test_they_say_no_coverage_and_no_header(self):
+        for name in PACKS_BLIND:
+            meta = self._rec(name)["campaign"]["meta"]
+            self.assertIn("without coverage feedback", meta["mode"], name)
+            self.assertIn("no header", meta["header_read"], name)
+            self.assertIsNone(meta["edges_covered"], name)
+
+    def test_clean_tree_one_commit_current_text_and_exports(self):
+        from pathfuzz import accept
+        commits = set()
+        for name in PACKS_BLIND:
+            rec = self._rec(name)
+            commits.add(rec["environment"]["tool_at_run"]["commit"])
+            self.assertFalse(rec["environment"]["tool_at_run"]["dirty"], name)
+            self.assertEqual(rec["not_built"], accept.NOT_BUILT, name)
+            self.assertIsNotNone(rec["timing_note"]["late_wakeups_per_run"], name)
+            for f in ("pathfuzz.sarif", "junit.xml", "handling.json", "VERDICT.txt"):
+                self.assertTrue(os.path.isfile(os.path.join(REPO, "acceptance", name, f)),
+                                f"{name}/{f}")
+        self.assertEqual(len(commits), 1)
+
+    def test_recorded_results(self):
+        blind = self._rec("sensor_bin")
+        self.assertEqual((blind["verdict"], blind["campaign"]["meta"]["execs"],
+                          blind["campaign"]["meta"]["distinct_defects"]), ("REJECT", 300, 2))
+        self.assertEqual(blind["target"]["origin"], "own")
+        self.assertIsNone(blind["target"]["header"])
+        third = self._rec("devnow")
+        self.assertEqual((third["verdict"], third["campaign"]["meta"]["execs"],
+                          third["campaign"]["meta"]["distinct_defects"]), ("ACCEPT", 300, 0))
+        up = third["target"]["upstream"]
+        self.assertEqual(third["target"]["licence"], "BSD-2-Clause")
+        self.assertFalse(up["modified"])
+        self.assertEqual(len(up["commit"]), 40)
+
+
 class ThirdPartyPack(unittest.TestCase):
     def test_the_open_source_target_results_are_not_published(self):
         # Held back until the organisers answer whether BlackBerry-published
@@ -70,6 +117,7 @@ class ThirdPartyPack(unittest.TestCase):
         if not out:
             self.skipTest("not a git checkout")
         self.assertFalse([f for f in out if "eventfd-mgr" in f or "shim-demo" in f])
+        self.assertFalse([f for f in out if f.endswith("devnow.c") or "third_party/" in f])
 
 
 if __name__ == "__main__":

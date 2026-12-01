@@ -16,8 +16,8 @@ generated input check stops it.
   device path, run `pathfuzz campaign --dry-run --target <file>`. Unions and
   nested structs are read. Coverage and guards need your header and a build
   you can compile; a binary you cannot rebuild can be started through
-  `launch` and is fuzzed blind (not yet run on a closed supplier binary).
-  Details: `targets/README.md`.
+  `launch` and is fuzzed blind (run on a stripped build of our own driver,
+  below; not on a closed supplier binary). Details: `targets/README.md`.
 - **Your security lead gets:** `acceptance/` with a verdict and exit code,
   `reproducers/*.c` (build with `qcc`, run without this tool),
   `pathfuzz.sarif`, `junit.xml` and `handling.json`.
@@ -34,8 +34,8 @@ python3 -m pathfuzz.cli accept   --target targets/sensor_rm.json \
     --from-run runs/cov_20261127-084359Z --out /tmp/acceptance      # exit code 1 = REJECT
 ```
 
-The last three commands re-read a committed live run. Nothing is re-measured.
-With the SDK and a QEMU guest, drop `--from-run` and the tool runs live.
+The last three re-read a committed live run; nothing is re-measured. With the
+SDK and a QEMU guest, drop `--from-run` and the tool runs live.
 
 ## What the committed runs found
 
@@ -58,10 +58,10 @@ twin of each: 0 findings, ACCEPT.
 Read these numbers with two things in mind.
 
 - **Our client is late in this emulator.** Our 1 kHz client woke more than
-  1 ms after its slot on 15 to 69 % of its ticks: 1168 to 2068 of 3000 per run
-  (39 to 69 %) in every row but one, and 452 to 665 (15 to 22 %) in the
-  `ring_rm` no-watchdog row, where it was blocked for most of the run. Each
-  pack's `VERDICT.txt` gives its own range. Those ticks are counted separately
+  1 ms after its slot on 15 to 69 % of its ticks: in the 27 Nov packs 1168 to
+  2068 of 3000 per run (39 to 69 %) in every row but one, and 452 to 665
+  (15 to 22 %) in the `ring_rm` no-watchdog row, where it was blocked for
+  most of the run; in the 1 Dec packs 36 to 67 % (each `VERDICT.txt`). Those ticks are counted separately
   (`late_wakeups`) and are not missed deadlines: a deadline is measured from
   the moment a request is issued to its reply, and the threshold is one full
   period. So this is not a strictly periodic 1 kHz load. We did not isolate
@@ -73,14 +73,21 @@ Read these numbers with two things in mind.
 The result is the contrast: planted build against clean twin, with a watchdog
 against without, lane A against lane B. The absolute numbers are the emulator's.
 
-### A target we did not write
+### Blind runs: a binary with no header, and a target we did not write
 
-One unmodified open-source resource manager has been run through `launch`:
-`eventfd-mgr` from [gitlab.com/qnx/projects/shim-demo](https://gitlab.com/qnx/projects/shim-demo)
-@ `5be2cd2`, Apache-2.0, built with `qcc`, not instrumented (one run,
-27 Nov 2026). Its publisher is BlackBerry QNX. Until the organisers say
-whether that counts as QNX-provided software under their 27 Nov forum answer,
-this page gives no results for it. No service shipped in the SDP was run.
+1 Dec 2026, one run each: 300 inputs, no coverage, started through `launch`,
+same meter and budget (`acceptance/sensor_bin/`, `acceptance/devnow/`).
+
+- **Binary only.** Our planted `sensor_rm`, stripped, with no header: 2
+  findings, one 16-byte message each (stops serving 45 (41–56) against 0;
+  exits 15 (11–23) against 1), REJECT. Our driver, our two seed messages.
+- **Third party.** `devnow`, [github.com/xtang2010/articles](https://github.com/xtang2010/articles)
+  @ `b99748e`, BSD-2-Clause, built unmodified: 0 findings, ACCEPT. It
+  answers reads only, so the run is shallow.
+
+`eventfd-mgr` (BlackBerry QNX) was run once on 27 Nov; its results are held
+back until the organisers say whether it counts as QNX-provided software. No
+service shipped in the SDP was run.
 
 ## Install
 
@@ -195,11 +202,10 @@ outcomes decided by execution; minimised reproducers; bystander cost and
 two-lane timeline; guard generation and proof; harness watchdog; clients a
 silent driver cannot hold; security-policy fragment and image; acceptance
 pack with SARIF, JUnit and a handling record; three planted demo drivers with
-clean twins; one unmodified open-source target. The numbered list with file
-names, and the list of what is planned and not built, are in
-`docs/BUILT.md`. Evidence by row: `EVIDENCE.md`. Every claim tagged:
-`CLAIMS.md`. Criterion to file: `JUDGES.md`. Dates of the iterations:
-`docs/HISTORY.md`.
+clean twins; a binary-only run; unmodified open-source targets. Built and
+planned, with file names: `docs/BUILT.md`. Evidence by row: `EVIDENCE.md`.
+Every claim tagged: `CLAIMS.md`. Criterion to file: `JUDGES.md`. Dates of the
+iterations: `docs/HISTORY.md`.
 
 ## Build and run (target side)
 
@@ -211,40 +217,34 @@ make image                            # mkqnximage -> qemu-target/vm-x86_64 (PF_
 build/qemu_run.sh start && build/qemu_run.sh wait
 pathfuzz accept --target targets/sensor_rm.json      # about 11 minutes here
 pathfuzz accept --target targets/ring_rm.json        # about 11; logbuf_rm 4; a clean twin under 2
-build/fetch_third_party.sh eventfd_mgr && pathfuzz accept --target targets/eventfd_mgr.json
+build/fetch_third_party.sh devnow && pathfuzz accept --target targets/devnow.json
+pathfuzz accept --target targets/sensor_bin.json     # binary only, blind
 build/extract_check.sh                # a header with unguarded SDP includes, checked by qcc
 build/silent_selfcheck.sh; build/watchdog_selfcheck.sh   # optional self-checks of the harness
 build/qemu_run.sh stop
 ```
 
-Run timing measurements with one guest up. The security-policy image is a
-separate VM: `build/secpol/README.md`.
+Run timing measurements with one guest up. The security-policy image is a separate VM: `build/secpol/README.md`.
 
 ## Limits
 
 - **Emulator.** Every timing number is from QEMU TCG on Apple silicon, one
-  architecture, one image. No hardware and no KVM run exists.
-- **Late wake-ups.** Our 1 kHz client woke more than 1 ms late on 15 to 69 %
-  of its ticks (39 to 69 % in every row but the `ring_rm` no-watchdog one);
-  those ticks are excluded from missed deadlines. Cause not isolated.
+  architecture, one image. No hardware and no KVM run exists. The late
+  wake-ups above are excluded from missed deadlines; cause not isolated.
 - **Targets.** Three drivers we wrote, each with one planted defect, their
-  clean twins, and one unmodified open-source driver (one run, no coverage
-  feedback). No SDP service and no closed supplier binary.
-- **Header shapes.** Bit-fields and flexible array members are not laid out;
-  a format that has one is skipped and named.
+  clean twins, and one third-party open-source driver that only answers
+  reads (one blind run). No SDP service and no closed supplier binary.
+- **Header shapes.** Bit-fields and flexible array members are not laid out; such a format is skipped and named.
 - **Guards.** Length, window and limit contracts on `devctl` messages, for a
   driver that can be rebuilt. Proved for the recorded reproducers, not for
   all inputs. A sequence finding gets no guard.
 - **Supervisor.** `pf_watchdog` is a test fixture. PLMS and HAM were not used.
   Recovery times follow from its settings (10 ms / 20 ms / 3) and the emulator.
-- **Policy.** The security-policy image is checked for what it blocks; no
-  pack was measured on it, no watchdog ran under it, and we publish no timing
-  comparison between QNX images.
-- **CI.** The workflow has run locally with `act`, never on GitHub.
-- **No model.** Field roles come from a name heuristic and `target.json`.
-- **Transport.** root over ssh to a local QEMU guest, host keys not checked:
-  fine for a throwaway guest, not for a shared rig.
+- **Policy.** The security-policy image is checked for what it blocks; no pack or
+  watchdog ran on it, and we publish no timing comparison between QNX images.
+- **CI, model.** CI ran locally with `act`, never on GitHub. No model is used:
+  field roles come from a name heuristic and `target.json`.
+- **Transport.** root over ssh to a throwaway local guest, host keys not checked.
 
-**Reporting.** Findings in code we did not write go to its owner first; public
-text gives counts only (`"private_findings": true`). We do not test other
-contest entries.
+**Reporting.** Findings in code we did not write go to its owner first; public text
+gives counts only (`"private_findings": true`). We do not test other contest entries.

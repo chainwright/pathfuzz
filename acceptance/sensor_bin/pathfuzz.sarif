@@ -1,0 +1,202 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "pathfuzz",
+          "semanticVersion": "0.0.0",
+          "version": "ba2377afe772",
+          "rules": [
+            {
+              "id": "PF001",
+              "name": "driver-exits",
+              "shortDescription": {
+                "text": "One request made the driver process exit."
+              },
+              "fullDescription": {
+                "text": "The resource manager process ended on a signal after a single malformed request. Clients of the device lose service until it is restarted."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "PF002",
+              "name": "driver-stops-serving",
+              "shortDescription": {
+                "text": "One request left the driver unable to serve valid requests."
+              },
+              "fullDescription": {
+                "text": "After a single malformed request the process stays alive but a valid request is answered with an error or not at all."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "PF003",
+              "name": "driver-goes-silent",
+              "shortDescription": {
+                "text": "After one request the driver received a valid request and never answered it."
+              },
+              "fullDescription": {
+                "text": "The sender of the unanswered request stays blocked until the driver is restarted; its own timeout does not release it."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "PF010",
+              "name": "bystander-budget-exceeded",
+              "shortDescription": {
+                "text": "One request cost a neighbouring 1 kHz client more missed deadlines than the budget allows."
+              },
+              "fullDescription": {
+                "text": "Median missed 1 ms deadlines with the request, minus the quiet baseline, is over the stated budget."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "PF100",
+              "name": "third-party-findings-count",
+              "shortDescription": {
+                "text": "Findings in third-party code: count only."
+              },
+              "fullDescription": {
+                "text": "Details are disclosed privately to the owner of the code."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "id": "pathfuzz/sensor_bin/runs/cov_20261201-143328Z"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "endTimeUtc": "2026-12-01T14:39:28Z"
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "PF002",
+          "level": "error",
+          "kind": "fail",
+          "message": {
+            "text": "One request left the driver unable to serve valid requests. Target sensor_bin, finding 1 (QEMU TCG, emulated). Bystander cost: median 45 missed 1 ms deadlines (range 41-56) against a quiet baseline of 0; excess 45, budget 5. Replays on the delivered build: 3 of 3."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "reproducers/repro_1.c"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pathfuzz/v1": "5eabbc3a74a5ab13bc627a6064aeea2f"
+          },
+          "properties": {
+            "reproducer": "reproducers/repro_1.c",
+            "reproducerSha256": "a887a3f510a731dd48cdcec924e66f1394c05f34fe3a51981a1e36121601c9c0",
+            "requestFormat": "unknown",
+            "requestBytes": 16,
+            "bystander": {
+              "missed_deadlines": {
+                "n": 10,
+                "median": 45,
+                "min": 41,
+                "max": 56
+              },
+              "baseline_missed_deadlines": {
+                "n": 10,
+                "median": 0,
+                "min": 0,
+                "max": 1
+              },
+              "excess_median": 45,
+              "within_budget": false,
+              "late_wakeups": {
+                "n": 10,
+                "median": 1428.5,
+                "min": 1067,
+                "max": 1909
+              }
+            },
+            "guardProvedByReplay": false,
+            "measuredOn": "QEMU TCG, emulated"
+          }
+        },
+        {
+          "ruleId": "PF001",
+          "level": "error",
+          "kind": "fail",
+          "message": {
+            "text": "One request made the driver process exit. Target sensor_bin, finding 2 (QEMU TCG, emulated). Bystander cost: median 15 missed 1 ms deadlines (range 11-23) against a quiet baseline of 1; excess 14, budget 5. Replays on the delivered build: 3 of 3."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "reproducers/repro_2.c"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "pathfuzz/v1": "9149b43cb61bd1a0203e8766a32126b6"
+          },
+          "properties": {
+            "reproducer": "reproducers/repro_2.c",
+            "reproducerSha256": "f304ea276fad61161cb8a2cc20fddac63aec9d2789a95f3a0e828016d1a70f68",
+            "requestFormat": "unknown",
+            "requestBytes": 16,
+            "bystander": {
+              "missed_deadlines": {
+                "n": 10,
+                "median": 15,
+                "min": 11,
+                "max": 23
+              },
+              "baseline_missed_deadlines": {
+                "n": 10,
+                "median": 1,
+                "min": 0,
+                "max": 2
+              },
+              "excess_median": 14,
+              "within_budget": false,
+              "late_wakeups": {
+                "n": 10,
+                "median": 1452.5,
+                "min": 1065,
+                "max": 1902
+              }
+            },
+            "guardProvedByReplay": false,
+            "measuredOn": "QEMU TCG, emulated"
+          }
+        }
+      ],
+      "properties": {
+        "verdict": "REJECT",
+        "exitCode": 1,
+        "budget": 5,
+        "measuredOn": "QEMU TCG, emulated",
+        "timingNote": "Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on 1065 to 2010 of 3000 ticks per run (36-67 % of the ticks; median of the row medians 1562.5). A missed deadline is a request that failed or took longer than 1 ms from issue to reply. A period in which the client's own loop woke more than 1 ms after its slot is counted separately (late_wakeups) and is not counted as missed: the slot was already over before a request was issued, and the driver had no part in that. The threshold is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule.",
+        "executedInputs": 300,
+        "note": "A test record against a stated budget; not a certificate."
+      }
+    }
+  ]
+}

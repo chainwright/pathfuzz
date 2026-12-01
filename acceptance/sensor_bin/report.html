@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pathfuzz acceptance record — sensor_bin</title>
+<style>
+:root{color-scheme:light;--surface:#fcfcfb;--panel:#ffffff;--text:#0b0b0b;
+--text2:#52514e;--muted:#6f6e69;--grid:#e1e0d9;--axis:#c3c2b7;
+--border:rgba(11,11,11,.10);--series1:#2a78d6;--good:#0ca30c;--warn:#fab219;
+--crit:#d03b3b;--idle:#c3c2b7;--code:#f4f3ef}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--surface:#1a1a19;
+--panel:#222220;--text:#f0efec;--text2:#c3c2b7;--muted:#9a998f;--grid:#2c2c2a;
+--axis:#383835;--border:rgba(255,255,255,.10);--series1:#3987e5;--idle:#55544f;
+--code:#262624}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--text);
+font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:36px 0 10px}
+h3{font-size:15px;margin:0 0 8px}
+p{margin:6px 0}.sub{color:var(--text2)}.small{font-size:13px;color:var(--muted)}
+.chip{display:inline-block;border:1px solid var(--border);border-radius:999px;
+padding:1px 10px;font-size:12px;color:var(--text2);margin-right:6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+gap:10px;margin:16px 0}
+.tile{background:var(--panel);border:1px solid var(--border);border-radius:8px;
+padding:10px 12px}.tile b{display:block;font-size:22px;font-weight:600}
+.tile span{font-size:12px;color:var(--text2)}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:8px;
+padding:14px 16px;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--grid);
+vertical-align:top}
+th{color:var(--text2);font-weight:600}td.n,th.n{text-align:right;
+font-variant-numeric:tabular-nums}
+caption{caption-side:bottom;text-align:left;font-size:12px;color:var(--muted);
+padding-top:6px}
+code,pre{font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border-radius:6px;padding:10px 12px;overflow-x:auto;
+margin:8px 0}
+pre .hit{background:rgba(208,59,59,.16);display:inline-block;min-width:100%}
+details summary{cursor:pointer;color:var(--text2);font-size:13px}
+.st{font-weight:600;white-space:nowrap}
+.st i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.verdict{border-radius:8px;padding:12px 16px;margin:16px 0;
+border:1px solid var(--border);background:var(--panel)}
+.verdict b{font-size:20px}
+svg text{fill:var(--text2);font:11px -apple-system,BlinkMacSystemFont,sans-serif}
+svg .lbl{fill:var(--text);font-weight:600}
+.legend{font-size:12px;color:var(--text2);margin:6px 0}
+.legend span{margin-right:14px;white-space:nowrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;
+margin-right:4px;vertical-align:-1px}
+</style></head><body><main>
+<h1>Pathfuzz acceptance record</h1>
+<p class="sub">Robustness testing of a QNX 8.0 resource manager by message path — target <code>sensor_bin</code>, run 20261201-143328Z.</p>
+<p><span class="chip">QEMU TCG, emulated</span><span class="chip">mutation without coverage feedback (target not instrumented)</span><span class="chip">budget: 5 missed deadlines / message</span></p>
+<div class="verdict"><b><span class="st"><i style="background:var(--crit)"></i>✕ REJECT</span></b><p>2 message(s) made the driver exit or stop answering (build as delivered, 300 executed inputs).</p><p>finding 1 (hang): bystander median excess 45 missed deadlines is over the budget of 5.</p><p>finding 2 (crash): bystander median excess 14 missed deadlines is over the budget of 5.</p><p class="small">This is a test record against a stated budget, not a certificate.</p></div>
+<h2>Campaign summary</h2>
+<div class="tiles"><div class="tile"><b>300</b><span>executions</span></div><div class="tile"><b>15.7</b><span>executions / s</span></div><div class="tile"><b>2</b><span>distinct findings</span></div><div class="tile"><b>7 → 7</b><span>raw → reproduced</span></div><div class="tile"><b>10</b><span>cost repeats / finding</span></div></div><table><tr><th>target build</th><th class=n>messages sent</th><th class=n>findings</th><th class=n>crash</th><th class=n>stopped answering</th><th class=n>with reproducer</th><th>result</th></tr><tr><td><code>pf_launch_sensor_bin</code></td><td class=n>300</td><td class=n>2</td><td class=n>1</td><td class=n>1</td><td class=n>2</td><td><span class="st"><i style="background:var(--crit)"></i>✕ findings</span></td></tr><caption>Every verdict was decided by executing the target (QEMU TCG, emulated). A zero row is a result too: it bounds what this budget of messages found, it does not prove the absence of defects.</caption></table>
+<h2>Coverage over time</h2>
+<div class="card">
+<p class="small">No coverage curve in this run.</p>
+<p class="small">Distinct control-flow edges of the instrumented driver reached, by number of executed inputs (edge runtime: <code>-fsanitize-coverage=trace-pc</code>). A flat tail means this budget stopped finding new paths.</p>
+<details><summary>table view</summary><table><tr><th class=n>execution</th><th class=n>edges</th></tr></table></details></div>
+<h2>Deadline budget, tick by tick</h2>
+<div class="card"><h3>Finding 1 (hang) — build as delivered</h3><svg viewBox="0 0 900 148" width="100%" role="img" aria-label="Finding 1 (hang) — build as delivered: per-tick deadline status for 1 lanes"><text x="64" y="12">whole run — each column covers 8 ms (worst tick shown)</text><text class="lbl" x="56" y="50.8" text-anchor="end">Lane A</text><rect x="64.0" y="34.0" width="822.0" height="24.0" fill="none" stroke="var(--grid)"/><rect x="64.00" y="49.6" width="278.38" height="8.4" fill="var(--good)"><title>0–1016 ms: on time</title></rect><rect x="342.38" y="34.0" width="15.34" height="24.0" fill="var(--crit)"><title>1016–1072 ms: failed</title></rect><rect x="357.73" y="49.6" width="528.27" height="8.4" fill="var(--good)"><title>1072–3000 ms: on time</title></rect><text x="64.0" y="74" text-anchor="start">0 ms</text><text x="201.0" y="74" text-anchor="middle">500 ms</text><text x="338.0" y="74" text-anchor="middle">1000 ms</text><text x="475.0" y="74" text-anchor="middle">1500 ms</text><text x="612.0" y="74" text-anchor="middle">2000 ms</text><text x="749.0" y="74" text-anchor="middle">2500 ms</text><text x="886.0" y="74" text-anchor="end">3000 ms</text><line x1="344.0" x2="344.0" y1="31" y2="61" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2"/><text class="lbl" x="344.0" y="27" text-anchor="middle">▼ message delivered</text><line x1="353.3" x2="353.3" y1="31" y2="61" stroke="var(--text)" stroke-width="1" stroke-dasharray="1 2"/><text x="64" y="94">zoom — one column per 1 ms tick, 40 ms before to 260 ms after the message · dotted line: driver restarted (+34 ms)</text><text class="lbl" x="56" y="116.8" text-anchor="end">Lane A</text><rect x="64.0" y="100.0" width="822.0" height="24.0" fill="none" stroke="var(--grid)"/><rect x="64.00" y="115.6" width="109.60" height="8.4" fill="var(--good)"><title>tick 982–1021: on time, latency 59–898 µs</title></rect><rect x="173.60" y="100.0" width="126.04" height="24.0" fill="var(--crit)"><title>tick 1022–1067: failed, latency 35–532 µs</title></rect><rect x="299.64" y="108.4" width="2.74" height="15.6" fill="var(--warn)"><title>tick 1068–1068: late, latency 2307–2307 µs</title></rect><rect x="302.38" y="115.6" width="583.62" height="8.4" fill="var(--good)"><title>tick 1069–1281: on time, latency 39–288 µs</title></rect><line x1="173.6" x2="173.6" y1="97" y2="127" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2"/><line x1="266.8" x2="266.8" y1="97" y2="127" stroke="var(--text)" stroke-width="1" stroke-dasharray="1 2"/><text x="64.0" y="140" text-anchor="middle">-40</text><text x="118.8" y="140" text-anchor="middle">-20</text><text x="173.6" y="140" text-anchor="middle">+0</text><text x="228.4" y="140" text-anchor="middle">+20</text><text x="283.2" y="140" text-anchor="middle">+40</text><text x="338.0" y="140" text-anchor="middle">+60</text><text x="392.8" y="140" text-anchor="middle">+80</text><text x="447.6" y="140" text-anchor="middle">+100</text><text x="502.4" y="140" text-anchor="middle">+120</text><text x="557.2" y="140" text-anchor="middle">+140</text><text x="612.0" y="140" text-anchor="middle">+160</text><text x="666.8" y="140" text-anchor="middle">+180</text><text x="721.6" y="140" text-anchor="middle">+200</text><text x="776.4" y="140" text-anchor="middle">+220</text><text x="831.2" y="140" text-anchor="middle">+240</text><text x="886.0" y="140" text-anchor="middle">+260</text></svg><p class="legend"><span><i style="background:var(--good)"></i>✓ on time (short bar)</span><span><i style="background:var(--warn)"></i>! late — replied after the 1 ms deadline (medium bar)</span><span><i style="background:var(--crit)"></i>✕ failed — no reply / error (full bar)</span></p><table><tr><th>lane</th><th>what it does</th><th>measured</th></tr><tr><td style='white-space:nowrap'><b>Lane A</b></td><td>1 kHz client of the driver under test</td><td>2953 on time · 1 late · 46 failed — broke at the message, recovered after 46.4 ms</td></tr></table><p class="small">One malformed message is delivered to the driver under test at the dashed line. The watchdog saw 3 heartbeats in a row fail (one every 10 ms, 20 ms to reply), declared the driver stuck 30.607 ms after the message, killed it and started it again; it was answering 49.257 ms after the message.</p></div><div class="card"><h3>Finding 2 (crash) — build as delivered</h3><svg viewBox="0 0 900 148" width="100%" role="img" aria-label="Finding 2 (crash) — build as delivered: per-tick deadline status for 1 lanes"><text x="64" y="12">whole run — each column covers 8 ms (worst tick shown)</text><text class="lbl" x="56" y="50.8" text-anchor="end">Lane A</text><rect x="64.0" y="34.0" width="822.0" height="24.0" fill="none" stroke="var(--grid)"/><rect x="64.00" y="49.6" width="278.38" height="8.4" fill="var(--good)"><title>0–1016 ms: on time</title></rect><rect x="342.38" y="34.0" width="4.38" height="24.0" fill="var(--crit)"><title>1016–1032 ms: failed</title></rect><rect x="346.77" y="49.6" width="414.29" height="8.4" fill="var(--good)"><title>1032–2544 ms: on time</title></rect><rect x="761.06" y="42.4" width="2.19" height="15.6" fill="var(--warn)"><title>2544–2552 ms: late</title></rect><rect x="763.25" y="49.6" width="122.75" height="8.4" fill="var(--good)"><title>2552–3000 ms: on time</title></rect><text x="64.0" y="74" text-anchor="start">0 ms</text><text x="201.0" y="74" text-anchor="middle">500 ms</text><text x="338.0" y="74" text-anchor="middle">1000 ms</text><text x="475.0" y="74" text-anchor="middle">1500 ms</text><text x="612.0" y="74" text-anchor="middle">2000 ms</text><text x="749.0" y="74" text-anchor="middle">2500 ms</text><text x="886.0" y="74" text-anchor="end">3000 ms</text><line x1="342.9" x2="342.9" y1="31" y2="61" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2"/><text class="lbl" x="342.9" y="27" text-anchor="middle">▼ message delivered</text><line x1="343.8" x2="343.8" y1="31" y2="61" stroke="var(--text)" stroke-width="1" stroke-dasharray="1 2"/><text x="64" y="94">zoom — one column per 1 ms tick, 40 ms before to 260 ms after the message · dotted line: driver restarted (+3 ms)</text><text class="lbl" x="56" y="116.8" text-anchor="end">Lane A</text><rect x="64.0" y="100.0" width="822.0" height="24.0" fill="none" stroke="var(--grid)"/><rect x="64.00" y="115.6" width="109.60" height="8.4" fill="var(--good)"><title>tick 978–1017: on time, latency 46–311 µs</title></rect><rect x="173.60" y="100.0" width="38.36" height="24.0" fill="var(--crit)"><title>tick 1018–1031: failed, latency 41–159 µs</title></rect><rect x="211.96" y="115.6" width="674.04" height="8.4" fill="var(--good)"><title>tick 1032–1277: on time, latency 40–445 µs</title></rect><line x1="173.6" x2="173.6" y1="97" y2="127" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 2"/><line x1="181.8" x2="181.8" y1="97" y2="127" stroke="var(--text)" stroke-width="1" stroke-dasharray="1 2"/><text x="64.0" y="140" text-anchor="middle">-40</text><text x="118.8" y="140" text-anchor="middle">-20</text><text x="173.6" y="140" text-anchor="middle">+0</text><text x="228.4" y="140" text-anchor="middle">+20</text><text x="283.2" y="140" text-anchor="middle">+40</text><text x="338.0" y="140" text-anchor="middle">+60</text><text x="392.8" y="140" text-anchor="middle">+80</text><text x="447.6" y="140" text-anchor="middle">+100</text><text x="502.4" y="140" text-anchor="middle">+120</text><text x="557.2" y="140" text-anchor="middle">+140</text><text x="612.0" y="140" text-anchor="middle">+160</text><text x="666.8" y="140" text-anchor="middle">+180</text><text x="721.6" y="140" text-anchor="middle">+200</text><text x="776.4" y="140" text-anchor="middle">+220</text><text x="831.2" y="140" text-anchor="middle">+240</text><text x="886.0" y="140" text-anchor="middle">+260</text></svg><p class="legend"><span><i style="background:var(--good)"></i>✓ on time (short bar)</span><span><i style="background:var(--warn)"></i>! late — replied after the 1 ms deadline (medium bar)</span><span><i style="background:var(--crit)"></i>✕ failed — no reply / error (full bar)</span></p><table><tr><th>lane</th><th>what it does</th><th>measured</th></tr><tr><td style='white-space:nowrap'><b>Lane A</b></td><td>1 kHz client of the driver under test</td><td>2985 on time · 1 late · 14 failed — broke at the message, recovered after 14.7 ms</td></tr></table><p class="small">One malformed message is delivered to the driver under test at the dashed line. The driver process exited and the supervisor started it again; it was answering 16.934 ms after the message.</p></div><p class="small">QEMU TCG, emulated. Each lane is a 1 kHz SCHED_FIFO loop on the guest; every bar is a tick as the guest recorded it (logged in memory, written after the loop). Late ticks that appear in both lanes and in quiet runs are emulator noise, shown as measured.</p>
+<h2>Findings (2)</h2>
+<div class="card" id="finding-1"><h3>Finding 1 — <span class="st"><i style="background:var(--crit)"></i>✕ driver stopped answering (hang)</span></h3><p class="sub">target <code>pf_launch_sensor_bin</code> · message <code>unknown</code> · devctl <code>0x80500551</code> · coverage-guided finding (truncated 80-&gt;16 bytes)  (+1 more inputs, same site)</p><p><b>Source line:</b> not attributed — the process stays alive, so there is no core to read a backtrace from.</p><p><b>Minimised message:</b> 80 → 16 bytes <code>43530100000000000102000000000000</code></p><p><b>Replay:</b> on the target hang, hang, hang · same message on the clean twin –</p><p><b>Reproducer:</b> <code>reproducers/repro_1.c</code> — one message, one file, builds with <code>qcc</code>, runs without this tool.</p><details><summary>show repro_1.c</summary><pre>/*
+ * Pathfuzz reproducer: pf_launch_sensor_bin coverage-guided finding (truncated 80-&gt;16 bytes)
+ * format: unknown   mutation: coverage-guided finding (truncated 80-&gt;16 bytes)
+ * Sends exactly ONE devctl message (16 bytes) to the given path, then one valid
+ * request from a fresh connection to see whether the driver still answers.
+ * build: qcc -Vgcc_ntox86_64 -o repro repro.c      run: ./repro [path]   (default /dev/sensor)
+ * exit:  0 reply EOK, 10 error reply, 20 timeout or never answered, 30 server gone,
+ *        40 open failed; 50 the request was answered but the valid request after
+ *        it was NOT answered; 51 the valid request after it failed
+ * Every request is made by a child process: on QNX a client whose request was
+ * received and not answered stays blocked whatever its timeout says, and this
+ * program must still be able to report that and exit.
+ */
+#include &lt;errno.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;stdint.h&gt;
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+#include &lt;time.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;devctl.h&gt;
+#include &lt;sys/mman.h&gt;
+#include &lt;sys/neutrino.h&gt;
+#include &lt;sys/wait.h&gt;
+
+struct step { char kind; int slot; unsigned dcmd, off, nbytes; const unsigned char *data;
+              unsigned len; const char *path; };
+static const unsigned char d0[] = { 0x43, 0x53, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+static const struct step steps[] = {
+    { &#x27;D&#x27;, 0, 0x80500551u, 0u, 0u, d0, 16u, &quot;&quot; },
+};
+#define NSTEPS (sizeof(steps) / sizeof(steps[0]))
+#define PAYLOAD_BYTES 16u
+#define PROBE_KIND &#x27;D&#x27;
+#define PROBE_DCMD 0x80500551u
+#define PROBE_READ 0u
+static const unsigned char probe[] = { 0x43, 0x53, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+#define PROBE_LEN 80u
+#define TIMEOUT_NS 500000000ull
+#define SLOTS 4
+
+struct shared { volatile int state, rc, open_errno; volatile uint64_t t0; };
+static struct shared *sh;
+
+static uint64_t now_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &amp;ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + ts.tv_nsec;
+}
+
+static void arm(void) {
+    uint64_t t = TIMEOUT_NS;
+    TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &amp;t, NULL);
+}
+
+static int request(int fd, char kind, unsigned dcmd, unsigned off, unsigned nbytes,
+                   const unsigned char *data, unsigned len) {
+    static unsigned char buf[65536];
+    if (len &gt; sizeof(buf)) len = sizeof(buf);
+    if (nbytes &gt; sizeof(buf)) nbytes = sizeof(buf);
+    memcpy(buf, data, len);
+    if (kind == &#x27;D&#x27;) { arm(); return devctl(fd, (int)dcmd, buf, len, NULL); }
+    arm();
+    lseek(fd, off, SEEK_SET);
+    arm();
+    if (kind == &#x27;W&#x27;) return write(fd, buf, len) &lt; 0 ? errno : EOK;
+    return read(fd, buf, nbytes) &lt; 0 ? errno : EOK;
+}
+
+/* child: the recorded requests, in order; the result is that of the last one */
+static void run_steps(const char *path) {
+    int fd[SLOTS], rc = EOK;
+    for (int i = 0; i &lt; SLOTS; i++) fd[i] = -1;
+    for (unsigned i = 0; i &lt; NSTEPS; i++) {
+        const struct step *s = &amp;steps[i];
+        int k = s-&gt;slot &gt;= 0 &amp;&amp; s-&gt;slot &lt; SLOTS ? s-&gt;slot : 0;
+        if (s-&gt;kind == &#x27;C&#x27;) { if (fd[k] &gt;= 0) { arm(); close(fd[k]); fd[k] = -1; } continue; }
+        if (fd[k] &lt; 0 || s-&gt;kind == &#x27;O&#x27;) {
+            if (fd[k] &gt;= 0) { arm(); close(fd[k]); }
+            arm();
+            fd[k] = open(path, O_RDWR);
+            if (fd[k] &lt; 0) { sh-&gt;open_errno = errno; sh-&gt;state = 1; _exit(0); }
+            if (s-&gt;kind == &#x27;O&#x27;) continue;
+        }
+        if (i == NSTEPS - 1) { sh-&gt;t0 = now_ns(); sh-&gt;state = 2; }
+        rc = request(fd[k], s-&gt;kind, s-&gt;dcmd, s-&gt;off, s-&gt;nbytes, s-&gt;data, s-&gt;len);
+    }
+    sh-&gt;rc = rc;
+    sh-&gt;state = 3;
+    _exit(0);            /* no close(): a close on a stuck driver would block as well */
+}
+
+/* child: one valid request on a fresh connection */
+static void run_probe(const char *path) {
+    arm();
+    int fd = open(path, O_RDWR);
+    if (fd &lt; 0) { sh-&gt;open_errno = errno; sh-&gt;state = 1; _exit(0); }
+    sh-&gt;state = 2;
+    sh-&gt;rc = request(fd, PROBE_KIND, PROBE_DCMD, 0, PROBE_READ, probe, PROBE_LEN);
+    sh-&gt;state = 3;
+    _exit(0);
+}
+
+/* parent: wait for the child, but never longer than `budget_ns` */
+static void bounded(void (*fn)(const char *), const char *path, uint64_t budget_ns) {
+    memset(sh, 0, sizeof(*sh));
+    pid_t child = fork();
+    if (child == 0) fn(path);
+    uint64_t until = now_ns() + budget_ns;
+    while (sh-&gt;state != 1 &amp;&amp; sh-&gt;state != 3 &amp;&amp; now_ns() &lt; until) {
+        struct timespec ts = { 0, 5000000L };
+        nanosleep(&amp;ts, NULL);
+    }
+    if (child &gt; 0) { kill(child, SIGKILL); waitpid(child, NULL, WNOHANG); }
+}
+
+static int gone(int rc) {
+    return rc == ESRCH || rc == EBADF || rc == ENOTCONN || rc == EINTR || rc == EFAULT;
+}
+
+int main(int argc, char **argv) {
+    const char *path = argc &gt; 1 ? argv[1] : &quot;/dev/sensor&quot;;
+    sh = mmap(NULL, sizeof(*sh), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+    if (sh == MAP_FAILED) { perror(&quot;mmap&quot;); return 2; }
+
+    bounded(run_steps, path, NSTEPS * (2 * TIMEOUT_NS + 100000000ull) + 150000000ull);
+    int state = sh-&gt;state, rc = sh-&gt;rc, oerr = sh-&gt;open_errno;
+    uint64_t t0 = sh-&gt;t0 ? sh-&gt;t0 : now_ns();
+    const char *r; int code;
+    if (state == 1)      { r = &quot;open_failed&quot;; code = 40; rc = oerr; }
+    else if (state != 3) { r = &quot;timeout&quot;; code = 20; rc = ETIMEDOUT; }
+    else if (rc == EOK)  { r = &quot;ok&quot;; code = 0; }
+    else if (rc == ETIMEDOUT) { r = &quot;timeout&quot;; code = 20; }
+    else if (gone(rc))   { r = &quot;server_gone&quot;; code = 30; }
+    else                 { r = &quot;error_reply&quot;; code = 10; }
+    int blocked = state != 1 &amp;&amp; state != 3;
+
+    const char *after = &quot;not_checked&quot;;
+    if (PROBE_KIND &amp;&amp; code != 40) {
+        struct timespec ts = { 0, 300000000L };      /* let a deferred fault show */
+        nanosleep(&amp;ts, NULL);
+        bounded(run_probe, path, 2 * TIMEOUT_NS + 200000000ull);
+        if (sh-&gt;state == 1) after = &quot;gone&quot;;
+        else if (sh-&gt;state != 3 || sh-&gt;rc == ETIMEDOUT) after = &quot;not_answered&quot;;
+        else if (sh-&gt;rc == EOK) after = &quot;answered&quot;;
+        else if (gone(sh-&gt;rc)) after = &quot;gone&quot;;
+        else after = &quot;error_reply&quot;;
+    }
+    printf(&quot;{\&quot;result\&quot;:\&quot;%s\&quot;,\&quot;errno\&quot;:%d,\&quot;bytes\&quot;:%u,\&quot;t0_ns\&quot;:%llu,\&quot;blocked\&quot;:%s,&quot;
+           &quot;\&quot;after\&quot;:\&quot;%s\&quot;}\n&quot;, r, rc, PAYLOAD_BYTES, (unsigned long long)t0,
+           blocked ? &quot;true&quot; : &quot;false&quot;, after);
+    fprintf(stderr, &quot;request: %s (errno %d)%s\nvalid request afterwards: %s\n&quot;, r, rc,
+            blocked ? &quot;, never answered&quot; : &quot;&quot;, after);
+    if (code == 0 || code == 10) {
+        if (!strcmp(after, &quot;not_answered&quot;)) return 50;
+        if (!strcmp(after, &quot;gone&quot;) || !strcmp(after, &quot;error_reply&quot;)) return 51;
+    }
+    return code;
+}
+</pre></details></div>
+<div class="card" id="finding-2"><h3>Finding 2 — <span class="st"><i style="background:var(--crit)"></i>✕ driver process exited (crash)</span></h3><p class="sub">target <code>pf_launch_sensor_bin</code> · message <code>unknown</code> · devctl <code>0x80500551</code> · coverage-guided finding (truncated 80-&gt;16 bytes)  (+4 more inputs, same site)</p><p><b>Minimised message:</b> 80 → 16 bytes <code>43530100000000000410000000000000</code></p><p><b>Replay:</b> on the target crash, crash, crash · same message on the clean twin –</p><p><b>Reproducer:</b> <code>reproducers/repro_2.c</code> — one message, one file, builds with <code>qcc</code>, runs without this tool.</p><details><summary>show repro_2.c</summary><pre>/*
+ * Pathfuzz reproducer: pf_launch_sensor_bin coverage-guided finding (truncated 80-&gt;16 bytes)
+ * format: unknown   mutation: coverage-guided finding (truncated 80-&gt;16 bytes)
+ * Sends exactly ONE devctl message (16 bytes) to the given path, then one valid
+ * request from a fresh connection to see whether the driver still answers.
+ * build: qcc -Vgcc_ntox86_64 -o repro repro.c      run: ./repro [path]   (default /dev/sensor)
+ * exit:  0 reply EOK, 10 error reply, 20 timeout or never answered, 30 server gone,
+ *        40 open failed; 50 the request was answered but the valid request after
+ *        it was NOT answered; 51 the valid request after it failed
+ * Every request is made by a child process: on QNX a client whose request was
+ * received and not answered stays blocked whatever its timeout says, and this
+ * program must still be able to report that and exit.
+ */
+#include &lt;errno.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;stdint.h&gt;
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+#include &lt;time.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;devctl.h&gt;
+#include &lt;sys/mman.h&gt;
+#include &lt;sys/neutrino.h&gt;
+#include &lt;sys/wait.h&gt;
+
+struct step { char kind; int slot; unsigned dcmd, off, nbytes; const unsigned char *data;
+              unsigned len; const char *path; };
+static const unsigned char d0[] = { 0x43, 0x53, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+static const struct step steps[] = {
+    { &#x27;D&#x27;, 0, 0x80500551u, 0u, 0u, d0, 16u, &quot;&quot; },
+};
+#define NSTEPS (sizeof(steps) / sizeof(steps[0]))
+#define PAYLOAD_BYTES 16u
+#define PROBE_KIND &#x27;D&#x27;
+#define PROBE_DCMD 0x80500551u
+#define PROBE_READ 0u
+static const unsigned char probe[] = { 0x43, 0x53, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+#define PROBE_LEN 80u
+#define TIMEOUT_NS 500000000ull
+#define SLOTS 4
+
+struct shared { volatile int state, rc, open_errno; volatile uint64_t t0; };
+static struct shared *sh;
+
+static uint64_t now_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &amp;ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + ts.tv_nsec;
+}
+
+static void arm(void) {
+    uint64_t t = TIMEOUT_NS;
+    TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &amp;t, NULL);
+}
+
+static int request(int fd, char kind, unsigned dcmd, unsigned off, unsigned nbytes,
+                   const unsigned char *data, unsigned len) {
+    static unsigned char buf[65536];
+    if (len &gt; sizeof(buf)) len = sizeof(buf);
+    if (nbytes &gt; sizeof(buf)) nbytes = sizeof(buf);
+    memcpy(buf, data, len);
+    if (kind == &#x27;D&#x27;) { arm(); return devctl(fd, (int)dcmd, buf, len, NULL); }
+    arm();
+    lseek(fd, off, SEEK_SET);
+    arm();
+    if (kind == &#x27;W&#x27;) return write(fd, buf, len) &lt; 0 ? errno : EOK;
+    return read(fd, buf, nbytes) &lt; 0 ? errno : EOK;
+}
+
+/* child: the recorded requests, in order; the result is that of the last one */
+static void run_steps(const char *path) {
+    int fd[SLOTS], rc = EOK;
+    for (int i = 0; i &lt; SLOTS; i++) fd[i] = -1;
+    for (unsigned i = 0; i &lt; NSTEPS; i++) {
+        const struct step *s = &amp;steps[i];
+        int k = s-&gt;slot &gt;= 0 &amp;&amp; s-&gt;slot &lt; SLOTS ? s-&gt;slot : 0;
+        if (s-&gt;kind == &#x27;C&#x27;) { if (fd[k] &gt;= 0) { arm(); close(fd[k]); fd[k] = -1; } continue; }
+        if (fd[k] &lt; 0 || s-&gt;kind == &#x27;O&#x27;) {
+            if (fd[k] &gt;= 0) { arm(); close(fd[k]); }
+            arm();
+            fd[k] = open(path, O_RDWR);
+            if (fd[k] &lt; 0) { sh-&gt;open_errno = errno; sh-&gt;state = 1; _exit(0); }
+            if (s-&gt;kind == &#x27;O&#x27;) continue;
+        }
+        if (i == NSTEPS - 1) { sh-&gt;t0 = now_ns(); sh-&gt;state = 2; }
+        rc = request(fd[k], s-&gt;kind, s-&gt;dcmd, s-&gt;off, s-&gt;nbytes, s-&gt;data, s-&gt;len);
+    }
+    sh-&gt;rc = rc;
+    sh-&gt;state = 3;
+    _exit(0);            /* no close(): a close on a stuck driver would block as well */
+}
+
+/* child: one valid request on a fresh connection */
+static void run_probe(const char *path) {
+    arm();
+    int fd = open(path, O_RDWR);
+    if (fd &lt; 0) { sh-&gt;open_errno = errno; sh-&gt;state = 1; _exit(0); }
+    sh-&gt;state = 2;
+    sh-&gt;rc = request(fd, PROBE_KIND, PROBE_DCMD, 0, PROBE_READ, probe, PROBE_LEN);
+    sh-&gt;state = 3;
+    _exit(0);
+}
+
+/* parent: wait for the child, but never longer than `budget_ns` */
+static void bounded(void (*fn)(const char *), const char *path, uint64_t budget_ns) {
+    memset(sh, 0, sizeof(*sh));
+    pid_t child = fork();
+    if (child == 0) fn(path);
+    uint64_t until = now_ns() + budget_ns;
+    while (sh-&gt;state != 1 &amp;&amp; sh-&gt;state != 3 &amp;&amp; now_ns() &lt; until) {
+        struct timespec ts = { 0, 5000000L };
+        nanosleep(&amp;ts, NULL);
+    }
+    if (child &gt; 0) { kill(child, SIGKILL); waitpid(child, NULL, WNOHANG); }
+}
+
+static int gone(int rc) {
+    return rc == ESRCH || rc == EBADF || rc == ENOTCONN || rc == EINTR || rc == EFAULT;
+}
+
+int main(int argc, char **argv) {
+    const char *path = argc &gt; 1 ? argv[1] : &quot;/dev/sensor&quot;;
+    sh = mmap(NULL, sizeof(*sh), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+    if (sh == MAP_FAILED) { perror(&quot;mmap&quot;); return 2; }
+
+    bounded(run_steps, path, NSTEPS * (2 * TIMEOUT_NS + 100000000ull) + 150000000ull);
+    int state = sh-&gt;state, rc = sh-&gt;rc, oerr = sh-&gt;open_errno;
+    uint64_t t0 = sh-&gt;t0 ? sh-&gt;t0 : now_ns();
+    const char *r; int code;
+    if (state == 1)      { r = &quot;open_failed&quot;; code = 40; rc = oerr; }
+    else if (state != 3) { r = &quot;timeout&quot;; code = 20; rc = ETIMEDOUT; }
+    else if (rc == EOK)  { r = &quot;ok&quot;; code = 0; }
+    else if (rc == ETIMEDOUT) { r = &quot;timeout&quot;; code = 20; }
+    else if (gone(rc))   { r = &quot;server_gone&quot;; code = 30; }
+    else                 { r = &quot;error_reply&quot;; code = 10; }
+    int blocked = state != 1 &amp;&amp; state != 3;
+
+    const char *after = &quot;not_checked&quot;;
+    if (PROBE_KIND &amp;&amp; code != 40) {
+        struct timespec ts = { 0, 300000000L };      /* let a deferred fault show */
+        nanosleep(&amp;ts, NULL);
+        bounded(run_probe, path, 2 * TIMEOUT_NS + 200000000ull);
+        if (sh-&gt;state == 1) after = &quot;gone&quot;;
+        else if (sh-&gt;state != 3 || sh-&gt;rc == ETIMEDOUT) after = &quot;not_answered&quot;;
+        else if (sh-&gt;rc == EOK) after = &quot;answered&quot;;
+        else if (gone(sh-&gt;rc)) after = &quot;gone&quot;;
+        else after = &quot;error_reply&quot;;
+    }
+    printf(&quot;{\&quot;result\&quot;:\&quot;%s\&quot;,\&quot;errno\&quot;:%d,\&quot;bytes\&quot;:%u,\&quot;t0_ns\&quot;:%llu,\&quot;blocked\&quot;:%s,&quot;
+           &quot;\&quot;after\&quot;:\&quot;%s\&quot;}\n&quot;, r, rc, PAYLOAD_BYTES, (unsigned long long)t0,
+           blocked ? &quot;true&quot; : &quot;false&quot;, after);
+    fprintf(stderr, &quot;request: %s (errno %d)%s\nvalid request afterwards: %s\n&quot;, r, rc,
+            blocked ? &quot;, never answered&quot; : &quot;&quot;, after);
+    if (code == 0 || code == 10) {
+        if (!strcmp(after, &quot;not_answered&quot;)) return 50;
+        if (!strcmp(after, &quot;gone&quot;) || !strcmp(after, &quot;error_reply&quot;)) return 51;
+    }
+    return code;
+}
+</pre></details></div>
+<h2>Bystander cost of one message</h2>
+<table><tr><th>one message</th><th class=n>runs</th><th class=n>missed deadlines, median</th><th class=n>range</th><th class=n>quiet baseline, median</th><th class=n>range</th><th class=n>excess (median)</th><th class=n>longest block, µs</th><th class=n>outage, ms</th><th class=n>ticks the client woke late, median (range)</th><th>budget</th></tr><tr><td><a href="#finding-1">Finding 1</a> (hang)</td><td class=n>10</td><td class=n>45</td><td class=n>41–56</td><td class=n>0</td><td class=n>0–1</td><td class=n>45</td><td class=n>758–7687</td><td class=n>41.266–56.079</td><td class=n>1428.5 (1067–1909)</td><td><span class="st"><i style="background:var(--crit)"></i>✕ over budget (5)</span></td></tr><tr><td><a href="#finding-2">Finding 2</a> (crash)</td><td class=n>10</td><td class=n>15</td><td class=n>11–23</td><td class=n>1</td><td class=n>0–2</td><td class=n>14</td><td class=n>637–2380</td><td class=n>12.557–21.669</td><td class=n>1452.5 (1065–1902)</td><td><span class="st"><i style="background:var(--crit)"></i>✕ over budget (5)</span></td></tr><tr><td>Finding 1 (hang), no watchdog <span class="small">(reference)</span></td><td class=n>10</td><td class=n>1976</td><td class=n>1970–1983</td><td class=n>1</td><td class=n>0–2</td><td class=n>1975</td><td class=n>1271–2377</td><td class=n>1968.567–1980.604</td><td class=n>1337.5 (1145–1859)</td><td><span class="st"><i style="background:var(--crit)"></i>✕ over budget (5)</span></td></tr><caption>QEMU TCG, emulated. A healthy 1 kHz SCHED_FIFO client shares the system and sends one valid request per 1 ms period to the same driver; a missed deadline is a request that failed or took longer than 1 ms from issue to reply. The quiet baseline is the same run with no message delivered — under emulation it is not zero, so the excess over the baseline is the cost charged to the message. Absolute milliseconds will differ on hardware. Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on 1065 to 2010 of 3000 ticks per run (36-67 % of the ticks; median of the row medians 1562.5). A missed deadline is a request that failed or took longer than 1 ms from issue to reply. A period in which the client&#x27;s own loop woke more than 1 ms after its slot is counted separately (late_wakeups) and is not counted as missed: the slot was already over before a request was issued, and the driver had no part in that. The threshold is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule.</caption></table>
+<h2>Recovery after the finding</h2><table><tr><th>one message</th><th>why the driver was restarted</th><th class=n>runs restarted</th><th class=n>message → declared stuck, ms</th><th class=n>driver gone → answering, ms</th><th class=n>message → answering, ms</th><th class=n>bystander outage, ms</th><th class=n>runs still out at the end</th></tr><tr><td><a href="#finding-1">Finding 1</a> (hang)</td><td>killed by the watchdog after missed heartbeats</td><td class=n>10/10</td><td class=n>30.096 (26.175–36.581)</td><td class=n>17.278 (14.839–20.362)</td><td class=n>47.678 (42.01–56.957)</td><td class=n>46.54 (41.266–56.079)</td><td class=n>0</td></tr><tr><td>Finding 1, no watchdog <span class="small">(reference)</span></td><td>restart-on-exit loop only</td><td class=n>–</td><td class=n>–</td><td class=n>–</td><td class=n>–</td><td class=n>1974.286 (1968.567–1980.604)</td><td class=n>10</td></tr><tr><td><a href="#finding-2">Finding 2</a> (crash)</td><td>the process exited</td><td class=n>10/10</td><td class=n>–</td><td class=n>15.066 (12.515–22.868)</td><td class=n>16.087 (14.084–24.39)</td><td class=n>14.704 (12.557–21.669)</td><td class=n>0</td></tr><caption>QEMU TCG, emulated. Median (range) over the repeated runs. The supervisor is the harness watchdog: a valid probe every 10 ms, 20 ms to reply, kill and restart after 3 failures in a row. The first three time columns come from the watchdog's event log; the bystander outage is what the 1 kHz client saw (first failed request to the next answered one). Times depend on the watchdog settings and on the emulator. Finding 1: the failed heartbeats were answered with an error (errno 2, 9, 25).</caption></table>
+<h2>Limits</h2><ul><li>All timing was measured in an emulator (QEMU TCG, no hardware acceleration). Absolute milliseconds will differ on hardware; the contrast with the quiet baseline is the result.</li><li>A message budget is a sample, not a proof: an ACCEPT bounds what the executed inputs found and does not show the absence of defects.</li><li>The verdict uses medians over the repeated runs; the full range is recorded next to every median so an outlier run is visible.</li><li>Findings are execution verdicts (the driver process exited, or stopped answering a valid probe). No sanitizer report is used; a driver that stops answering has no core, so it gets no source line.</li><li>The bystander sends the target&#x27;s own valid probe message at 1 kHz; lane B is the same loop against an independent healthy driver instance, not an arbitrary workload.</li><li>A guard is derived from the header and the finding and is proved only by replaying the listed reproducers on a driver that can be rebuilt from source. It is not a proof for all inputs.</li><li>The supervisor is the harness&#x27;s own watchdog (pf_watchdog), a test fixture standing in for a system health monitor. It restarts a driver that exited, and it sends the valid probe every 10 ms: after 3 replies in a row that fail or take longer than 20 ms it kills the driver and starts it again. The recovery times therefore depend on these settings. PLMS was not used: its heartbeat has to be sent by the supervised process itself.</li><li>In these runs the driver received a request and did not answer it. On QNX the sender of such a request stays blocked until the server replies; its own timeout does not release it. The 1 kHz meter therefore runs its loop in a child process and counts every period from the blocked request until requests are answered again (or to the end of the run) as a missed deadline. Runs recorded before 27 Nov 2026 used a meter without this rule; none of them contains a blocked request.</li><li>The quiet baseline moves by a few missed deadlines from one set of runs to the next under emulation. A budget smaller than that noise cannot be resolved by this setup; the recorded ranges show how large it was in this run.</li><li>The system core dumper is stopped for the campaign and the bystander measurements. With it running, a faulting driver takes longer to exit because the core is written first (tens of milliseconds on this guest), which lengthens that outage.</li><li>One architecture (x86_64) and one guest image were tested.</li></ul>
+<p class="small">Generated by Pathfuzz. Self-contained file: nothing is loaded from the network.</p></main></body></html>

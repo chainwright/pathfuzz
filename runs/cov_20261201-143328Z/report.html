@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pathfuzz report — sensor_bin</title>
+<style>
+:root{color-scheme:light;--surface:#fcfcfb;--panel:#ffffff;--text:#0b0b0b;
+--text2:#52514e;--muted:#6f6e69;--grid:#e1e0d9;--axis:#c3c2b7;
+--border:rgba(11,11,11,.10);--series1:#2a78d6;--good:#0ca30c;--warn:#fab219;
+--crit:#d03b3b;--idle:#c3c2b7;--code:#f4f3ef}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--surface:#1a1a19;
+--panel:#222220;--text:#f0efec;--text2:#c3c2b7;--muted:#9a998f;--grid:#2c2c2a;
+--axis:#383835;--border:rgba(255,255,255,.10);--series1:#3987e5;--idle:#55544f;
+--code:#262624}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--text);
+font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:36px 0 10px}
+h3{font-size:15px;margin:0 0 8px}
+p{margin:6px 0}.sub{color:var(--text2)}.small{font-size:13px;color:var(--muted)}
+.chip{display:inline-block;border:1px solid var(--border);border-radius:999px;
+padding:1px 10px;font-size:12px;color:var(--text2);margin-right:6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+gap:10px;margin:16px 0}
+.tile{background:var(--panel);border:1px solid var(--border);border-radius:8px;
+padding:10px 12px}.tile b{display:block;font-size:22px;font-weight:600}
+.tile span{font-size:12px;color:var(--text2)}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:8px;
+padding:14px 16px;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--grid);
+vertical-align:top}
+th{color:var(--text2);font-weight:600}td.n,th.n{text-align:right;
+font-variant-numeric:tabular-nums}
+caption{caption-side:bottom;text-align:left;font-size:12px;color:var(--muted);
+padding-top:6px}
+code,pre{font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border-radius:6px;padding:10px 12px;overflow-x:auto;
+margin:8px 0}
+pre .hit{background:rgba(208,59,59,.16);display:inline-block;min-width:100%}
+details summary{cursor:pointer;color:var(--text2);font-size:13px}
+.st{font-weight:600;white-space:nowrap}
+.st i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.verdict{border-radius:8px;padding:12px 16px;margin:16px 0;
+border:1px solid var(--border);background:var(--panel)}
+.verdict b{font-size:20px}
+svg text{fill:var(--text2);font:11px -apple-system,BlinkMacSystemFont,sans-serif}
+svg .lbl{fill:var(--text);font-weight:600}
+.legend{font-size:12px;color:var(--text2);margin:6px 0}
+.legend span{margin-right:14px;white-space:nowrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;
+margin-right:4px;vertical-align:-1px}
+</style></head><body><main>
+<h1>Pathfuzz report</h1>
+<p class="sub">Robustness testing of a QNX 8.0 resource manager by message path — target <code>sensor_bin</code>, run 20261201-143328Z.</p>
+<p><span class="chip">QEMU TCG, emulated</span><span class="chip">mutation without coverage feedback (target not instrumented)</span></p>
+<h2>Campaign summary</h2>
+<div class="tiles"><div class="tile"><b>300</b><span>executions</span></div><div class="tile"><b>15.7</b><span>executions / s</span></div><div class="tile"><b>2</b><span>distinct findings</span></div><div class="tile"><b>7 → 7</b><span>raw → reproduced</span></div><div class="tile"><b>10</b><span>cost repeats / finding</span></div></div><table><tr><th>target build</th><th class=n>messages sent</th><th class=n>findings</th><th class=n>crash</th><th class=n>stopped answering</th><th class=n>with reproducer</th><th>result</th></tr><tr><td><code>pf_launch_sensor_bin</code></td><td class=n>300</td><td class=n>2</td><td class=n>1</td><td class=n>1</td><td class=n>2</td><td><span class="st"><i style="background:var(--crit)"></i>✕ findings</span></td></tr><caption>Every verdict was decided by executing the target (QEMU TCG, emulated). A zero row is a result too: it bounds what this budget of messages found, it does not prove the absence of defects.</caption></table>
+<h2>Coverage over time</h2>
+<div class="card">
+<p class="small">No coverage curve in this run.</p>
+<p class="small">Distinct control-flow edges of the instrumented driver reached, by number of executed inputs (edge runtime: <code>-fsanitize-coverage=trace-pc</code>). A flat tail means this budget stopped finding new paths.</p>
+<details><summary>table view</summary><table><tr><th class=n>execution</th><th class=n>edges</th></tr></table></details></div>
+<h2>Findings (2)</h2>
+<div class="card" id="finding-1"><h3>Finding 1 — <span class="st"><i style="background:var(--crit)"></i>✕ driver stopped answering (hang)</span></h3><p class="sub">target <code>pf_launch_sensor_bin</code> · message <code>unknown</code> · devctl <code>0x80500551</code> · coverage-guided finding (truncated 80-&gt;16 bytes)  (+1 more inputs, same site)</p><p><b>Source line:</b> not attributed — the process stays alive, so there is no core to read a backtrace from.</p><p><b>Minimised message:</b> 80 → 16 bytes <code>43530100000000000102000000000000</code></p><p><b>Replay:</b> on the target hang, hang, hang · same message on the clean twin –</p><p><b>Reproducer:</b> <code>runs/cov_20261201-143328Z/repro_1.c</code> — one message, one file, builds with <code>qcc</code>, runs without this tool.</p><details><summary>show repro_1.c</summary><pre>/*
+ * Pathfuzz reproducer: pf_launch_sensor_bin coverage-guided finding (truncated 80-&gt;16 bytes)
+ * format: unknown   mutation: coverage-guided finding (truncated 80-&gt;16 bytes)
+ * Sends exactly ONE devctl message (16 bytes) to the given path, then one valid
+ * request from a fresh connection to see whether the driver still answers.
+ * build: qcc -Vgcc_ntox86_64 -o repro repro.c      run: ./repro [path]   (default /dev/sensor)
+ * exit:  0 reply EOK, 10 error reply, 20 timeout or never answered, 30 server gone,
+ *        40 open failed; 50 the request was answered but the valid request after
+ *        it was NOT answered; 51 the valid request after it failed
+ * Every request is made by a child process: on QNX a client whose request was
+ * received and not answered stays blocked whatever its timeout says, and this
+ * program must still be able to report that and exit.
+ */
+#include &lt;errno.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;stdint.h&gt;
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+#include &lt;time.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;devctl.h&gt;
+#include &lt;sys/mman.h&gt;
+#include &lt;sys/neutrino.h&gt;
+#include &lt;sys/wait.h&gt;
+
+struct step { char kind; int slot; unsigned dcmd, off, nbytes; const unsigned char *data;
+              unsigned len; const char *path; };
+static const unsigned char d0[] = { 0x43, 0x53, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+static const struct step steps[] = {
+    { &#x27;D&#x27;, 0, 0x80500551u, 0u, 0u, d0, 16u, &quot;&quot; },
+};
+#define NSTEPS (sizeof(steps) / sizeof(steps[0]))
+#define PAYLOAD_BYTES 16u
+#define PROBE_KIND &#x27;D&#x27;
+#define PROBE_DCMD 0x80500551u
+#define PROBE_READ 0u
+static const unsigned char probe[] = { 0x43, 0x53, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+#define PROBE_LEN 80u
+#define TIMEOUT_NS 500000000ull
+#define SLOTS 4
+
+struct shared { volatile int state, rc, open_errno; volatile uint64_t t0; };
+static struct shared *sh;
+
+static uint64_t now_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &amp;ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + ts.tv_nsec;
+}
+
+static void arm(void) {
+    uint64_t t = TIMEOUT_NS;
+    TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &amp;t, NULL);
+}
+
+static int request(int fd, char kind, unsigned dcmd, unsigned off, unsigned nbytes,
+                   const unsigned char *data, unsigned len) {
+    static unsigned char buf[65536];
+    if (len &gt; sizeof(buf)) len = sizeof(buf);
+    if (nbytes &gt; sizeof(buf)) nbytes = sizeof(buf);
+    memcpy(buf, data, len);
+    if (kind == &#x27;D&#x27;) { arm(); return devctl(fd, (int)dcmd, buf, len, NULL); }
+    arm();
+    lseek(fd, off, SEEK_SET);
+    arm();
+    if (kind == &#x27;W&#x27;) return write(fd, buf, len) &lt; 0 ? errno : EOK;
+    return read(fd, buf, nbytes) &lt; 0 ? errno : EOK;
+}
+
+/* child: the recorded requests, in order; the result is that of the last one */
+static void run_steps(const char *path) {
+    int fd[SLOTS], rc = EOK;
+    for (int i = 0; i &lt; SLOTS; i++) fd[i] = -1;
+    for (unsigned i = 0; i &lt; NSTEPS; i++) {
+        const struct step *s = &amp;steps[i];
+        int k = s-&gt;slot &gt;= 0 &amp;&amp; s-&gt;slot &lt; SLOTS ? s-&gt;slot : 0;
+        if (s-&gt;kind == &#x27;C&#x27;) { if (fd[k] &gt;= 0) { arm(); close(fd[k]); fd[k] = -1; } continue; }
+        if (fd[k] &lt; 0 || s-&gt;kind == &#x27;O&#x27;) {
+            if (fd[k] &gt;= 0) { arm(); close(fd[k]); }
+            arm();
+            fd[k] = open(path, O_RDWR);
+            if (fd[k] &lt; 0) { sh-&gt;open_errno = errno; sh-&gt;state = 1; _exit(0); }
+            if (s-&gt;kind == &#x27;O&#x27;) continue;
+        }
+        if (i == NSTEPS - 1) { sh-&gt;t0 = now_ns(); sh-&gt;state = 2; }
+        rc = request(fd[k], s-&gt;kind, s-&gt;dcmd, s-&gt;off, s-&gt;nbytes, s-&gt;data, s-&gt;len);
+    }
+    sh-&gt;rc = rc;
+    sh-&gt;state = 3;
+    _exit(0);            /* no close(): a close on a stuck driver would block as well */
+}
+
+/* child: one valid request on a fresh connection */
+static void run_probe(const char *path) {
+    arm();
+    int fd = open(path, O_RDWR);
+    if (fd &lt; 0) { sh-&gt;open_errno = errno; sh-&gt;state = 1; _exit(0); }
+    sh-&gt;state = 2;
+    sh-&gt;rc = request(fd, PROBE_KIND, PROBE_DCMD, 0, PROBE_READ, probe, PROBE_LEN);
+    sh-&gt;state = 3;
+    _exit(0);
+}
+
+/* parent: wait for the child, but never longer than `budget_ns` */
+static void bounded(void (*fn)(const char *), const char *path, uint64_t budget_ns) {
+    memset(sh, 0, sizeof(*sh));
+    pid_t child = fork();
+    if (child == 0) fn(path);
+    uint64_t until = now_ns() + budget_ns;
+    while (sh-&gt;state != 1 &amp;&amp; sh-&gt;state != 3 &amp;&amp; now_ns() &lt; until) {
+        struct timespec ts = { 0, 5000000L };
+        nanosleep(&amp;ts, NULL);
+    }
+    if (child &gt; 0) { kill(child, SIGKILL); waitpid(child, NULL, WNOHANG); }
+}
+
+static int gone(int rc) {
+    return rc == ESRCH || rc == EBADF || rc == ENOTCONN || rc == EINTR || rc == EFAULT;
+}
+
+int main(int argc, char **argv) {
+    const char *path = argc &gt; 1 ? argv[1] : &quot;/dev/sensor&quot;;
+    sh = mmap(NULL, sizeof(*sh), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+    if (sh == MAP_FAILED) { perror(&quot;mmap&quot;); return 2; }
+
+    bounded(run_steps, path, NSTEPS * (2 * TIMEOUT_NS + 100000000ull) + 150000000ull);
+    int state = sh-&gt;state, rc = sh-&gt;rc, oerr = sh-&gt;open_errno;
+    uint64_t t0 = sh-&gt;t0 ? sh-&gt;t0 : now_ns();
+    const char *r; int code;
+    if (state == 1)      { r = &quot;open_failed&quot;; code = 40; rc = oerr; }
+    else if (state != 3) { r = &quot;timeout&quot;; code = 20; rc = ETIMEDOUT; }
+    else if (rc == EOK)  { r = &quot;ok&quot;; code = 0; }
+    else if (rc == ETIMEDOUT) { r = &quot;timeout&quot;; code = 20; }
+    else if (gone(rc))   { r = &quot;server_gone&quot;; code = 30; }
+    else                 { r = &quot;error_reply&quot;; code = 10; }
+    int blocked = state != 1 &amp;&amp; state != 3;
+
+    const char *after = &quot;not_checked&quot;;
+    if (PROBE_KIND &amp;&amp; code != 40) {
+        struct timespec ts = { 0, 300000000L };      /* let a deferred fault show */
+        nanosleep(&amp;ts, NULL);
+        bounded(run_probe, path, 2 * TIMEOUT_NS + 200000000ull);
+        if (sh-&gt;state == 1) after = &quot;gone&quot;;
+        else if (sh-&gt;state != 3 || sh-&gt;rc == ETIMEDOUT) after = &quot;not_answered&quot;;
+        else if (sh-&gt;rc == EOK) after = &quot;answered&quot;;
+        else if (gone(sh-&gt;rc)) after = &quot;gone&quot;;
+        else after = &quot;error_reply&quot;;
+    }
+    printf(&quot;{\&quot;result\&quot;:\&quot;%s\&quot;,\&quot;errno\&quot;:%d,\&quot;bytes\&quot;:%u,\&quot;t0_ns\&quot;:%llu,\&quot;blocked\&quot;:%s,&quot;
+           &quot;\&quot;after\&quot;:\&quot;%s\&quot;}\n&quot;, r, rc, PAYLOAD_BYTES, (unsigned long long)t0,
+           blocked ? &quot;true&quot; : &quot;false&quot;, after);
+    fprintf(stderr, &quot;request: %s (errno %d)%s\nvalid request afterwards: %s\n&quot;, r, rc,
+            blocked ? &quot;, never answered&quot; : &quot;&quot;, after);
+    if (code == 0 || code == 10) {
+        if (!strcmp(after, &quot;not_answered&quot;)) return 50;
+        if (!strcmp(after, &quot;gone&quot;) || !strcmp(after, &quot;error_reply&quot;)) return 51;
+    }
+    return code;
+}
+</pre></details></div>
+<div class="card" id="finding-2"><h3>Finding 2 — <span class="st"><i style="background:var(--crit)"></i>✕ driver process exited (crash)</span></h3><p class="sub">target <code>pf_launch_sensor_bin</code> · message <code>unknown</code> · devctl <code>0x80500551</code> · coverage-guided finding (truncated 80-&gt;16 bytes)  (+4 more inputs, same site)</p><p><b>Minimised message:</b> 80 → 16 bytes <code>43530100000000000410000000000000</code></p><p><b>Replay:</b> on the target crash, crash, crash · same message on the clean twin –</p><p><b>Reproducer:</b> <code>runs/cov_20261201-143328Z/repro_2.c</code> — one message, one file, builds with <code>qcc</code>, runs without this tool.</p><details><summary>show repro_2.c</summary><pre>/*
+ * Pathfuzz reproducer: pf_launch_sensor_bin coverage-guided finding (truncated 80-&gt;16 bytes)
+ * format: unknown   mutation: coverage-guided finding (truncated 80-&gt;16 bytes)
+ * Sends exactly ONE devctl message (16 bytes) to the given path, then one valid
+ * request from a fresh connection to see whether the driver still answers.
+ * build: qcc -Vgcc_ntox86_64 -o repro repro.c      run: ./repro [path]   (default /dev/sensor)
+ * exit:  0 reply EOK, 10 error reply, 20 timeout or never answered, 30 server gone,
+ *        40 open failed; 50 the request was answered but the valid request after
+ *        it was NOT answered; 51 the valid request after it failed
+ * Every request is made by a child process: on QNX a client whose request was
+ * received and not answered stays blocked whatever its timeout says, and this
+ * program must still be able to report that and exit.
+ */
+#include &lt;errno.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;stdint.h&gt;
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+#include &lt;time.h&gt;
+#include &lt;unistd.h&gt;
+#include &lt;devctl.h&gt;
+#include &lt;sys/mman.h&gt;
+#include &lt;sys/neutrino.h&gt;
+#include &lt;sys/wait.h&gt;
+
+struct step { char kind; int slot; unsigned dcmd, off, nbytes; const unsigned char *data;
+              unsigned len; const char *path; };
+static const unsigned char d0[] = { 0x43, 0x53, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+static const struct step steps[] = {
+    { &#x27;D&#x27;, 0, 0x80500551u, 0u, 0u, d0, 16u, &quot;&quot; },
+};
+#define NSTEPS (sizeof(steps) / sizeof(steps[0]))
+#define PAYLOAD_BYTES 16u
+#define PROBE_KIND &#x27;D&#x27;
+#define PROBE_DCMD 0x80500551u
+#define PROBE_READ 0u
+static const unsigned char probe[] = { 0x43, 0x53, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+#define PROBE_LEN 80u
+#define TIMEOUT_NS 500000000ull
+#define SLOTS 4
+
+struct shared { volatile int state, rc, open_errno; volatile uint64_t t0; };
+static struct shared *sh;
+
+static uint64_t now_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &amp;ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + ts.tv_nsec;
+}
+
+static void arm(void) {
+    uint64_t t = TIMEOUT_NS;
+    TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &amp;t, NULL);
+}
+
+static int request(int fd, char kind, unsigned dcmd, unsigned off, unsigned nbytes,
+                   const unsigned char *data, unsigned len) {
+    static unsigned char buf[65536];
+    if (len &gt; sizeof(buf)) len = sizeof(buf);
+    if (nbytes &gt; sizeof(buf)) nbytes = sizeof(buf);
+    memcpy(buf, data, len);
+    if (kind == &#x27;D&#x27;) { arm(); return devctl(fd, (int)dcmd, buf, len, NULL); }
+    arm();
+    lseek(fd, off, SEEK_SET);
+    arm();
+    if (kind == &#x27;W&#x27;) return write(fd, buf, len) &lt; 0 ? errno : EOK;
+    return read(fd, buf, nbytes) &lt; 0 ? errno : EOK;
+}
+
+/* child: the recorded requests, in order; the result is that of the last one */
+static void run_steps(const char *path) {
+    int fd[SLOTS], rc = EOK;
+    for (int i = 0; i &lt; SLOTS; i++) fd[i] = -1;
+    for (unsigned i = 0; i &lt; NSTEPS; i++) {
+        const struct step *s = &amp;steps[i];
+        int k = s-&gt;slot &gt;= 0 &amp;&amp; s-&gt;slot &lt; SLOTS ? s-&gt;slot : 0;
+        if (s-&gt;kind == &#x27;C&#x27;) { if (fd[k] &gt;= 0) { arm(); close(fd[k]); fd[k] = -1; } continue; }
+        if (fd[k] &lt; 0 || s-&gt;kind == &#x27;O&#x27;) {
+            if (fd[k] &gt;= 0) { arm(); close(fd[k]); }
+            arm();
+            fd[k] = open(path, O_RDWR);
+            if (fd[k] &lt; 0) { sh-&gt;open_errno = errno; sh-&gt;state = 1; _exit(0); }
+            if (s-&gt;kind == &#x27;O&#x27;) continue;
+        }
+        if (i == NSTEPS - 1) { sh-&gt;t0 = now_ns(); sh-&gt;state = 2; }
+        rc = request(fd[k], s-&gt;kind, s-&gt;dcmd, s-&gt;off, s-&gt;nbytes, s-&gt;data, s-&gt;len);
+    }
+    sh-&gt;rc = rc;
+    sh-&gt;state = 3;
+    _exit(0);            /* no close(): a close on a stuck driver would block as well */
+}
+
+/* child: one valid request on a fresh connection */
+static void run_probe(const char *path) {
+    arm();
+    int fd = open(path, O_RDWR);
+    if (fd &lt; 0) { sh-&gt;open_errno = errno; sh-&gt;state = 1; _exit(0); }
+    sh-&gt;state = 2;
+    sh-&gt;rc = request(fd, PROBE_KIND, PROBE_DCMD, 0, PROBE_READ, probe, PROBE_LEN);
+    sh-&gt;state = 3;
+    _exit(0);
+}
+
+/* parent: wait for the child, but never longer than `budget_ns` */
+static void bounded(void (*fn)(const char *), const char *path, uint64_t budget_ns) {
+    memset(sh, 0, sizeof(*sh));
+    pid_t child = fork();
+    if (child == 0) fn(path);
+    uint64_t until = now_ns() + budget_ns;
+    while (sh-&gt;state != 1 &amp;&amp; sh-&gt;state != 3 &amp;&amp; now_ns() &lt; until) {
+        struct timespec ts = { 0, 5000000L };
+        nanosleep(&amp;ts, NULL);
+    }
+    if (child &gt; 0) { kill(child, SIGKILL); waitpid(child, NULL, WNOHANG); }
+}
+
+static int gone(int rc) {
+    return rc == ESRCH || rc == EBADF || rc == ENOTCONN || rc == EINTR || rc == EFAULT;
+}
+
+int main(int argc, char **argv) {
+    const char *path = argc &gt; 1 ? argv[1] : &quot;/dev/sensor&quot;;
+    sh = mmap(NULL, sizeof(*sh), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+    if (sh == MAP_FAILED) { perror(&quot;mmap&quot;); return 2; }
+
+    bounded(run_steps, path, NSTEPS * (2 * TIMEOUT_NS + 100000000ull) + 150000000ull);
+    int state = sh-&gt;state, rc = sh-&gt;rc, oerr = sh-&gt;open_errno;
+    uint64_t t0 = sh-&gt;t0 ? sh-&gt;t0 : now_ns();
+    const char *r; int code;
+    if (state == 1)      { r = &quot;open_failed&quot;; code = 40; rc = oerr; }
+    else if (state != 3) { r = &quot;timeout&quot;; code = 20; rc = ETIMEDOUT; }
+    else if (rc == EOK)  { r = &quot;ok&quot;; code = 0; }
+    else if (rc == ETIMEDOUT) { r = &quot;timeout&quot;; code = 20; }
+    else if (gone(rc))   { r = &quot;server_gone&quot;; code = 30; }
+    else                 { r = &quot;error_reply&quot;; code = 10; }
+    int blocked = state != 1 &amp;&amp; state != 3;
+
+    const char *after = &quot;not_checked&quot;;
+    if (PROBE_KIND &amp;&amp; code != 40) {
+        struct timespec ts = { 0, 300000000L };      /* let a deferred fault show */
+        nanosleep(&amp;ts, NULL);
+        bounded(run_probe, path, 2 * TIMEOUT_NS + 200000000ull);
+        if (sh-&gt;state == 1) after = &quot;gone&quot;;
+        else if (sh-&gt;state != 3 || sh-&gt;rc == ETIMEDOUT) after = &quot;not_answered&quot;;
+        else if (sh-&gt;rc == EOK) after = &quot;answered&quot;;
+        else if (gone(sh-&gt;rc)) after = &quot;gone&quot;;
+        else after = &quot;error_reply&quot;;
+    }
+    printf(&quot;{\&quot;result\&quot;:\&quot;%s\&quot;,\&quot;errno\&quot;:%d,\&quot;bytes\&quot;:%u,\&quot;t0_ns\&quot;:%llu,\&quot;blocked\&quot;:%s,&quot;
+           &quot;\&quot;after\&quot;:\&quot;%s\&quot;}\n&quot;, r, rc, PAYLOAD_BYTES, (unsigned long long)t0,
+           blocked ? &quot;true&quot; : &quot;false&quot;, after);
+    fprintf(stderr, &quot;request: %s (errno %d)%s\nvalid request afterwards: %s\n&quot;, r, rc,
+            blocked ? &quot;, never answered&quot; : &quot;&quot;, after);
+    if (code == 0 || code == 10) {
+        if (!strcmp(after, &quot;not_answered&quot;)) return 50;
+        if (!strcmp(after, &quot;gone&quot;) || !strcmp(after, &quot;error_reply&quot;)) return 51;
+    }
+    return code;
+}
+</pre></details></div>
+<h2>Bystander cost of one message</h2>
+<table><tr><th>one message</th><th class=n>runs</th><th class=n>missed deadlines, median</th><th class=n>range</th><th class=n>quiet baseline, median</th><th class=n>range</th><th class=n>excess (median)</th><th class=n>longest block, µs</th><th class=n>outage, ms</th><th class=n>ticks the client woke late, median (range)</th></tr><tr><td><a href="#finding-1">Finding 1</a> (hang)</td><td class=n>10</td><td class=n>45</td><td class=n>41–56</td><td class=n>0</td><td class=n>0–1</td><td class=n>45</td><td class=n>758–7687</td><td class=n>41.266–56.079</td><td class=n>1428.5 (1067–1909)</td></tr><tr><td><a href="#finding-2">Finding 2</a> (crash)</td><td class=n>10</td><td class=n>15</td><td class=n>11–23</td><td class=n>1</td><td class=n>0–2</td><td class=n>14</td><td class=n>637–2380</td><td class=n>12.557–21.669</td><td class=n>1452.5 (1065–1902)</td></tr><caption>QEMU TCG, emulated. A healthy 1 kHz SCHED_FIFO client shares the system and sends one valid request per 1 ms period to the same driver; a missed deadline is a request that failed or took longer than 1 ms from issue to reply. The quiet baseline is the same run with no message delivered — under emulation it is not zero, so the excess over the baseline is the cost charged to the message. Absolute milliseconds will differ on hardware. Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on 1065 to 1930 of 3000 ticks per run (36-64 % of the ticks; median of the row medians 1562.5). A missed deadline is a request that failed or took longer than 1 ms from issue to reply. A period in which the client&#x27;s own loop woke more than 1 ms after its slot is counted separately (late_wakeups) and is not counted as missed: the slot was already over before a request was issued, and the driver had no part in that. The threshold is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule.</caption></table>
+<h2>Recovery after the finding</h2><table><tr><th>one message</th><th>why the driver was restarted</th><th class=n>runs restarted</th><th class=n>message → declared stuck, ms</th><th class=n>driver gone → answering, ms</th><th class=n>message → answering, ms</th><th class=n>bystander outage, ms</th><th class=n>runs still out at the end</th></tr><tr><td><a href="#finding-1">Finding 1</a> (hang)</td><td>killed by the watchdog after missed heartbeats</td><td class=n>10/10</td><td class=n>30.096 (26.175–36.581)</td><td class=n>17.278 (14.839–20.362)</td><td class=n>47.678 (42.01–56.957)</td><td class=n>46.54 (41.266–56.079)</td><td class=n>0</td></tr><tr><td><a href="#finding-2">Finding 2</a> (crash)</td><td>the process exited</td><td class=n>10/10</td><td class=n>–</td><td class=n>15.066 (12.515–22.868)</td><td class=n>16.087 (14.084–24.39)</td><td class=n>14.704 (12.557–21.669)</td><td class=n>0</td></tr><caption>QEMU TCG, emulated. Median (range) over the repeated runs. The supervisor is the harness watchdog: a valid probe every 10 ms, 20 ms to reply, kill and restart after 3 failures in a row. The first three time columns come from the watchdog's event log; the bystander outage is what the 1 kHz client saw (first failed request to the next answered one). Times depend on the watchdog settings and on the emulator. Finding 1: the failed heartbeats were answered with an error (errno 2, 9, 25).</caption></table>
+<h2>Limits</h2><ul><li>All timing was measured in an emulator (QEMU TCG, no hardware acceleration); absolute milliseconds will differ on hardware. The contrast with the quiet baseline is the result.</li><li>A message budget is a sample, not a proof: zero findings bounds what this run found; it does not show the absence of defects.</li><li>Findings are execution verdicts (process exit / no reply to a valid probe). No sanitizer report is used.</li></ul>
+<p class="small">Generated by Pathfuzz. Self-contained file: nothing is loaded from the network.</p></main></body></html>

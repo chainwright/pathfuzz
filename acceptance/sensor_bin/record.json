@@ -1,0 +1,560 @@
+{
+  "schema": "pathfuzz-acceptance/1",
+  "verdict": "REJECT",
+  "exit_code": 1,
+  "reasons": [
+    "2 message(s) made the driver exit or stop answering (build as delivered, 300 executed inputs).",
+    "finding 1 (hang): bystander median excess 45 missed deadlines is over the budget of 5.",
+    "finding 2 (crash): bystander median excess 14 missed deadlines is over the budget of 5."
+  ],
+  "guard_proved_for_all_findings": false,
+  "budget": {
+    "period_us": 1000,
+    "deadline_us": 1000,
+    "max_missed_per_message": 5,
+    "from": "target.json",
+    "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
+  },
+  "label": "QEMU TCG, emulated",
+  "generated_utc": "2026-12-01T14:39:28Z",
+  "tool": {
+    "name": "pathfuzz",
+    "commit": "ba2377afe772ba6b32bdd5f131d6a77b60d2ffd8",
+    "dirty": false,
+    "dirty_scope": "src drivers build targets"
+  },
+  "environment": {
+    "tool_at_run": {
+      "commit": "ba2377afe772ba6b32bdd5f131d6a77b60d2ffd8",
+      "dirty": false,
+      "dirty_scope": "src drivers build targets"
+    },
+    "inputs": {
+      "target_json": {
+        "file": "targets/sensor_bin.json",
+        "sha256": "c17d92bfe0bba798503a41a0455650ee144f35cbf300d7f895c8b83118917447"
+      },
+      "seeds": {
+        "file": "targets/sensor_bin.seeds.json",
+        "sha256": "bdc0e9e3588ab04e1cef68ca6d20f06a5ea3e6c8ad294aa4c863af134b0d7e4b"
+      }
+    },
+    "supervisor": {
+      "kind": "pf_watchdog",
+      "period_ms": 10,
+      "deadline_ms": 20,
+      "max_miss": 3
+    },
+    "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64",
+    "toolchain": "12.2.0,gcc_ntox86_64\t(default) | ntox86_64-gcc (QNX8.0.0-rfe1c11236e8a392fdc575fe111bbc8aa4f10d82b-500) 12.2.0",
+    "image": {
+      "ifs.bin": "422e49f08132745ce2639bc8112e6b28e72500af043cf7a12bb728e0dce46f16"
+    },
+    "binaries": {
+      "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+      "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+      "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+      "rt_client": "08b56365a8d228de5d7acc2dc63c076e1f2853dee396240ebf6da9f65a567154",
+      "sensor_bin": "6d98045066367ecaafcfe43b15987501529021ce2928486d3dc9c7b4c4adf3d1"
+    },
+    "launchers": {
+      "pf_launch_sensor_bin": "#!/bin/sh\nexec ./sensor_bin /dev/sensor\n"
+    }
+  },
+  "target": {
+    "name": "sensor_bin",
+    "device_path": "/dev/sensor",
+    "origin": "own",
+    "licence": "Apache-2.0",
+    "upstream": null,
+    "target_json": {
+      "file": "targets/sensor_bin.json",
+      "sha256": "c17d92bfe0bba798503a41a0455650ee144f35cbf300d7f895c8b83118917447"
+    },
+    "header": null,
+    "seeds": {
+      "file": "targets/sensor_bin.seeds.json",
+      "sha256": "bdc0e9e3588ab04e1cef68ca6d20f06a5ea3e6c8ad294aa4c863af134b0d7e4b"
+    },
+    "inputs_at_run": {
+      "target_json": {
+        "file": "targets/sensor_bin.json",
+        "sha256": "c17d92bfe0bba798503a41a0455650ee144f35cbf300d7f895c8b83118917447"
+      },
+      "seeds": {
+        "file": "targets/sensor_bin.seeds.json",
+        "sha256": "bdc0e9e3588ab04e1cef68ca6d20f06a5ea3e6c8ad294aa4c863af134b0d7e4b"
+      }
+    },
+    "inputs_check": "header, seeds and target file are the ones the run used (SHA-256)",
+    "binaries": {
+      "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+      "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+      "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+      "rt_client": "08b56365a8d228de5d7acc2dc63c076e1f2853dee396240ebf6da9f65a567154",
+      "sensor_bin": "6d98045066367ecaafcfe43b15987501529021ce2928486d3dc9c7b4c4adf3d1"
+    }
+  },
+  "campaign": {
+    "run": "runs/cov_20261201-143328Z",
+    "meta": {
+      "started_utc": "20261201-143328Z",
+      "label": "QEMU TCG, emulated",
+      "target": "sensor_bin",
+      "mode": "mutation without coverage feedback (target not instrumented)",
+      "execs": 300,
+      "elapsed_s": 19.1,
+      "execs_per_s": 15.7,
+      "edges_covered": null,
+      "corpus": 0,
+      "ops_by_kind": {
+        "devctl": 321,
+        "io_read": 10,
+        "io_write": 9,
+        "close": 12
+      },
+      "rt_cost_runs": 10,
+      "layout_check": null,
+      "header_read": "no header (op-sequence seeds)",
+      "skipped_formats": [],
+      "device_path": "/dev/sensor",
+      "probe": {
+        "kind": "80500551",
+        "payload_hex": "4353010000000000040000000000000001020304000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "read_only": false,
+      "held_requests": 0,
+      "core_dumper": "stopped (system dumper is not running during the campaign or the bystander measurements)",
+      "supervisor": {
+        "kind": "pf_watchdog",
+        "setting": "10:20:3"
+      },
+      "raw_findings": 7,
+      "reproduced_findings": 7,
+      "distinct_defects": 2,
+      "origin": "own",
+      "licence": "Apache-2.0",
+      "upstream": null
+    },
+    "operations_by_path": {
+      "devctl": 321,
+      "io_read": 10,
+      "io_write": 9,
+      "close": 12
+    },
+    "targets": {
+      "pf_launch_sensor_bin": {
+        "sent": 300,
+        "findings": 2,
+        "crash": 1,
+        "hang": 1,
+        "timeout": 0,
+        "with_reproducer": 2,
+        "label": "own (Apache-2.0)"
+      }
+    },
+    "negative_controls": {},
+    "coverage_curve_exec_edges": []
+  },
+  "findings": [
+    {
+      "index": 1,
+      "verdict": "hang",
+      "message_format": "unknown",
+      "devctl": "0x80500551",
+      "requests": null,
+      "minimised_bytes": 16,
+      "minimised_hex": "43530100000000000102000000000000",
+      "source": null,
+      "replay_on_target": [
+        "hang",
+        "hang",
+        "hang"
+      ],
+      "replay_on_clean_twin": null,
+      "reproducer": {
+        "file": "reproducers/repro_1.c",
+        "sha256": "a887a3f510a731dd48cdcec924e66f1394c05f34fe3a51981a1e36121601c9c0"
+      }
+    },
+    {
+      "index": 2,
+      "verdict": "crash",
+      "message_format": "unknown",
+      "devctl": "0x80500551",
+      "requests": null,
+      "minimised_bytes": 16,
+      "minimised_hex": "43530100000000000410000000000000",
+      "source": null,
+      "replay_on_target": [
+        "crash",
+        "crash",
+        "crash"
+      ],
+      "replay_on_clean_twin": null,
+      "reproducer": {
+        "file": "reproducers/repro_2.c",
+        "sha256": "f304ea276fad61161cb8a2cc20fddac63aec9d2789a95f3a0e828016d1a70f68"
+      }
+    }
+  ],
+  "timing_note": {
+    "late_wakeups_per_run": {
+      "min": 1065,
+      "max": 2010,
+      "median_of_row_medians": 1562.5,
+      "rows": 6
+    },
+    "ticks_per_run": 3000,
+    "share_of_ticks": "36-67 %",
+    "text": "Under QEMU TCG the 1 kHz client itself woke more than 1 ms late on 1065 to 2010 of 3000 ticks per run (36-67 % of the ticks; median of the row medians 1562.5). A missed deadline is a request that failed or took longer than 1 ms from issue to reply. A period in which the client's own loop woke more than 1 ms after its slot is counted separately (late_wakeups) and is not counted as missed: the slot was already over before a request was issued, and the driver had no part in that. The threshold is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+  },
+  "bystander_table": [
+    {
+      "message": "finding 1 (hang)",
+      "kind": "finding",
+      "runs": 10,
+      "missed_deadlines": {
+        "n": 10,
+        "median": 45,
+        "min": 41,
+        "max": 56
+      },
+      "baseline_missed_deadlines": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 1
+      },
+      "excess_median": 45,
+      "max_block_us": {
+        "n": 10,
+        "median": 1911,
+        "min": 758,
+        "max": 7687
+      },
+      "max_outage_ms": {
+        "n": 10,
+        "median": 46.54,
+        "min": 41.266,
+        "max": 56.079
+      },
+      "outage_ms": {
+        "n": 10,
+        "median": 46.54,
+        "min": 41.266,
+        "max": 56.079
+      },
+      "outage_open_at_end_runs": 0,
+      "recovery": {
+        "runs": 10,
+        "runs_restarted": 10,
+        "runs_still_out_at_end": 0,
+        "cause": [
+          "watchdog"
+        ],
+        "heartbeat_errnos": [
+          2,
+          9,
+          25
+        ],
+        "detect_ms": {
+          "n": 10,
+          "median": 30.096,
+          "min": 26.175,
+          "max": 36.581
+        },
+        "restart_ms": {
+          "n": 10,
+          "median": 17.278,
+          "min": 14.839,
+          "max": 20.362
+        },
+        "restore_ms": {
+          "n": 10,
+          "median": 47.678,
+          "min": 42.01,
+          "max": 56.957
+        },
+        "false_alarms_before_message": 0,
+        "baseline_restarts": 0,
+        "config": {
+          "path": "/dev/sensor",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        }
+      },
+      "late_wakeups": {
+        "n": 10,
+        "median": 1428.5,
+        "min": 1067,
+        "max": 1909
+      },
+      "baseline_late_wakeups": {
+        "n": 10,
+        "median": 1672.5,
+        "min": 1074,
+        "max": 1930
+      },
+      "within_budget": false,
+      "blocked": {
+        "ticks": {
+          "n": 10,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "runs_with_blocked_request": 0,
+        "blocked_at_end_runs": 0
+      }
+    },
+    {
+      "message": "finding 1 (hang), no watchdog",
+      "kind": "reference",
+      "runs": 10,
+      "missed_deadlines": {
+        "n": 10,
+        "median": 1976,
+        "min": 1970,
+        "max": 1983
+      },
+      "baseline_missed_deadlines": {
+        "n": 10,
+        "median": 1,
+        "min": 0,
+        "max": 2
+      },
+      "excess_median": 1975,
+      "max_block_us": {
+        "n": 10,
+        "median": 1634,
+        "min": 1271,
+        "max": 2377
+      },
+      "max_outage_ms": {
+        "n": 10,
+        "median": 1974.286,
+        "min": 1968.567,
+        "max": 1980.604
+      },
+      "outage_ms": {
+        "n": 10,
+        "median": 1974.286,
+        "min": 1968.567,
+        "max": 1980.604
+      },
+      "outage_open_at_end_runs": 10,
+      "recovery": null,
+      "late_wakeups": {
+        "n": 10,
+        "median": 1337.5,
+        "min": 1145,
+        "max": 1859
+      },
+      "baseline_late_wakeups": {
+        "n": 10,
+        "median": 1751.5,
+        "min": 1250,
+        "max": 2010
+      },
+      "within_budget": false,
+      "blocked": {
+        "ticks": {
+          "n": 10,
+          "median": 11.5,
+          "min": 2,
+          "max": 36
+        },
+        "runs_with_blocked_request": 10,
+        "blocked_at_end_runs": 0
+      }
+    },
+    {
+      "message": "finding 2 (crash)",
+      "kind": "finding",
+      "runs": 10,
+      "missed_deadlines": {
+        "n": 10,
+        "median": 15,
+        "min": 11,
+        "max": 23
+      },
+      "baseline_missed_deadlines": {
+        "n": 10,
+        "median": 1,
+        "min": 0,
+        "max": 2
+      },
+      "excess_median": 14,
+      "max_block_us": {
+        "n": 10,
+        "median": 1514,
+        "min": 637,
+        "max": 2380
+      },
+      "max_outage_ms": {
+        "n": 10,
+        "median": 14.704,
+        "min": 12.557,
+        "max": 21.669
+      },
+      "outage_ms": {
+        "n": 10,
+        "median": 14.704,
+        "min": 12.557,
+        "max": 21.669
+      },
+      "outage_open_at_end_runs": 0,
+      "recovery": {
+        "runs": 10,
+        "runs_restarted": 10,
+        "runs_still_out_at_end": 0,
+        "cause": [
+          "exit"
+        ],
+        "heartbeat_errnos": [
+          9
+        ],
+        "detect_ms": null,
+        "restart_ms": {
+          "n": 10,
+          "median": 15.066,
+          "min": 12.515,
+          "max": 22.868
+        },
+        "restore_ms": {
+          "n": 10,
+          "median": 16.087,
+          "min": 14.084,
+          "max": 24.39
+        },
+        "false_alarms_before_message": 0,
+        "baseline_restarts": 0,
+        "config": {
+          "path": "/dev/sensor",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        }
+      },
+      "late_wakeups": {
+        "n": 10,
+        "median": 1452.5,
+        "min": 1065,
+        "max": 1902
+      },
+      "baseline_late_wakeups": {
+        "n": 10,
+        "median": 1747,
+        "min": 1136,
+        "max": 1922
+      },
+      "within_budget": false,
+      "blocked": {
+        "ticks": {
+          "n": 10,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "runs_with_blocked_request": 0,
+        "blocked_at_end_runs": 0
+      }
+    }
+  ],
+  "fix_proof": [],
+  "timeline": [
+    {
+      "tag": "before_1",
+      "title": "Finding 1 (hang) \u2014 build as delivered",
+      "event_ns": 1204307997401,
+      "driver_exits": [],
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_before_1_A.log",
+          "summary": {
+            "ok": 2953,
+            "late": 1,
+            "fail": 46,
+            "broke": true,
+            "recovered": true,
+            "failed_ticks": 46,
+            "late_ticks": 1,
+            "outage_ms": 46.4,
+            "first_fail_ms": 1024.082,
+            "ticks": 3000,
+            "missed": 47,
+            "late_wakeups": 1534
+          },
+          "sha256": "800afca3ef31cc03292386a437873d8b511db01cfac710059d65150e753fbb9f"
+        }
+      ]
+    },
+    {
+      "tag": "before_2",
+      "title": "Finding 2 (crash) \u2014 build as delivered",
+      "event_ns": 1207652396521,
+      "driver_exits": [
+        "exit=139"
+      ],
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_before_2_A.log",
+          "summary": {
+            "ok": 2985,
+            "late": 1,
+            "fail": 14,
+            "broke": true,
+            "recovered": true,
+            "failed_ticks": 14,
+            "late_ticks": 1,
+            "outage_ms": 14.7,
+            "first_fail_ms": 1020.93,
+            "ticks": 3000,
+            "missed": 15,
+            "late_wakeups": 1761
+          },
+          "sha256": "e1664f66e94d90c1f583c892fe0deea0c04bc639a08dc255a3c343ab7fbe11c4"
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "All timing was measured in an emulator (QEMU TCG, no hardware acceleration). Absolute milliseconds will differ on hardware; the contrast with the quiet baseline is the result.",
+    "A message budget is a sample, not a proof: an ACCEPT bounds what the executed inputs found and does not show the absence of defects.",
+    "The verdict uses medians over the repeated runs; the full range is recorded next to every median so an outlier run is visible.",
+    "Findings are execution verdicts (the driver process exited, or stopped answering a valid probe). No sanitizer report is used; a driver that stops answering has no core, so it gets no source line.",
+    "The bystander sends the target's own valid probe message at 1 kHz; lane B is the same loop against an independent healthy driver instance, not an arbitrary workload.",
+    "A guard is derived from the header and the finding and is proved only by replaying the listed reproducers on a driver that can be rebuilt from source. It is not a proof for all inputs.",
+    "The supervisor is the harness's own watchdog (pf_watchdog), a test fixture standing in for a system health monitor. It restarts a driver that exited, and it sends the valid probe every 10 ms: after 3 replies in a row that fail or take longer than 20 ms it kills the driver and starts it again. The recovery times therefore depend on these settings. PLMS was not used: its heartbeat has to be sent by the supervised process itself.",
+    "In these runs the driver received a request and did not answer it. On QNX the sender of such a request stays blocked until the server replies; its own timeout does not release it. The 1 kHz meter therefore runs its loop in a child process and counts every period from the blocked request until requests are answered again (or to the end of the run) as a missed deadline. Runs recorded before 27 Nov 2026 used a meter without this rule; none of them contains a blocked request.",
+    "The quiet baseline moves by a few missed deadlines from one set of runs to the next under emulation. A budget smaller than that noise cannot be resolved by this setup; the recorded ranges show how large it was in this run.",
+    "The system core dumper is stopped for the campaign and the bystander measurements. With it running, a faulting driver takes longer to exit because the core is written first (tens of milliseconds on this guest), which lengthens that outage.",
+    "One architecture (x86_64) and one guest image were tested."
+  ],
+  "not_built": [
+    "a security-policy fragment can be generated from target.json (pathfuzz secpol), but it is not part of this pack and these measurements ran on an image without a policy (the policy image is built and checked separately: build/secpol_check.sh)",
+    "sanitizer (ASan/UBSan) oracle",
+    "runs against unmodified SDP services",
+    "hardware timing (all numbers are emulated)"
+  ],
+  "exports": {
+    "sarif": {
+      "file": "pathfuzz.sarif",
+      "sha256": "36e667f650ab13ad426956457f4bdbfa2cd940b4589808034e3c3be221c789c6"
+    },
+    "junit": {
+      "file": "junit.xml",
+      "sha256": "ebdadc301f45a1fcb7a4ae76d211038399f16faf690e09db1620a42f1430f7f3"
+    },
+    "handling": {
+      "file": "handling.json",
+      "sha256": "9f439a3a4ba2d001041236f1804593dd1aa1079c8ea6da19980e59c4382199b7"
+    }
+  }
+}

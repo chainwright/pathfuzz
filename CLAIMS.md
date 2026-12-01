@@ -11,17 +11,20 @@ Every number or assertion the project makes, tagged:
 - **[not built]**, **[not claimed]**: listed so no claim overreaches.
 
 Live results come from three test drivers we wrote, each with one planted
-defect, their clean twins, and one unmodified open-source driver. No service
-shipped in the SDP and no closed supplier binary has been run. All packs were
-measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
+defect, their clean twins, a stripped build of one of them run with no header,
+and one unmodified third-party open-source driver. No service shipped in the
+SDP and no closed supplier binary has been run. Six packs were measured on
+27 Nov 2026, 08:43–09:18 UTC, in one session; two more (`sensor_bin`,
+`devnow`) on 1 Dec 2026, 14:33–14:41 UTC (`docs/HISTORY.md`).
 
 ## One caveat on every timing number
 
 - **[live]** In this emulator our 1 kHz client woke more than 1 ms late on
-  452 to 2068 of 3000 ticks per run (15 to 69 %) across the six packs:
+  452 to 2068 of 3000 ticks per run (15 to 69 %) across the six 27 Nov packs:
   1168 to 2068 (39 to 69 %) in every row but one, and 452 to 665 (15 to 22 %)
   in the `ring_rm` no-watchdog row, where its loop was blocked for most of the
-  run. Those ticks are counted as `late_wakeups` and are not missed deadlines,
+  run. In the two 1 Dec packs: 1065 to 2010 (36 to 67 %) for `sensor_bin`,
+  1087 to 1786 (36 to 60 %) for `devnow`. Those ticks are counted as `late_wakeups` and are not missed deadlines,
   because a deadline is measured from issue to reply.
   `acceptance/*/record.json` → `timing_note`,
   `bystander_table[].late_wakeups` and `.baseline_late_wakeups`; each pack's
@@ -63,10 +66,25 @@ measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
   run): its run and pack are not in this repository until the organisers say whether
   BlackBerry-published code counts as QNX-provided software under their
   27 Nov forum answer.
+- **[live]** `sensor_bin` (our planted `sensor_rm`, stripped, not
+  instrumented, no header given to the tool; one run, 1 Dec 2026): 300 inputs,
+  no coverage feedback, 7 raw findings, 7 reproduced, 2 distinct (stops
+  serving; exits), each minimised to one 16-byte `devctl` message and replayed
+  3/3. No twin replay, no source line and no guard in this mode. We wrote the
+  driver and its two seed messages. `runs/cov_20261201-143328Z/`.
+- **[live]** `devnow` (third party, BSD-2-Clause,
+  https://github.com/xtang2010/articles @ `b99748e`, built unmodified, not
+  instrumented; one run, 1 Dec 2026): 300 inputs (420 reads, 80 closes), no
+  coverage feedback, 0 findings, 0 held requests. The driver answers reads
+  only and parses no client data, so this is a shallow run.
+  `runs/cov_20261201-143950Z/`.
 - **[live]** Every distinct finding replays 3/3 on the planted build and is
-  `ok` 3/3 on the clean twin.
-- **[live]** Verdicts at budget 5: three planted drivers REJECT, three twins
-  ACCEPT (`eventfd_mgr`: not included, above). `acceptance/*/VERDICT.txt`.
+  `ok` 3/3 on the clean twin (the `sensor_bin` findings: 3/3, no twin).
+- **[live]** Verdicts at budget 5: three planted drivers and `sensor_bin`
+  REJECT, three twins and `devnow` ACCEPT (`eventfd_mgr`: not included,
+  above). `acceptance/*/VERDICT.txt`.
+- **[not claimed]** That the binary-only path works on a closed supplier
+  binary, or that 0 findings on `devnow` says more than these 300 inputs.
 
 ## Missed 1 ms deadlines of the bystander, median (range), 10 runs
 
@@ -79,6 +97,9 @@ measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
 - **[live]** `ring_rm`, goes silent: 118.5 (104–136) vs 4 (0–6) with the
   watchdog; 1973.5 (1944–1980) vs 4 (1–13) without, the request still blocked
   at the end of 10/10 runs. After the guard: 5 (0–9) vs 6.
+- **[live]** `sensor_bin` (blind, 1 Dec): stops serving 45 (41–56) vs
+  baseline 0 (0–1) with the watchdog, 1976 (1970–1983) vs 1 (0–2) without;
+  exits 15 (11–23) vs 1 (0–2). `devnow`: probe requests only, 3 (0–5).
 - **[live]** Valid messages: `sensor_config` 1 (0–5) vs 3; `logbuf_put`
   5 (1–7) vs 2; `ring_config` 3.5 (2–13) vs 5.5.
 - **[live]** Recovery, `sensor_rm` stops serving: declared stuck 30.8 ms
@@ -121,11 +142,12 @@ measured on 27 Nov 2026, 08:43–09:18 UTC, in one session (`docs/HISTORY.md`).
 - **[reproducible]** The verdict of every committed pack is recomputed offline
   from its run; a run of another target is refused.
   `build/check_quickstart.sh`, `tests/test_reach.py`.
-- **[reproducible]** `pathfuzz.sarif` in the six packs validates against
+- **[reproducible]** `pathfuzz.sarif` in the six 27 Nov packs validates against
   the OASIS SARIF 2.1.0 schema (checked 27 Nov 2026 with `jsonschema` against
   the schema file downloaded from docs.oasis-open.org, SHA-256 `c3b4bb2d…682e`;
   the schema is not committed). `tests/test_exports.py` repeats it when
-  `PF_SARIF_SCHEMA` points at the file.
+  `PF_SARIF_SCHEMA` points at the file. The two 1 Dec packs were not checked
+  against the schema.
 
 ## Need (not ours to prove)
 

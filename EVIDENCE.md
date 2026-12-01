@@ -14,10 +14,10 @@ repository. What is planned and not built: `docs/BUILT.md`.
 | HTML report, tick timeline, restart marker from committed runs | `tests/test_html_report.py`, `tests/test_timeline.py`, `tests/test_watchdog.py` | `pathfuzz report runs/cov_20261127-084359Z/results.json --html r.html`; `pathfuzz timeline acceptance/sensor_rm/timeline/lanes.json` |
 | Guard generation; guards compiled and run on the reproducer bytes by every host compiler found | `tests/test_harden.py`, `tests/test_window.py`, `tests/test_block.py` | `make test`; `build/check_host_gcc.sh` (docker) |
 | Late wake-ups are stated in every record, report and verdict file | `tests/test_truth.py`, `tests/test_packs_current.py` | `make test`; `grep -A3 timing_note acceptance/sensor_rm/record.json` |
-| Verdicts of all six packs recomputed offline; a run of another target is refused | `build/check_quickstart.sh`, `tests/test_accept.py`, `tests/test_reach.py` | `./build/check_quickstart.sh` |
+| Verdicts of all eight packs recomputed offline; a run of another target is refused | `build/check_quickstart.sh`, `tests/test_accept.py`, `tests/test_reach.py` | `./build/check_quickstart.sh` |
 | SARIF 2.1.0, JUnit and the handling record are derived from the record | `src/pathfuzz/exports.py`, `tests/test_exports.py` | `make test`; with the OASIS schema file: `PF_SARIF_SCHEMA=/path/sarif-schema-2.1.0.json make test` |
 | Policy fragment generated from `target.json` | `tests/test_secpol.py` | `pathfuzz secpol --target targets/sensor_rm.json` |
-| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 273 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
+| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 278 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
 
 ## Measured live (QNX 8.0 on QEMU x86_64, TCG, emulated), iteration 5
 
@@ -45,6 +45,19 @@ commits are in each `record.json`).
 | Watchdog self-check on a frozen driver, six runs, every output | `docs/WATCHDOG_SELFCHECK_2026-11-27.md` |
 | Harness clients on a silent driver, 12 checks (re-run in iteration 5: 12 of 12; the committed output is the iteration-4 one) | `docs/SILENT_DRIVER_2026-11-27.md`, `build/silent_selfcheck.sh` |
 
+## Measured live on 1 Dec 2026 (iteration 6), blind runs
+
+Two runs, 14:33–14:41 UTC, one guest, the same meter, budget and watchdog
+settings, clean tree at `ba2377a`. Neither target is instrumented and neither
+gives the tool a header: no coverage feedback, no layout check, no guard.
+
+| Evidence | Where |
+|---|---|
+| `sensor_bin`: our planted `sensor_rm`, stripped (`ntox86_64-strip --strip-all`), started through `launch`; 300 inputs, 2 distinct findings, each one 16-byte message, replay 3/3; REJECT | `runs/cov_20261201-143328Z/`, `acceptance/sensor_bin/` |
+| `devnow`: third party, BSD-2-Clause, `github.com/xtang2010/articles` @ `b99748e`, source SHA-256 in the target file, built unmodified; 300 inputs, 0 findings; ACCEPT | `runs/cov_20261201-143950Z/`, `acceptance/devnow/`, `targets/devnow.json` |
+| The fetch checks the commit, the hashes and the licence text in `LICENSE` and in the source header | `build/fetch_third_party.sh` |
+| Both packs say which mode ran | `record.json` → `campaign.meta.mode`, `header_read` |
+
 ## Measured live in earlier iterations, not repeated
 
 | Evidence | Where |
@@ -59,8 +72,9 @@ commits are in each `record.json`).
 - Every timing number is emulated (QEMU TCG). The quiet baseline is not zero
   (medians of 2 to 5.5 in these packs), so the cost charged to a message is
   the median excess over the baseline, with the range beside each median.
-- Our 1 kHz client woke more than 1 ms late on 15 to 69 % of its ticks: 39 to
-  69 % in every row but one, 15 to 22 % in the `ring_rm` no-watchdog row.
+- Our 1 kHz client woke more than 1 ms late on 15 to 69 % of its ticks: in
+  the 27 Nov packs 39 to 69 % in every row but one and 15 to 22 % in the
+  `ring_rm` no-watchdog row; in the two 1 Dec packs 36 to 67 %.
   Those ticks are not missed deadlines, and we did not isolate the cause. See
   the README, "What the committed runs found".
 - "After the guard" is not perfectly clean: 1 to 3 late replies per lane
@@ -83,6 +97,13 @@ commits are in each `record.json`).
   lane B and no twin; its run and pack are not in this repository until the organisers say whether
   BlackBerry-published code counts as QNX-provided software under their
   27 Nov forum answer. The driver's source is not in this repository.
+- `sensor_bin` is a driver we wrote, and we wrote its two seed messages from
+  our own header. What the run shows is that the `launch` path, with no header
+  and no coverage, reaches the planted defect in 300 inputs; it says nothing
+  about a binary whose message format we do not know.
+- `devnow`: one run, reads only, no lane B and no twin. The driver has no
+  write or `devctl` handler of its own, so 0 findings bounds very little. Its
+  source is not in this repository.
 - Every bystander number was taken with the driver under the harness watchdog
   and with the system core dumper stopped; both are in each record.
 - Recovery times are a property of the watchdog settings and the emulator.

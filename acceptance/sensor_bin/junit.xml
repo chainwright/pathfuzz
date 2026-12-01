@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="pathfuzz.sensor_bin" tests="4" failures="4" errors="0" skipped="0" timestamp="2026-12-01T14:39:28Z">
+  <properties>
+    <property name="verdict" value="REJECT"/>
+    <property name="budget" value="5"/>
+    <property name="measured_on" value="QEMU TCG, emulated"/>
+  </properties>
+  <testcase classname="pathfuzz.sensor_bin" name="finding 1: driver stops serving">
+    <failure message="One request left the driver unable to serve valid requests.">reproducer reproducers/repro_1.c; Bystander cost: median 45 missed 1 ms deadlines (range 41-56) against a quiet baseline of 0; excess 45, budget 5.</failure>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_bin" name="finding 2: driver exits">
+    <failure message="One request made the driver process exit.">reproducer reproducers/repro_2.c; Bystander cost: median 15 missed 1 ms deadlines (range 11-23) against a quiet baseline of 1; excess 14, budget 5.</failure>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_bin" name="finding 1 (hang): bystander inside the budget of 5">
+    <failure message="excess 45 over budget 5">Bystander cost: median 45 missed 1 ms deadlines (range 41-56) against a quiet baseline of 0; excess 45, budget 5.</failure>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_bin" name="finding 2 (crash): bystander inside the budget of 5">
+    <failure message="excess 14 over budget 5">Bystander cost: median 15 missed 1 ms deadlines (range 11-23) against a quiet baseline of 1; excess 14, budget 5.</failure>
+  </testcase>
+</testsuite>
