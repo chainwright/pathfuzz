@@ -24,9 +24,16 @@ SSH="ssh -i $KEY -p $PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev
 case "${1:-}" in
 start)
   if [ -f "$PID" ] && kill -0 "$(cat "$PID")" 2>/dev/null; then echo "already running"; exit 0; fi
+  # The disk is the flat image mkqnximage writes next to its 512-byte VMDK
+  # descriptor. Boot the flat file itself: opened through the descriptor, QEMU
+  # adds one parentCID line to it on every start (the descriptor has no CID
+  # line), and after about twenty starts the extent line no longer fits and
+  # the guest finds no file system (seen 1 Dec 2026). A VM folder without the
+  # flat file falls back to the descriptor.
+  if [ -f "$OUT/disk-qemu" ]; then DISK="file=$OUT/disk-qemu,format=raw"; else DISK="file=$OUT/disk-qemu.vmdk"; fi
   qemu-system-x86_64 \
     -accel tcg,thread=multi -cpu max -smp 2 -m "${PF_RAM:-1G}" \
-    -drive file="$OUT/disk-qemu.vmdk",if=ide,id=drv0 \
+    -drive "$DISK",if=ide,id=drv0 \
     -kernel "$OUT/ifs.bin" \
     -netdev user,id=net0,hostfwd=tcp:127.0.0.1:$PORT-:22 \
     -device virtio-net-pci,netdev=net0 \

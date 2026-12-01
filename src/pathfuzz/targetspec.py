@@ -103,9 +103,14 @@ class TargetSpec:
     bystander_b: str = ""
     # hang recovery: None = a plain restart-on-exit shell loop
     watchdog: Optional[Watchdog] = None
-    # extra contracts the header cannot express (see harden.py): an offset+length
-    # window against a limit {"kind":"window","format","offset","length","limit"},
-    # or an upper bound on one field {"kind":"max","format","field","limit"}
+    # declared contracts of the messages (contracts.py). The header cannot
+    # express them: an offset+length window against a limit
+    # {"kind":"window","format","offset","length","limit"}, an upper bound on
+    # one field {"kind":"max","format","field","limit"}, a field that must be 0
+    # {"kind":"reserved","format","field"} or must have one value
+    # {"kind":"equals","format","field","value"}. `regress` and `accept` probe
+    # every one on the build under test; harden.py derives guards from the
+    # window and max kinds.
     contracts: list = dc_field(default_factory=list)
     # facts for the security-policy fragment (secpol.py); None = not generated
     secpol: Optional[dict] = None
@@ -217,13 +222,9 @@ def load_target(path: str, repo: str) -> TargetSpec:
         if "." not in k or v not in ROLES:
             raise ValueError("target.json 'roles': each entry is \"<format>.<field>\": one of "
                              + ", ".join(ROLES))
+    from .contracts import validate as validate_contract
     for c in spec.contracts:
-        need = {"window": ("format", "offset", "length"), "max": ("format", "field")}.get(
-            c.get("kind"))
-        if need is None or not all(k in c for k in need) or not isinstance(c.get("limit"), int):
-            raise ValueError("target.json 'contracts': each entry needs an integer limit and "
-                             "either kind 'window' with format, offset, length or kind 'max' "
-                             "with format, field")
+        validate_contract(c)
     if spec.instrument and not spec.driver_instrumented:
         raise ValueError("instrumented target needs 'driver_instrumented'")
     if not spec.instrument and not (spec.launch or spec.confirm_buggy):

@@ -4,21 +4,29 @@ patch. Vendor-neutral: the model is whatever command you put in PF_LLM_CMD. It
 gets the prompt on stdin and must print the model's reply on stdout.
 
     PF_LLM_CMD="<your model command>" \\
-      python3 examples/agent_referee/run_session.py \\
+      python3 examples/agent_referee/run_session.py --driver ring_rm \\
         --proposer-cmd "python3 examples/agent_referee/llm_proposer.py"
 
-What the model is shown: the message struct, the driver's state, and the
-function `do_config` as the delivered (planted) build compiles it, plus each
-stored finding as a ticket would carry it (outcome, request bytes, source
-line when there is one) and, from round 2 on, its earlier patches with the
-tool's verdict on each. It is NOT shown the clean twin's checks, the file's
-header comment, the generated guard, or the remediation text of the pack.
-It IS shown the field comments and the fault line of the findings, so the
-fix is not hard to find: one easy case, not a benchmark.
+It works on any of the demo drivers: nothing here names a function or a field.
 
-What it returns: the complete new text of `do_config` in one fenced C block.
-This script splices that function into the source copy at PF_SOURCE. It
-decides nothing: `regress` and `accept` do.
+What the model is shown:
+  - the driver's message header, with its field comments;
+  - the whole driver source as the delivered (planted) build compiles it;
+  - each stored finding as a ticket would carry it: the outcome and the
+    request bytes. No source line, no function name, no backtrace;
+  - one sentence on how the patch will be judged (replay, contract probe,
+    deadline budget), without listing the contracts or the budget;
+  - from round 2 on, its earlier patches with the tool's verdict and reasons.
+
+What it is NOT shown: the clean twin's checks (the other branch of the build
+macro is removed, with every comment that mentions the planted defect or the
+twin), the header comments of both files (they describe the defect), comments
+outside the structs in the message header, the generated guard, the pack's
+remediation text, and the contract list of the target file.
+
+What it returns: the complete text of every function it changes or adds, each
+in a fenced C block. This script splices those functions into the source copy
+at PF_SOURCE. It decides nothing: `regress` and `accept` do.
 
 Everything is recorded in PF_PROPOSER_RECORD: the exact prompt and the exact
 reply. The model itself is recorded only as "a language model, not named".
@@ -34,64 +42,164 @@ import sys
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
-RULES = """You are proposing a patch to a C resource manager for QNX 8.0. An acceptance-test
-tool rejected the delivered build: the requests listed below make the driver exit or stop
-serving. Propose a fix.
+RULES = """You are asked for a patch to a C resource manager for QNX 8.0. An acceptance-test tool
+rejected the delivered build: each request listed under "Stored findings" makes the driver
+exit or stop serving. Below are the driver's message header and its source.
 
-Rules:
-- Change only the function do_config.
-- Reply with the complete new text of do_config in one fenced ```c block, and nothing else.
-- Your patch will be built and the stored requests replayed on it. The replay decides."""
+How your patch is judged: it is built, the stored requests are replayed on it, the field
+contracts declared for the driver's messages are probed, and a 1 kHz client of the driver
+is measured against a deadline budget. Execution decides; nobody reads the diff.
 
+Reply format:
+- For every function you change or add, give the complete function in its own fenced ```c
+  block. Functions only: no new includes, no new globals.
+- Nothing else in the reply."""
 
-def function_span(text: str) -> tuple:
-    """(start, end) of `static int do_config(...) { ... }` in the source."""
-    m = re.search(r"^static int do_config\(.*?\) \{\n", text, re.M | re.S)
-    end = text.index("\n}\n", m.end()) + 3
-    return m.start(), end
-
-
-def as_compiled(func: str) -> str:
-    """The function as the planted build compiles it: the `#ifndef PLANT_1`
-    block (the clean twin's checks) and the comment naming the defect removed."""
-    func = re.sub(r"#ifndef PLANT_1\n.*?#endif\n", "", func, flags=re.S)
-    return re.sub(r" *\/\* PLANT_1:.*?\*\/\n", "", func)
+# comments that would give the answer away: they describe the planted defect,
+# the clean twin, or the guard hook of the test rig
+TELLING = re.compile(r"PLANT|[Pp]lanted|twin|Both builds|PF_GUARD|guard hook|defect|overrun|"
+                     r"sanitizer", re.S)
+COMMENT = re.compile(r"[ \t]*/\*.*?\*/[ \t]*\n?", re.S)
 
 
-def excerpt(text: str, start: str, end: str) -> str:
-    a = text.index(start)
-    return text[a:text.index(end, a) + len(end)]
+def resolve_macros(text: str, defined: set, undefined: set) -> str:
+    """Keep the branch the build compiles for `#ifdef/#ifndef X ... #else ...
+    #endif` when X is in `defined` or `undefined`; other conditionals are left
+    as written."""
+    out, stack = [], []                  # stack of [known, keeping_now]
+    for line in text.split("\n"):
+        m = re.match(r"\s*#\s*(ifdef|ifndef)\s+(\w+)", line)
+        if m:
+            name = m.group(2)
+            if name in defined or name in undefined:
+                on = (name in defined) == (m.group(1) == "ifdef")
+                stack.append([True, on])
+                continue
+            stack.append([False, True])
+        elif re.match(r"\s*#\s*if\b", line):
+            stack.append([False, True])
+        elif re.match(r"\s*#\s*else\b", line) and stack and stack[-1][0]:
+            stack[-1][1] = not stack[-1][1]
+            continue
+        elif re.match(r"\s*#\s*endif\b", line) and stack:
+            known = stack.pop()[0]
+            if known:
+                continue
+        if all(keep for known, keep in stack if known):
+            out.append(line)
+    return "\n".join(out)
+
+
+def strip_telling(text: str) -> str:
+    return COMMENT.sub(lambda m: "" if TELLING.search(m.group(0)) else m.group(0), text)
+
+
+def delivered_view(source: str, macro: str) -> str:
+    """The driver source as the delivered build compiles it, without the file
+    header comment and without any comment that names the defect or the twin."""
+    text = resolve_macros(source, {macro}, {"PF_GUARD_H"})
+    text = re.sub(r"\A\s*/\*.*?\*/\n", "", text, count=1, flags=re.S)
+    text = strip_telling(text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
+
+
+def header_view(header: str) -> str:
+    """The message header: structs with their field comments and the defines.
+    The file comment and the comments between the structs are left out."""
+    text = resolve_macros(header, set(), {"PATHFUZZ_HOST_EXTRACT"})
+    out, depth = [], 0
+    pos = 0
+    for m in COMMENT.finditer(text):
+        chunk = text[pos:m.start()]
+        out.append(chunk)
+        depth += chunk.count("{") - chunk.count("}")
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        trailing = text[line_start:m.start()].strip() != ""
+        if (depth > 0 or trailing) and not TELLING.search(m.group(0)):
+            out.append(m.group(0))
+        pos = m.end()
+    out.append(text[pos:])
+    return re.sub(r"\n{3,}", "\n\n", "".join(out)).strip() + "\n"
+
+
+FUNC_START = re.compile(r"^(?![#/}\s])[^\n;{}=]*?\b(\w+)\s*\([^;{}]*\)\s*\{[ \t]*$", re.M)
+
+
+def functions_in(text: str) -> list:
+    """[(name, start, end)] of every function defined at column 0 in `text`
+    (end = just after its closing brace line)."""
+    out = []
+    for m in FUNC_START.finditer(text):
+        if out and m.start() < out[-1][2]:
+            continue
+        end = text.find("\n}", m.end())
+        if end < 0:
+            continue
+        out.append((m.group(1), m.start(), end + 2))
+    return out
+
+
+def splice(source: str, blocks: list) -> tuple:
+    """Put the functions of the reply's C blocks into `source`: a function that
+    exists is replaced, a new one is inserted before the first one replaced.
+    Returns (new source, [changed names], [added names])."""
+    changed, added, new_funcs = [], [], []
+    for b in blocks:
+        for name, a, e in functions_in(b):
+            new_funcs.append((name, b[a:e]))
+    if not new_funcs:
+        return source, [], []
+    text, first_at = source, None
+    for name, body in new_funcs:
+        spans = {n: (a, e) for n, a, e in functions_in(text)}
+        if name in spans:
+            a, e = spans[name]
+            text = text[:a] + body + text[e:]
+            changed.append(name)
+            first_at = a if first_at is None else min(first_at, a)
+    for name, body in new_funcs:
+        if name in changed:
+            continue
+        spans = {n: (a, e) for n, a, e in functions_in(text)}
+        at = min((spans[c][0] for c in changed if c in spans), default=None)
+        if at is None:
+            continue                        # nothing existing was changed: no anchor
+        text = text[:at] + body + "\n\n" + text[at:]
+        added.append(name)
+    return text, changed, added
+
+
+def finding_line(f: dict) -> str:
+    what = ("the driver exits" if f["verdict"] == "crash"
+            else "the driver stops serving valid requests")
+    if f.get("requests"):
+        return (f"- finding {f['index']}: outcome `{f['verdict']}` ({what}); the requests, in "
+                f"order: {'; '.join(f['requests'])}")
+    return (f"- finding {f['index']}: outcome `{f['verdict']}` ({what}); one devctl "
+            f"{f['devctl']}, {f['minimised_bytes']} payload bytes (hex) `{f['minimised_hex']}`")
 
 
 def build_prompt(ctx: dict, source: str) -> str:
-    with open(os.path.join(REPO, "drivers", "sensor_rm", "sensor_msg.h"), encoding="utf-8") as fh:
+    with open(os.path.join(REPO, ctx["header_file"]), encoding="utf-8") as fh:
         header = fh.read()
     with open(os.path.join(REPO, ctx["pack"], "record.json"), encoding="utf-8") as fh:
         findings = json.load(fh)["findings"]
-    a, b = function_span(source)
-    parts = [RULES, "", "## Message layout (from the driver's header)", "```c",
-             excerpt(header, "struct sensor_config {", "};"),
-             "#define SENSOR_CONFIG_TYPE    0x5343u", "#define SENSOR_CONFIG_VERSION 1u", "```",
-             "", "## Driver state and helper", "```c",
-             excerpt(source, "static uint8_t cfg_data[64];", "} dev;"), "",
-             excerpt(source, "static size_t payload_received(", "\n}\n").rstrip(), "```",
-             "", "## The function to patch (sensor_rm.c)", "```c",
-             as_compiled(source[a:b]).rstrip(), "```", "", "## Stored findings"]
-    for f in findings:
-        src = f.get("source") or {}
-        parts.append(f"- finding {f['index']}: outcome `{f['verdict']}` "
-                     f"({'the driver exits' if f['verdict'] == 'crash' else 'the driver stops serving valid requests'}); "
-                     f"one devctl {f['devctl']}, {f['minimised_bytes']} payload bytes (hex) "
-                     f"`{f['minimised_hex']}`"
-                     + (f"; faults at {src['file']}:{src['line']} in {src['function']}"
-                        if src else "; no source line"))
+    parts = [RULES, "", f"## Message header ({os.path.basename(ctx['header_file'])})", "```c",
+             header_view(header).rstrip(), "```", "",
+             f"## Driver source ({os.path.basename(ctx['source_file'])}), as delivered", "```c",
+             delivered_view(source, ctx["build_macro"]).rstrip(), "```", "",
+             "## Stored findings"]
+    parts += [finding_line(f) for f in findings]
     for r in ctx.get("earlier_rounds") or []:
-        g = r.get("regress") or {}
-        parts += ["", f"## Your patch in round {r['round']}: {r['decision']} by the tool",
-                  "```diff", r["patch"].rstrip(), "```",
-                  f"`regress` verdict: {g.get('verdict')} (exit {g.get('exit_code')}). "
-                  + "; ".join(f"finding {x['index']}: {x['status']} "
-                              f"{x['replays_on_new_build']}" for x in g.get("findings") or [])]
+        g, a = r.get("regress") or {}, r.get("accept") or {}
+        said = [f"`regress`: {g.get('verdict')} (exit {g.get('exit_code')})"]
+        said += [f"  - {x}" for x in g.get("reasons") or []]
+        if a:
+            said.append(f"`accept`: {a.get('verdict')} (exit {a.get('exit_code')})")
+            said += [f"  - {x}" for x in a.get("reasons") or []]
+        parts += ["", f"## Your patch in round {r['round']}: {r['decision']} by the tool"
+                  + (f" ({r['refused_by']})" if r.get("refused_by") else ""),
+                  "```diff", r["patch"].rstrip(), "```", *said]
     return "\n".join(parts) + "\n"
 
 
@@ -111,18 +219,24 @@ def main() -> int:
     reply = p.stdout
     record = {"kind": "language model", "model": "a language model, not named",
               "prompt": prompt, "reply": reply, "exit_code": p.returncode,
-              "shown": "struct, driver state, do_config as the planted build compiles it, the "
-                       "stored findings, earlier patches with their verdicts",
-              "not_shown": "the clean twin's checks, the file header comment, the generated "
-                           "guard, the pack's remediation text"}
-    m = re.search(r"```c\n(.*?)```", reply, re.S)
-    if p.returncode == 0 and m and "do_config" in m.group(1):
-        a, b = function_span(source)
+              "shown": "the message header with its field comments; the whole driver source "
+                       "as the delivered build compiles it; the stored findings as outcome "
+                       "and request bytes; one sentence on how a patch is judged; earlier "
+                       "patches with their verdicts and reasons",
+              "not_shown": "the clean twin's checks; any comment naming the planted defect "
+                           "or the twin; the header comments of both files; a fault line, "
+                           "function name or backtrace of a finding; the generated guard; "
+                           "the pack's remediation text; the contract list and the budget "
+                           "of the target file"}
+    blocks = re.findall(r"```c\n(.*?)```", reply, re.S)
+    new_source, changed, added = (splice(source, blocks) if p.returncode == 0
+                                  else (source, [], []))
+    record["functions_changed"], record["functions_added"] = changed, added
+    record["applied"] = bool(changed) and new_source != source
+    if record["applied"]:
         with open(src_path, "w", encoding="utf-8") as fh:
-            fh.write(source[:a] + m.group(1).rstrip() + "\n" + source[b:])
-        record["applied"] = True
-    else:
-        record["applied"] = False          # the source is left as delivered: no patch
+            fh.write(new_source if new_source.endswith("\n") else new_source + "\n")
+    # else: the source is left as delivered, which the session records as "no change"
     with open(os.environ["PF_PROPOSER_RECORD"], "w", encoding="utf-8") as fh:
         json.dump(record, fh, indent=2)
         fh.write("\n")

@@ -15,11 +15,28 @@
  *      cumulative map;
  *   3. respawns the driver after a crash so the batch continues.
  *
- * Output: one "R <idx> verdict=<v> new=<n> total=<t> [exit=<s>]" line per
- * sequence, then "DONE total=<t>". A verdict is decided purely by execution
- * (did the driver exit; does a valid probe still get a timely reply), never by
- * any field label. Build: qcc ... -o pf_agent pf_agent.c   (NOT instrumented;
- * only the driver is instrumented and writes the shared map).
+ * Output: one "R <idx> verdict=<v> new=<n> total=<t> raw=<r> [exit=<s>]
+ * replies=<list> probe=<status>" line per sequence, then "DONE total=<t>". A
+ * verdict is decided purely by execution (did the driver exit; does a valid
+ * probe still get a timely reply), never by any field label. Build: qcc ... -o
+ * pf_agent pf_agent.c   (NOT instrumented; only the driver is instrumented and
+ * writes the shared map).
+ *
+ * Reply status. The verdict classes (ok / crash / hang / held) say what
+ * happened to the driver. They do not say whether the driver took a request
+ * or turned it down: a request answered with an error (EINVAL and the like)
+ * leaves the driver "ok", the same as one it accepted. So each request of a
+ * sequence (devctl, write, read) also has its reply status recorded, in the
+ * order sent, and so has the valid probe:
+ *
+ *   a          accepted: the call returned EOK
+ *   e<errno>   error reply: the driver answered with that errno
+ *   t          no reply in time (kernel timeout, or the call was held)
+ *   g<errno>   the server went away during the call
+ *   -          nothing was sent (probe not run; a sequence with no request)
+ *
+ * `replies=` is a comma-separated list (at most MAX_REPLIES entries, then "+");
+ * `probe=` is one status. The verdict classes are unchanged by this.
  *
  * A driver that goes silent: a request the driver has received and does not
  * answer keeps its sender REPLY-blocked whatever the sender's kernel timeout
@@ -84,6 +101,39 @@ static volatile int g_stuck;               /* the driver was killed to release a
 static volatile pid_t g_watch_pid = -1;    /* the driver the watcher may kill */
 static volatile int g_held_serving;        /* ...while it still answered a new client */
 static const char *g_probe_dcmd_hex = NULL, *g_probe_hex = NULL;
+
+/* Reply status of every request of the sequence in flight, and of the probe. */
+#define MAX_REPLIES 32
+static char g_replies[MAX_REPLIES * 8 + 8];
+static int g_nreplies;
+static char g_probe_reply[16] = "-";
+
+/* a / e<errno> / t / g<errno>: what came back for one call (see the header) */
+static void reply_status(int rc, int held, char *out, size_t cap) {
+    if (held || rc == ETIMEDOUT) snprintf(out, cap, "t");
+    else if (rc == EOK) snprintf(out, cap, "a");
+    else if (rc == ESRCH || rc == EBADF || rc == ENOTCONN || rc == EFAULT)
+        snprintf(out, cap, "g%d", rc);
+    else snprintf(out, cap, "e%d", rc);
+}
+
+static void note_reply(int rc) {
+    char one[16];
+    size_t used = strlen(g_replies);
+    if (g_nreplies == MAX_REPLIES) {
+        snprintf(g_replies + used, sizeof(g_replies) - used, "+");
+        g_nreplies++;
+    }
+    if (g_nreplies > MAX_REPLIES) return;
+    reply_status(rc, 0, one, sizeof(one));
+    snprintf(g_replies + used, sizeof(g_replies) - used, "%s%s", g_nreplies ? "," : "", one);
+    g_nreplies++;
+}
+
+static void replies_reset(void) {
+    g_replies[0] = 0; g_nreplies = 0;
+    snprintf(g_probe_reply, sizeof(g_probe_reply), "-");
+}
 
 /* A call is held. Is the driver stuck, or does it only keep this one client
  * waiting (a read with nothing to read is answered when there is something)?
@@ -307,8 +357,9 @@ static void run_op(char *line) {
             if (g_fd[slot] >= 0) {
                 call_begin();
                 TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &to, NULL);
-                devctl(g_fd[slot], (int)dcmd, buf, len, NULL);
+                int rc = devctl(g_fd[slot], (int)dcmd, buf, len, NULL);
                 call_end();
+                note_reply(g_stuck ? ETIMEDOUT : rc);
             }
         }
     } else if (k == 'W') {
@@ -318,8 +369,10 @@ static void run_op(char *line) {
             if (g_fd[slot] < 0) g_fd[slot] = dev_open(g_path);
             if (g_fd[slot] >= 0) {
                 call_begin();
-                lseek(g_fd[slot], off, SEEK_SET); if (write(g_fd[slot], buf, len) < 0) {}
+                lseek(g_fd[slot], off, SEEK_SET);
+                int rc = write(g_fd[slot], buf, len) < 0 ? errno : EOK;
                 call_end();
+                note_reply(g_stuck ? ETIMEDOUT : rc);
             }
         }
     } else if (k == 'R') {
@@ -329,14 +382,19 @@ static void run_op(char *line) {
             if (g_fd[slot] < 0) g_fd[slot] = dev_open(g_path);
             if (g_fd[slot] >= 0) {
                 call_begin();
-                lseek(g_fd[slot], off, SEEK_SET); if (read(g_fd[slot], buf, nb) < 0) {}
+                lseek(g_fd[slot], off, SEEK_SET);
+                int rc = read(g_fd[slot], buf, nb) < 0 ? errno : EOK;
                 call_end();
+                note_reply(g_stuck ? ETIMEDOUT : rc);
             }
         }
     }
 }
 
-/* ok / hang: a valid probe message must still get a timely reply */
+/* ok / hang: a valid probe message must still get a timely reply. The reply
+ * status of the probe goes to g_probe_reply: an error reply to the valid
+ * probe keeps the verdict "ok" (the driver is alive and answering), and is
+ * reported as "e<errno>" next to it instead of being folded into "accepted". */
 static const char *probe_verdict(void) {
     if (!g_probe_dcmd_hex) return "ok";
     static unsigned char buf[MAX_LINE];
@@ -349,6 +407,7 @@ static const char *probe_verdict(void) {
     TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &to, NULL);
     int rc = pf_request(fd, g_probe_dcmd_hex, buf, len < 0 ? 0 : (size_t)len, sizeof(buf), NULL);
     call_end();
+    reply_status(rc, g_stuck, g_probe_reply, sizeof(g_probe_reply));
     dev_close(fd);
     if (g_stuck) return "hang";          /* received and never answered */
     if (rc == EOK) return "ok";
@@ -357,7 +416,7 @@ static const char *probe_verdict(void) {
      * corrupted-state fault that only triggers on the next use). */
     if (rc == ESRCH || rc == EBADF || rc == ENOTCONN || rc == EFAULT)
         return "crash";
-    return "ok";                         /* an ordinary error reply (EINVAL etc.) */
+    return "ok";                         /* an error reply (EINVAL etc.): alive; probe=e<errno> */
 }
 
 int main(int argc, char **argv) {
@@ -409,11 +468,15 @@ int main(int argc, char **argv) {
             int was_stuck = g_stuck;
             unsigned raw = 0;
             unsigned neu = cov_harvest(&total, &raw);
+            const char *replies = g_nreplies ? g_replies : "-";
             if (!strcmp(verdict, "crash"))
-                printf("R %d verdict=crash new=%u total=%u raw=%u exit=%d\n", idx, neu, total, raw, sig);
+                printf("R %d verdict=crash new=%u total=%u raw=%u exit=%d replies=%s probe=%s\n",
+                       idx, neu, total, raw, sig, replies, g_probe_reply);
             else
-                printf("R %d verdict=%s new=%u total=%u raw=%u\n", idx, verdict, neu, total, raw);
+                printf("R %d verdict=%s new=%u total=%u raw=%u replies=%s probe=%s\n",
+                       idx, verdict, neu, total, raw, replies, g_probe_reply);
             fflush(stdout);
+            replies_reset();
             close_slots();                         /* fresh connections per sequence */
             idx++;
             int need_fresh = !strcmp(verdict, "crash") || was_stuck

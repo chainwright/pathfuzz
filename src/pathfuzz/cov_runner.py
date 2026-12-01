@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from .campaign import Message
-from .engine import AgentResult, AgentTransport, CovLoop
+from .engine import AgentResult, AgentTransport, CovLoop, reply_counts
 from .extractor import extract_from_file
 from .layout import eval_dcmd, layout_check_source, layouts_for, parse_dcmd_defs
 from .mutator import Mutator
@@ -78,11 +78,14 @@ class GuestAgent(AgentTransport):
             if "=" in tok:
                 k, v = tok.split("=", 1)
                 kv[k] = v
+        rep = kv.get("replies")
         return AgentResult(
             idx=idx, verdict=kv.get("verdict", "ok"),
             new_edges=int(kv.get("new", 0)), total_edges=int(kv.get("total", 0)),
             raw=int(kv.get("raw", 0)),
-            exit_sig=int(kv["exit"]) if "exit" in kv else None)
+            exit_sig=int(kv["exit"]) if "exit" in kv else None,
+            replies=tuple(x for x in rep.split(",") if x and x != "-") if rep else (),
+            probe_reply=kv.get("probe"))
 
     def _drain(self) -> str:
         try:
@@ -396,6 +399,7 @@ def run_campaign(args, log=print) -> CampaignRun:
     t0 = time.monotonic()
     ops_by_kind: dict = {}
     held = 0
+    answered: list = []                    # every AgentResult, for the reply-status counts
     names = {"O": "open", "C": "close", "D": "devctl", "W": "io_write", "R": "io_read"}
 
     def count(seqs):
@@ -405,14 +409,19 @@ def run_campaign(args, log=print) -> CampaignRun:
                 ops_by_kind[k] = ops_by_kind.get(k, 0) + 1
     try:
         count(seeds)
-        loop.seed_run()
+        res0 = agent.run_batch(seeds)      # the valid seeds prime corpus and coverage
+        answered += res0
+        for sq, r in zip(seeds, res0):
+            loop._record(sq, r)
         while loop.tracker.execs < args.execs:
             if args.seconds and time.monotonic() - t0 > args.seconds:
                 break
             n = min(loop.batch_size, args.execs - loop.tracker.execs)
             batch = [loop._next_input() for _ in range(n)]
             count(batch)
-            for sq, r in zip(batch, agent.run_batch(batch)):
+            res = agent.run_batch(batch)
+            answered += res
+            for sq, r in zip(batch, res):
                 held += r.verdict == "held"
                 loop._record(sq, r)
     finally:
@@ -538,6 +547,10 @@ def run_campaign(args, log=print) -> CampaignRun:
         "probe": {"kind": probe_kind, "payload_hex": probe_hex},
         "read_only": cfg.read_only,
         "held_requests": held,
+        # how the requests of the executed inputs were answered (pf_agent's
+        # reply status): an error reply and an accepted request both leave the
+        # driver "ok", so they are counted apart here
+        "reply_status": reply_counts(answered),
         "core_dumper": "stopped (system dumper is not running during the campaign or the "
                        "bystander measurements)",
         "supervisor": ({"kind": "pf_watchdog", "setting": cfg.watchdog} if cfg.watchdog

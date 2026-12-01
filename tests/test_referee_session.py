@@ -1,6 +1,8 @@
-"""The agent's referee (judge round 4, P0-8): a patch proposer outside the
-tool, `regress` and `accept` deciding. Host only: the recorded sessions are
-re-derived from their stored replays and runs; nothing is built or sent."""
+"""The agent's referee (judge round 4, P0-8; round 5, P0-4): a patch proposer
+outside the tool, `regress` and `accept` deciding, and a refusal that says
+why (replay, contract, budget). Host only: the recorded sessions are
+re-derived from their stored replays, contract probes and runs; nothing is
+built or sent."""
 
 import contextlib
 import glob
@@ -18,18 +20,24 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SCRIPT = os.path.join(REPO, "examples", "agent_referee", "run_session.py")
 
 
-def load_script():
-    spec = importlib.util.spec_from_file_location("run_session", SCRIPT)
+def load_script(name="run_session"):
+    spec = importlib.util.spec_from_file_location(
+        name, os.path.join(REPO, "examples", "agent_referee", name + ".py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
+# words that would name a model or its vendor; none may appear in a record
+NAMES = ("claude", "anthropic", "sonnet", "opus", "haiku", "openai", "chatgpt", "gpt-",
+         "gemini", "llama", "mistral", "copilot")
+
+
 class Candidates(unittest.TestCase):
-    def test_both_scripted_candidates_apply_to_the_delivered_source(self):
+    def test_the_scripted_candidates_apply_to_the_delivered_source(self):
         if not shutil.which("patch"):
             self.skipTest("no patch(1) on this host")
-        for k in (1, 2):
+        for k in (1, 2, 3, 4):
             with tempfile.TemporaryDirectory() as tmp:
                 shutil.copyfile(os.path.join(REPO, "drivers", "sensor_rm", "sensor_rm.c"),
                                 os.path.join(tmp, "sensor_rm.c"))
@@ -46,10 +54,79 @@ class Candidates(unittest.TestCase):
         self.assertEqual(t["budget"]["max_missed_per_message"], 5)
         self.assertNotIn("private_findings", t)
 
+    def test_every_patched_build_declares_the_contracts_of_its_driver(self):
+        sys.path.insert(0, os.path.join(REPO, "src"))
+        from pathfuzz import contracts
+        mod = load_script()
+        want = {"sensor_rm": "PLANT_1", "ring_rm": "PLANT_3", "logbuf_rm": "PLANT_2"}
+        for driver, macro in want.items():
+            t = mod.target_json(2, f"sessions/x/round_2/{driver}.c", driver)
+            self.assertIn(f"-D{macro}", t["build"])
+            self.assertEqual(t["confirm_buggy"], f"{driver}_patch_2")
+            self.assertTrue(t["contracts"])
+            for c in t["contracts"]:
+                contracts.validate(c)
+            self.assertTrue(os.path.isfile(os.path.join(REPO, mod.DRIVERS[driver]["pack"],
+                                                        "record.json")))
+        names = [contracts.name(c) for c in mod.target_json(1, "x.c")["contracts"]]
+        self.assertIn("sensor_config.zero must be 0 (reserved)", names)
+        self.assertIn("sensor_config.nbytes <= 64 (sizeof data[])", names)
+
+    def test_only_the_last_candidate_checks_everything_and_one_waits(self):
+        d = os.path.join(REPO, "examples", "agent_referee", "patches")
+        text = {}
+        for k in (1, 2, 3, 4):
+            with open(os.path.join(d, f"patch_{k}.diff")) as fh:
+                text[k] = fh.read()
+        self.assertNotIn("zero", text[2])                 # forgets the reserved field
+        self.assertIn("cfg->zero != 0", text[3])
+        self.assertIn("usleep(", text[3])                 # correct, and slow
+        self.assertIn("cfg->zero != 0", text[4])
+        self.assertNotIn("usleep(", text[4])
+
+
+class RefusalReasons(unittest.TestCase):
+    """Why a round was refused follows from its record, nothing else."""
+
+    def setUp(self):
+        self.m = load_script()
+
+    def test_refused_by(self):
+        f = self.m.refused_by
+        self.assertEqual(f({"regress": {"exit_code": 1, "refusal": ["replay", "contract"]}}),
+                         "replay")
+        self.assertEqual(f({"regress": {"exit_code": 1, "refusal": ["contract"]}}), "contract")
+        self.assertEqual(f({"regress": {"exit_code": 1}}), "replay")      # an earlier record
+        self.assertEqual(f({"regress": {"exit_code": 0},
+                            "accept": {"exit_code": 1, "refusal": ["deadline budget"]}}),
+                         "budget")
+        self.assertEqual(f({"regress": {"exit_code": 0},
+                            "accept": {"exit_code": 1, "refusal": ["finding",
+                                                                   "deadline budget"]}}),
+                         "finding")
+        self.assertEqual(f({"regress": {"exit_code": 0},
+                            "accept": {"exit_code": 1, "refusal": ["contract"]}}), "contract")
+        self.assertEqual(f({"regress": {"exit_code": 2}}), "other")       # nothing concluded
+        self.assertEqual(f({"regress": {"exit_code": 0}, "accept": {"exit_code": 2}}), "other")
+
+    def test_tally_counts_each_patch_once(self):
+        rounds = [{"decision": "refused", "regress": {"exit_code": 1, "refusal": ["replay"]}},
+                  {"decision": "refused", "refused_by": "contract"},
+                  {"decision": "refused", "refused_by": "budget"},
+                  {"decision": "no change proposed"},
+                  {"decision": "passed"}]
+        t = self.m.tally(rounds)
+        self.assertEqual((t["proposed"], t["refused_by_replay"], t["refused_by_contract"],
+                          t["refused_by_budget"], t["passed"], t["no_patch"]),
+                         (4, 1, 1, 1, 1, 1))
+        self.assertEqual(t["proposed"], t["passed"] + sum(
+            t[f"refused_by_{k}"] for k in self.m.REFUSED_BY))
+
 
 class RecordedSessions(unittest.TestCase):
     def setUp(self):
-        self.sessions = sorted(glob.glob(os.path.join(REPO, "sessions", "referee_*")))
+        self.sessions = [os.path.dirname(x) for x in sorted(
+            glob.glob(os.path.join(REPO, "sessions", "*", "session.json")))]
         if not self.sessions:
             self.skipTest("no recorded session")
 
@@ -97,31 +174,155 @@ class RecordedSessions(unittest.TestCase):
                 rdir = os.path.join(s, f"round_{r['round']}")
                 with open(os.path.join(rdir, "proposer.json")) as fh:
                     p = json.load(fh)
-                self.assertTrue(p.get("model"))
-                self.assertFalse(str(p.get("model")).startswith("see "))  # no dangling pointer
+                self.assertEqual(p.get("model"), "a language model, not named")
                 self.assertIn("Stored findings", p["prompt"])
-                self.assertIn("do_config", p["reply"])
                 # the answer was not on the page
-                self.assertNotIn("PLANT_1", p["prompt"])
+                self.assertNotIn("PLANT", p["prompt"])
+                self.assertNotIn("twin", p["prompt"])
                 self.assertNotIn("sizeof(cfg_data)", p["prompt"])
-                self.assertTrue(os.path.getsize(os.path.join(rdir, "patch.diff")) > 0)
+                if rec["schema"].endswith("/1"):
+                    self.assertIn("do_config", p["reply"])
+                else:                                   # the less leading prompt: no fault line
+                    self.assertNotIn("faults at", p["prompt"])
+                    self.assertNotIn(".c:", p["prompt"])
+                if r.get("decision") in ("passed", "refused"):
+                    self.assertTrue(os.path.getsize(os.path.join(rdir, "patch.diff")) > 0)
         if not seen:
             self.skipTest("no model-proposed session recorded")
 
-    def test_the_prompt_leaves_out_the_clean_twin_checks(self):
-        spec = importlib.util.spec_from_file_location(
-            "llm_proposer", os.path.join(REPO, "examples", "agent_referee", "llm_proposer.py"))
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        with open(os.path.join(REPO, "drivers", "sensor_rm", "sensor_rm.c")) as fh:
-            src = fh.read()
-        prompt = mod.build_prompt({"pack": "acceptance/sensor_rm", "earlier_rounds": []}, src)
-        self.assertNotIn("PLANT_1", prompt)
-        self.assertNotIn("sizeof(cfg_data)", prompt)
-        self.assertIn("43530100ffffffff0404000081000000", prompt)
-        a, b = mod.function_span(src)
-        self.assertTrue(src[a:b].startswith("static int do_config("))
-        self.assertTrue(src[a:b].rstrip().endswith("}"))
+    def test_no_record_names_a_model_or_a_vendor(self):
+        for s in sorted(glob.glob(os.path.join(REPO, "sessions", "*"))):
+            for root, _, files in os.walk(s):
+                for f in files:
+                    if not f.endswith((".json", ".md", ".txt", ".diff", ".c")):
+                        continue
+                    with open(os.path.join(root, f), encoding="utf-8", errors="replace") as fh:
+                        low = fh.read().lower()
+                    for w in NAMES:
+                        self.assertNotIn(w, low, f"{os.path.join(root, f)} names {w!r}")
+
+    def test_the_current_rule_scripted_session_shows_each_refusal_and_a_pass(self):
+        mine = []
+        for s in self.sessions:
+            with open(os.path.join(s, "session.json")) as fh:
+                rec = json.load(fh)
+            if rec["schema"].endswith("/2") and rec["rounds"] and \
+                    rec["rounds"][0]["proposer"]["kind"] == "scripted":
+                mine.append(rec)
+        if not mine:
+            self.skipTest("no scripted session under the current rule recorded")
+        rec = mine[-1]
+        self.assertFalse(rec["tool"]["dirty"])
+        r1, r2, r3, r4 = rec["rounds"]
+        self.assertEqual((r1["regress"]["verdict"], r1["refused_by"]),
+                         ("STILL AFFECTED", "replay"))
+        self.assertEqual((r2["regress"]["verdict"], r2["regress"]["exit_code"],
+                          r2["refused_by"]), ("CONTRACT BROKEN", 1, "contract"))
+        self.assertTrue(any("sensor_config.zero must be 0 (reserved)" in x
+                            for x in r2["regress"]["reasons"]))
+        self.assertNotIn("accept", r2)                    # refused before it was priced
+        self.assertEqual((r3["regress"]["verdict"], r3["regress"]["exit_code"]), ("FIXED", 0))
+        self.assertEqual((r3["accept"]["verdict"], r3["accept"]["exit_code"],
+                          r3["accept"]["refusal"], r3["accept"]["findings"],
+                          r3["refused_by"]), ("REJECT", 1, ["deadline budget"], 0, "budget"))
+        self.assertTrue(r3["accept"]["reasons"][0].startswith("refused: deadline budget."))
+        self.assertEqual((r4["regress"]["exit_code"], r4["accept"]["verdict"],
+                          r4["accept"]["exit_code"], r4["decision"]), (0, "ACCEPT", 0, "passed"))
+        self.assertEqual(rec["passed_round"], 4)
+
+    def test_the_earlier_sessions_were_judged_again_and_are_untouched(self):
+        rechecks = {}
+        for s in sorted(glob.glob(os.path.join(REPO, "sessions", "recheck_*"))):
+            with open(os.path.join(s, "session.json")) as fh:
+                rec = json.load(fh)
+            rechecks[rec["recheck_of"]] = rec
+        if not rechecks:
+            self.skipTest("no re-check recorded")
+        model = rechecks.get("sessions/referee_20261201-191248Z")
+        self.assertIsNotNone(model, "the model session was not re-checked")
+        r = model["rounds"][0]
+        self.assertEqual((r["proposer"]["kind"], r["proposer"]["earlier_decision"]),
+                         ("recheck", "passed"))
+        self.assertEqual((r["decision"], r["refused_by"]), ("refused", "contract"))
+        self.assertTrue(any("sensor_config.zero must be 0 (reserved)" in x
+                            for x in r["regress"]["reasons"]))
+        with open(os.path.join(REPO, "sessions", "referee_20261201-191248Z",
+                               "session.json")) as fh:
+            old = json.load(fh)
+        self.assertEqual((old["schema"], old["rounds"][0]["decision"], old["refused"]),
+                         ("pathfuzz.referee-session/1", "passed", 0))
+
+    def test_the_prompt_leaves_out_the_checks_and_the_fault_line(self):
+        mod, rs = load_script("llm_proposer"), load_script()
+        gone = {"sensor_rm": ("sizeof(cfg_data)", "cfg->zero"),
+                "ring_rm": ("min_count > RING_CAPACITY", "min_count == 0"),
+                "logbuf_rm": ("LOGBUF_CAPACITY - put->offset", "put->offset > LOGBUF_CAPACITY")}
+        for driver, d in rs.DRIVERS.items():
+            with open(os.path.join(REPO, d["source"])) as fh:
+                src = fh.read()
+            prompt = mod.build_prompt({"header_file": d["header"], "source_file": d["source"],
+                                       "pack": d["pack"], "build_macro": d["macro"],
+                                       "earlier_rounds": []}, src)
+            for word in ("PLANT", "lanted", "twin", "faults at", "backtrace", ".c:",
+                         "do_config`", "PF_GUARD") + gone[driver]:
+                self.assertNotIn(word, prompt, f"{driver}: {word}")
+            self.assertIn("must be 0", prompt)             # the header's field comments stay
+            self.assertIn("Stored findings", prompt)
+            with open(os.path.join(REPO, d["pack"], "record.json")) as fh:
+                for f in json.load(fh)["findings"]:
+                    self.assertIn(f["minimised_hex"], prompt)
+            self.assertNotIn("do_config", mod.RULES)       # not tied to one function
+            low = prompt.lower()
+            for w in NAMES:
+                self.assertNotIn(w, low)
+
+    def test_a_reply_is_spliced_by_function_name_into_any_driver(self):
+        mod, rs = load_script("llm_proposer"), load_script()
+        for driver, fn in (("sensor_rm", "do_config"), ("ring_rm", "do_read"),
+                           ("logbuf_rm", "do_put")):
+            with open(os.path.join(REPO, rs.DRIVERS[driver]["source"])) as fh:
+                src = fh.read()
+            names = [n for n, _, _ in mod.functions_in(src)]
+            self.assertIn(fn, names)
+            self.assertIn("main", names)
+            body = (f"static int {fn}(resmgr_context_t *ctp, io_devctl_t *msg) {{\n"
+                    "    (void)ctp; (void)msg;\n    return helper_x();\n}")
+            helper = "static int helper_x(void) {\n    return EINVAL;\n}"
+            new, changed, added = mod.splice(src, [helper, body])
+            self.assertEqual((changed, added), ([fn], ["helper_x"]))
+            self.assertLess(new.index("helper_x(void)"), new.index(f"static int {fn}("))
+            self.assertEqual(new.count(f"static int {fn}("), 1)
+            self.assertEqual([n for n, _, _ in mod.functions_in(new)].count("main"), 1)
+            # a reply with no function leaves the source alone
+            self.assertEqual(mod.splice(src, ["int x = 1;"]), (src, [], []))
+
+
+class Scoreboard(unittest.TestCase):
+    def test_sessions_md_is_what_the_records_give(self):
+        sb = load_script("scoreboard")
+        path = os.path.join(REPO, "SESSIONS.md")
+        if not os.path.isfile(path):
+            self.skipTest("no SESSIONS.md yet")
+        with open(path, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), sb.render(sb.load()),
+                             "SESSIONS.md is stale: examples/agent_referee/scoreboard.py --write")
+
+    def test_the_columns_add_up(self):
+        sb, rs = load_script("scoreboard"), load_script()
+        for s in sb.load():
+            t = s["_tally"]
+            self.assertEqual(t["proposed"], t["passed"] + sum(
+                t[f"refused_by_{k}"] for k in rs.REFUSED_BY), s["_name"])
+            if s["schema"] == rs.SCHEMA:
+                self.assertEqual(s["scoreboard"], t, s["_name"])
+
+
+class RecordedSessionsTail(unittest.TestCase):
+    def setUp(self):
+        self.sessions = sorted(glob.glob(os.path.join(REPO, "sessions", "*", "session.json")))
+        self.sessions = [os.path.dirname(x) for x in self.sessions]
+        if not self.sessions:
+            self.skipTest("no recorded session")
 
     def test_no_session_names_a_merge(self):
         for s in self.sessions:

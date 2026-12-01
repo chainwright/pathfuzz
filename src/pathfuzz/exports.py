@@ -195,6 +195,17 @@ def junit(rec: dict) -> str:
                       None if p.get("proved") else "guard not proved: " + "; ".join(p.get("reasons") or []),
                       f"replay on the guarded build: {p.get('replay_guarded')}; valid seeds "
                       f"{p.get('valid_seeds_ok')}"))
+    if rec.get("contract_probe") is not None:      # declared contracts, probed by execution
+        from .contracts import judge
+        cj = judge(rec["contract_probe"])
+        for row in cj["rows"]:
+            got = "; ".join(f"{p['what']}: {p['status']}" for p in row["probes"])
+            cases.append((f"contract held: {row.get('name')}",
+                          None if row["status"] == "held" else f"contract {row['status']}", got))
+        for c in cj["controls"]:
+            cases.append((f"valid {c.get('format')} message still accepted",
+                          None if c["status"] == "accepted" else f"valid message {c['status']}",
+                          ""))
     if rec.get("verdict") == "INCONCLUSIVE":
         cases.append(("verdict", "INCONCLUSIVE: " + " ".join(rec.get("reasons") or []), ""))
     fails = sum(1 for c in cases if c[1])

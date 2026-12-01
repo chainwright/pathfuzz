@@ -32,6 +32,41 @@ class AgentResult:
     total_edges: int
     raw: int = 0
     exit_sig: Optional[int] = None
+    # reply status per request of the sequence, in the order sent, and of the
+    # valid probe after it (pf_agent.c): "a" accepted, "e<errno>" error reply,
+    # "t" no reply in time, "g<errno>" server gone. Empty / None from an agent
+    # that does not report it. The verdict classes above do not depend on it.
+    replies: tuple = ()
+    probe_reply: Optional[str] = None
+
+
+REPLY_CLASSES = {"a": "accepted", "e": "error reply", "t": "no reply", "g": "server gone"}
+
+
+def reply_class(status: Optional[str]) -> Optional[str]:
+    """"accepted" / "error reply" / "no reply" / "server gone" for one reply
+    status of pf_agent; None for "-" (nothing sent) or an unknown token."""
+    return REPLY_CLASSES.get((status or "")[:1])
+
+
+def reply_counts(results) -> Optional[dict]:
+    """How the requests of a set of executed inputs were answered. None when
+    the agent reported no reply status at all (a run from before it did)."""
+    counts = {v: 0 for v in REPLY_CLASSES.values()}
+    probe_error, seen = 0, False
+    for r in results:
+        for st in r.replies:
+            c = reply_class(st)
+            if c:
+                counts[c] += 1
+                seen = True
+        if r.probe_reply is not None:
+            seen = True
+            probe_error += reply_class(r.probe_reply) == "error reply"
+    if not seen:
+        return None
+    return {"requests": sum(counts.values()), **counts,
+            "valid_probe_error_replies": probe_error}
 
 
 class AgentTransport:

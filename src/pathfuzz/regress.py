@@ -23,9 +23,19 @@ They come from a second pack, the one `pathfuzz accept` wrote for the new
 build (`--new-pack`): a finding there that is not a stored one is new. Without
 `--new-pack` the report says that nothing new was looked for.
 
-Exit code: 0 every stored finding is fixed and no new one is known; 1 at least
-one is still affected or new; 2 inconclusive (the new build does not answer
-its own valid request, nothing could be replayed, or a replay failed).
+A build that no longer reproduces the stored findings can still have lost a
+check its interface promises. When the target file of the new build declares
+field contracts (`contracts`, see contracts.py), each one is probed on the new
+build after the replays: messages that break that contract and nothing else
+must get an error reply, and the valid message of the format must still be
+accepted. A contract that is not enforced gives the verdict CONTRACT BROKEN
+and names the contract.
+
+Exit code: 0 every stored finding is fixed, no new one is known and every
+declared contract is held; 1 at least one is still affected or new, or a
+declared contract is broken; 2 inconclusive (the new build does not answer its
+own valid request, nothing could be replayed, a replay failed, or a contract
+probe was not delivered).
 
 "Fixed" means these reproducers no longer reproduce. It is not a statement
 about the defect class and not a proof for other inputs.
@@ -49,6 +59,10 @@ LIMITS = [
     "Replays run in an emulator (QEMU TCG). No timing is measured here: pricing a build is "
     "`pathfuzz accept`.",
 ]
+CONTRACT_LIMIT = ("A contract probe is a handful of messages per declared contract. A held "
+                  "contract means those messages were turned down, not that the check is right "
+                  "for every value; a contract nobody declared is not probed.")
+CONTRACT_BROKEN = "CONTRACT BROKEN"
 
 
 class PackMismatch(ValueError):
@@ -120,10 +134,20 @@ def new_rows(old_findings: list, new_findings: Optional[list]) -> Optional[list]
 
 
 def decide(rows: list, new: Optional[list], control_ok: Optional[bool],
-           stored_count: int) -> dict:
+           stored_count: int, contract: Optional[dict] = None) -> dict:
+    """`contract` is the recorded contract probe of the new build (None when
+    its target file declares no contract): judged here, purely."""
+    from .contracts import judge
     counts = {s: sum(r["status"] == s for r in rows) for s in (FIXED, AFFECTED, NOT_REPLAYED)}
     counts[NEW] = len(new) if new is not None else None
-    reasons = []
+    cj = judge(contract)
+    reasons, refusal = [], []
+    if counts[AFFECTED]:
+        refusal.append("replay")
+    if new:
+        refusal.append("new finding")
+    if cj["broken"]:
+        refusal.append("contract")
     if control_ok is False:
         verdict, code = "INCONCLUSIVE", 2
         reasons.append("the new build did not answer its own valid request; nothing is "
@@ -139,13 +163,33 @@ def decide(rows: list, new: Optional[list], control_ok: Optional[bool],
         verdict, code = "INCONCLUSIVE", 2
         reasons.append(f"{counts[NOT_REPLAYED] + stored_count - len(rows)} stored finding(s) "
                        f"could not be replayed")
+    elif cj["broken"]:
+        # the stored reproducers are gone, but a check the interface declares
+        # is gone too: not a fix
+        verdict, code = CONTRACT_BROKEN, 1
+        reasons.append(f"{counts[FIXED]} of {stored_count} stored finding(s) no longer "
+                       f"reproduce, but the build does not hold its declared contracts")
+    elif cj["inconclusive"]:
+        verdict, code = "INCONCLUSIVE", 2
     else:
         verdict, code = "FIXED", 0
         reasons.append(f"{counts[FIXED]} of {stored_count} stored finding(s) no longer "
                        f"reproduce" if stored_count else "the pack has no stored finding")
+        if cj["probed"]:
+            reasons.append(f"{len(cj['held'])} declared contract(s) probed and held; the "
+                           "valid message(s) are still accepted")
+    if control_ok is not False:
+        reasons += cj["reasons"]
     if new is None:
         reasons.append("no pack of the new build was given: new findings were not looked for")
-    return {"verdict": verdict, "exit_code": code, "counts": counts, "reasons": reasons}
+    out = {"verdict": verdict, "exit_code": code, "counts": counts, "reasons": reasons}
+    if contract is not None:
+        # only a report with a contract probe carries these, so a record from
+        # before the probe existed recomputes to itself
+        out["refusal"] = refusal if code == 1 else []
+        out["contracts"] = {"probed": len(cj["rows"]), "held": cj["held"],
+                            "dropped": cj["dropped"], "valid_refused": cj["valid_refused"]}
+    return out
 
 
 def stored_count(rec: dict) -> int:
@@ -163,19 +207,26 @@ def stored_findings(rec: dict) -> list:
 
 def build_report(old_rec: dict, replays: dict, control: Optional[dict], new_rec: Optional[dict],
                  old_pack: str, new_target: dict, new_pack: Optional[str] = None,
-                 tool: Optional[dict] = None, generated_utc: Optional[str] = None) -> dict:
+                 tool: Optional[dict] = None, generated_utc: Optional[str] = None,
+                 contract_probe: Optional[dict] = None) -> dict:
     old = stored_findings(old_rec)
     rows = rows_for(old, replays)
     counts_only = new_rec is not None and isinstance(new_rec.get("findings"), dict)
     new = new_rows(old, stored_findings(new_rec)
                    if new_rec is not None and not counts_only else None)
     ctl_ok = None if control is None else control.get("verdict") == "ok"
-    d = decide(rows, new, ctl_ok, stored_count(old_rec))
+    d = decide(rows, new, ctl_ok, stored_count(old_rec), contract_probe)
     if counts_only:
         d["reasons"][-1] = (f"the new build's pack gives counts only ({stored_count(new_rec)} "
                             f"finding(s)): it cannot be compared with the stored ones")
+    extra = {}
+    if contract_probe is not None:
+        from .contracts import judge
+        j = judge(contract_probe)
+        extra = {"contract_probe": dict(contract_probe, contracts=j["rows"],
+                                        controls=j["controls"])}
     return {
-        "schema": SCHEMA, **d,
+        "schema": SCHEMA, **d, **extra,
         "label": "QEMU TCG, emulated",
         "generated_utc": generated_utc,
         "tool": tool,
@@ -190,7 +241,7 @@ def build_report(old_rec: dict, replays: dict, control: Optional[dict], new_rec:
         "findings": rows,
         "new_findings": new,
         "replays": replays,
-        "limits": LIMITS,
+        "limits": LIMITS + ([CONTRACT_LIMIT] if contract_probe is not None else []),
     }
 
 
@@ -203,10 +254,16 @@ def recompute(report: dict, old_rec: Optional[dict] = None) -> dict:
                for r in report["findings"]]
     rows = rows_for(rows_in, report["replays"])
     ctl = report.get("control")
+    cp = report.get("contract_probe")
     d = decide(rows, report.get("new_findings"),
                None if ctl is None else ctl.get("verdict") == "ok",
-               report["stored"]["findings"])
-    return {**report, **d, "findings": rows}
+               report["stored"]["findings"], cp)
+    out = {**report, **d, "findings": rows}
+    if cp is not None:                       # statuses re-derived from the raw probe results
+        from .contracts import judge
+        j = judge(cp)
+        out["contract_probe"] = dict(cp, contracts=j["rows"], controls=j["controls"])
+    return out
 
 
 def render_text(rep: dict) -> str:
@@ -235,6 +292,9 @@ def render_text(rep: dict) -> str:
                        f"({n['outcome']}, {n['bytes']} bytes)")
         if not rep["new_findings"]:
             out.append(f"new findings: none in {rep['new_pack']}")
+    if rep.get("contract_probe") is not None:
+        from .contracts import render_text as contract_lines
+        out += contract_lines(rep["contract_probe"])
     out.append("")
     out += [f"limit: {x}" for x in rep["limits"]]
     return "\n".join(out) + "\n"
@@ -288,7 +348,9 @@ def check_reproducers(pack: str, old_rec: dict) -> dict:
 
 def run_live(pack: str, target_json: str, n_replays: int = 3, log=print) -> tuple:
     """Build the new target and the stored reproducers, replay each one
-    `n_replays` times on a fresh driver. Returns (replays, control, new_build)."""
+    `n_replays` times on a fresh driver, then probe the contracts the target
+    file declares. Returns (replays, control, new_build, stored record, tool,
+    contract probe or None)."""
     from . import cov_runner as cr
     from .accept import _git, sha256_file
     from .confirm import _sh
@@ -314,6 +376,10 @@ def run_live(pack: str, target_json: str, n_replays: int = 3, log=print) -> tupl
         tgt.put([rbin])
         replays[idx] = [tgt.replay_bin(driver, name).verdict.value for _ in range(n_replays)]
         log(f"finding {idx}: {replays[idx]}")
+    from . import contracts
+    from .targetspec import load_seeds
+    probe = contracts.run_probes(tgt, driver, spec.contracts, layouts, dcmds,
+                                 load_seeds(cfg.seeds), log=log)
     host_bin = next((p for p in [os.path.join(cr.OUT_BIN, driver), *spec.push]
                      if os.path.isfile(p if os.path.isabs(p) else os.path.join(cr.REPO, p))), None)
     if host_bin and not os.path.isabs(host_bin):
@@ -324,7 +390,7 @@ def run_live(pack: str, target_json: str, n_replays: int = 3, log=print) -> tupl
                  "sha256": sha256_file(host_bin) if host_bin else None,
                  "replays_per_finding": n_replays,
                  "guest": (tgt.run("uname -a").strip().splitlines() or [None])[0]}
-    return replays, control, new_build, old_rec, _git(cr.REPO)
+    return replays, control, new_build, old_rec, _git(cr.REPO), probe
 
 
 def write_out(rep: dict, out: str) -> None:
@@ -374,14 +440,15 @@ def _main(args) -> tuple:
         print(f"regress: {reason}", file=sys.stderr)
         return 2, None, reason
     try:
-        replays, control, new_build, old_rec, tool = run_live(args.pack, args.target,
-                                                              args.replays)
+        replays, control, new_build, old_rec, tool, probe = run_live(args.pack, args.target,
+                                                                     args.replays)
     except PackMismatch as e:
         print(f"regress: {e}", file=sys.stderr)
         return 2, None, str(e)
     rep = build_report(old_rec, replays, control, new_rec, args.pack.rstrip(os.sep), new_build,
                        new_pack=args.new_pack, tool=tool,
-                       generated_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+                       generated_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                       contract_probe=probe)
     if args.out:
         write_out(rep, args.out)
     print(render_text(rep), end="")

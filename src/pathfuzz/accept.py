@@ -21,9 +21,11 @@ Exit code: 0 ACCEPT, 1 REJECT, 2 INCONCLUSIVE (nothing measured / harness error)
 The verdict is about the build as delivered, against the stated budget:
 
     REJECT        a message made the driver exit or stop answering, or a priced
-                  message cost the bystander more than the budget;
-    ACCEPT        no finding in the executed inputs and every priced message
-                  stayed inside the budget;
+                  message cost the bystander more than the budget, or the build
+                  does not hold a contract its target file declares
+                  (contracts.py: the reasons name the contract);
+    ACCEPT        no finding in the executed inputs, every priced message
+                  stayed inside the budget and every declared contract held;
     INCONCLUSIVE  no inputs executed or no bystander cost measured.
 
 A proved guard does not flip REJECT: it shows the fix works on these
@@ -284,7 +286,15 @@ def _n(x):
         return None
 
 
+REFUSAL_FINDING, REFUSAL_BUDGET, REFUSAL_CONTRACT = "finding", "deadline budget", "contract"
+
+
 def decide(result: dict, budget: int, proofs: Optional[list] = None) -> dict:
+    """The verdict, its reasons and, for a REJECT, why (`refusal`): any of
+    "finding" (a message made the driver exit or stop answering), "deadline
+    budget" (a priced message cost our 1 kHz client more than the budget) and
+    "contract" (a declared contract is not enforced, `result["contract_probe"]`)."""
+    from .contracts import judge
     findings = result.get("findings", []) or []
     meta = result.get("meta", {}) or {}
     execs = meta.get("execs")
@@ -293,6 +303,7 @@ def decide(result: dict, budget: int, proofs: Optional[list] = None) -> dict:
     rows = bystander_rows(result, budget)
     over = [r for r in rows if r["within_budget"] is False and r["kind"] != "reference"]
     measured = [r for r in rows if r["within_budget"] is not None and r["kind"] != "reference"]
+    cj = judge(result.get("contract_probe"))
     reasons = []
     proved_all = bool(proofs) and bool(findings) and \
         {p.get("finding") for p in proofs if p.get("proved")} >= set(range(1, len(findings) + 1))
@@ -307,6 +318,15 @@ def decide(result: dict, budget: int, proofs: Optional[list] = None) -> dict:
                                          "no bystander cost was measured."))
     elif over:
         verdict = "REJECT"
+        # no finding: the build survives every executed input and is refused
+        # for what one message costs the client
+        reasons.append(f"refused: deadline budget. 0 findings in {execs} executed inputs, but "
+                       f"{len(over)} priced message(s) cost our 1 kHz client more than the "
+                       f"budget of {budget} missed deadlines.")
+    elif cj["broken"]:
+        verdict = "REJECT"
+    elif cj["inconclusive"]:
+        verdict = "INCONCLUSIVE"
     elif all(r["message"].endswith(PROBE_ONLY) for r in measured):
         # nothing was delivered but the probe itself: the row is the quiet run
         # against itself, so "inside the budget" would say nothing
@@ -321,6 +341,11 @@ def decide(result: dict, budget: int, proofs: Optional[list] = None) -> dict:
     for r in over:
         reasons.append(f"{r['message']}: bystander median excess {r['excess_median']} missed "
                        f"deadlines is over the budget of {budget}.")
+    if verdict != "INCONCLUSIVE" or cj["inconclusive"]:
+        reasons += cj["reasons"]
+    if verdict == "ACCEPT" and cj["probed"]:
+        reasons.append(f"{len(cj['held'])} declared contract(s) probed and held; the valid "
+                       "message(s) are still accepted.")
     if findings and proofs:
         if proved_all:
             reasons.append(f"With the generated guard compiled in, all {len(findings)} "
@@ -330,8 +355,29 @@ def decide(result: dict, budget: int, proofs: Optional[list] = None) -> dict:
         else:
             n = sum(1 for p in proofs if p.get("proved"))
             reasons.append(f"A guard was proved for {n} of {len(findings)} finding(s).")
+    refusal = []
+    if verdict == "REJECT":
+        refusal = ([REFUSAL_FINDING] if findings else []) + \
+                  ([REFUSAL_BUDGET] if over else []) + \
+                  ([REFUSAL_CONTRACT] if cj["broken"] else [])
     return {"verdict": verdict, "exit_code": EXIT[verdict], "reasons": reasons,
-            "budget": budget, "guard_proved_for_all_findings": proved_all}
+            "budget": budget, "guard_proved_for_all_findings": proved_all,
+            "refusal": refusal}
+
+
+def refusal_of(rec: dict) -> list:
+    """Why a pack record is a REJECT, read from the record itself (so a pack
+    written before the field existed answers too): "finding", "deadline
+    budget", "contract". Empty for ACCEPT and INCONCLUSIVE."""
+    from .contracts import judge
+    if rec.get("verdict") != "REJECT":
+        return []
+    fs = rec.get("findings")
+    n = fs.get("count") if isinstance(fs, dict) else len(fs or [])
+    over = any(r.get("within_budget") is False and r.get("kind") != "reference"
+               for r in rec.get("bystander_table") or [])
+    return ([REFUSAL_FINDING] if n else []) + ([REFUSAL_BUDGET] if over else []) + \
+           ([REFUSAL_CONTRACT] if judge(rec.get("contract_probe"))["broken"] else [])
 
 
 # --------------------------------------------------------------------------
@@ -591,6 +637,15 @@ def _write_pack(run_dir: str, target_json: str, budget: int, out: str, repo: str
         "limits": limits_for(env, result),
         "not_built": NOT_BUILT,
     }
+    if result.get("contract_probe") is not None:
+        # only a run that probed declared contracts carries this, so a pack
+        # re-packed from an earlier run is unchanged
+        from .contracts import judge
+        from .regress import CONTRACT_LIMIT
+        cj = judge(result["contract_probe"])
+        record["contract_probe"] = dict(result["contract_probe"], contracts=cj["rows"],
+                                        controls=cj["controls"])
+        record["limits"] = record["limits"] + [CONTRACT_LIMIT]
     page = html_report.render_html(shown, repo=None, budget=budget, timeline_html=timeline_html,
                                    proofs=proofs_shown, verdict=verdict, limits=limits_for(env, result),
                                    title="Pathfuzz acceptance record" + (
@@ -672,6 +727,12 @@ def run_live(target_json: str, budget: int, execs: int, rt_runs: int, log=print)
             f["rt_cost_no_watchdog"] = _report.rt_cost_summary(r0, b0)
             log(f"reference without watchdog: excess "
                 f"{f['rt_cost_no_watchdog'].get('excess_missed_median')}")
+
+    # declared contracts, probed on the build as delivered (contracts.py)
+    if spec.contracts:
+        from . import contracts
+        result["contract_probe"] = contracts.run_probes(
+            tgt, cfg.confirm_buggy, spec.contracts, run.layouts, run.dcmds, raw_seeds, log=log)
 
     panels, proofs = [], []
     inputs = [harden.GuardInput(i, f["verdict"], f["format_name"], int(f["dcmd"], 16),
@@ -768,6 +829,16 @@ def _ifs_path() -> str:
 VERDICT_SCHEMA = "pathfuzz.verdict/1"
 
 
+def _contracts_brief(cp: Optional[dict]) -> Optional[dict]:
+    """Names of the declared contracts by outcome; None when none was probed."""
+    from .contracts import judge
+    j = judge(cp)
+    if not j["probed"]:
+        return None
+    return {"probed": len(j["rows"]), "held": j["held"], "dropped": j["dropped"],
+            "valid_refused": j["valid_refused"]}
+
+
 def verdict_json(rec: dict, out: str) -> dict:
     """The one object `accept --json` prints: what a script or a coding agent
     needs to act on the verdict, with the paths of the evidence behind it."""
@@ -775,8 +846,11 @@ def verdict_json(rec: dict, out: str) -> dict:
     private = isinstance(fs, dict)
     return {"schema": VERDICT_SCHEMA, "command": "accept",
             "verdict": rec["verdict"], "exit_code": rec["exit_code"],
+            # why a REJECT: "finding", "deadline budget", "contract" (any of them)
+            "refusal": refusal_of(rec),
             "reasons": rec["reasons"], "label": rec["label"],
             "target": rec["target"]["name"],
+            "contracts": _contracts_brief(rec.get("contract_probe")),
             "budget": {k: rec["budget"][k] for k in ("max_missed_per_message", "from")},
             "executed_inputs": (rec["campaign"]["meta"] or {}).get("execs"),
             "findings": fs.get("count") if private else len(fs),
