@@ -1,0 +1,276 @@
+{
+  "round": 1,
+  "driver": "sensor_rm",
+  "source_file": "drivers/sensor_rm/sensor_rm.c",
+  "header_file": "drivers/sensor_rm/sensor_msg.h",
+  "pack": "acceptance/sensor_rm",
+  "build_macro": "PLANT_1",
+  "handling_record": {
+    "document": {
+      "category": "pathfuzz_test_record",
+      "title": "Handling record for sensor_rm",
+      "tracking": {
+        "id": "PF-sensor_rm-20261127-084359Z",
+        "generated_utc": "2026-12-01T18:59:50Z",
+        "generator": {
+          "name": "pathfuzz",
+          "commit": "a4cbf83143e20ad4857cf08eb408fc86010133d8"
+        }
+      },
+      "notes": [
+        "Field names follow the CSAF/VEX vocabulary (product, status, impact, remediation) so the entries are easy to map. This is not a CSAF document and it was not validated as one.",
+        "A test record against a stated budget. It makes no statement about any standard or regulation and is not a certificate.",
+        "Under emulation (QEMU TCG) our 1 kHz client woke more than 1 ms late on 1210 to 2068 of 3000 ticks per run (40-69 % of the ticks; median of the row medians 1686.75). A missed deadline is a request of our client that failed or took longer than 1 ms from issue to reply. A period in which our client's own loop woke more than 1 ms after its slot is also counted as a late wake-up (late_wakeups). The wake-up delay itself is not charged: each deadline is timed from when the request is issued. A tick that woke late still counts as missed if its request fails or is slow. The threshold for a late wake-up is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+      ]
+    },
+    "product": {
+      "name": "sensor_rm",
+      "device_path": "/dev/sensor",
+      "origin": "planted",
+      "licence": "Apache-2.0",
+      "upstream": null,
+      "binaries_sha256": {
+        "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+        "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+        "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+        "rt_client": "5bf9ab0fda2d6ffeeaceb4d9dad989c5f1181fbc604216717412fdacb6818d2b",
+        "sensor_rm_noasan": "92ebd1366e5fe35c840c423b184d9e144443bd0e49ca4e4e00c420f1a6f38025",
+        "sensor_rm_p1_cov": "fd43f7460b05ce96b288905a8bad4285a8412b898c092e2b04c4f82f9375c692",
+        "sensor_rm_p1_guarded": "01ecdb521d8e003a939e56d61a884476f64191530e45d0665165d3b153984a64",
+        "sensor_rm_p1_noasan": "2f35c866cfefc76e8a276df773441414113f60045ca5619bd7851c5d3cf37370"
+      },
+      "header": {
+        "file": "drivers/sensor_rm/sensor_msg.h",
+        "sha256": "c030909a0e3be028e9ae46f26a14019bb8ab3404ac459cb12bda954535b6b482"
+      },
+      "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+    },
+    "verdict": "REJECT",
+    "budget": {
+      "period_us": 1000,
+      "deadline_us": 1000,
+      "max_missed_per_message": 5,
+      "from": "--budget",
+      "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
+    },
+    "summary": "2 findings in 300 executed inputs",
+    "findings": [
+      {
+        "id": "PF-sensor_rm-20261127-084359Z-1",
+        "product": {
+          "name": "sensor_rm",
+          "binaries_sha256": {
+            "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+            "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+            "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+            "rt_client": "5bf9ab0fda2d6ffeeaceb4d9dad989c5f1181fbc604216717412fdacb6818d2b",
+            "sensor_rm_noasan": "92ebd1366e5fe35c840c423b184d9e144443bd0e49ca4e4e00c420f1a6f38025",
+            "sensor_rm_p1_cov": "fd43f7460b05ce96b288905a8bad4285a8412b898c092e2b04c4f82f9375c692",
+            "sensor_rm_p1_guarded": "01ecdb521d8e003a939e56d61a884476f64191530e45d0665165d3b153984a64",
+            "sensor_rm_p1_noasan": "2f35c866cfefc76e8a276df773441414113f60045ca5619bd7851c5d3cf37370"
+          }
+        },
+        "status": "affected",
+        "status_scope": "the build as delivered, on the tested image",
+        "outcome": "driver-stops-serving",
+        "description": "One request left the driver unable to serve valid requests.",
+        "evidence": {
+          "replays_on_delivered_build": [
+            "hang",
+            "hang",
+            "hang"
+          ],
+          "replays_on_clean_twin": [
+            "ok",
+            "ok",
+            "ok"
+          ],
+          "source": null
+        },
+        "impact": {
+          "metric": "missed 1 ms deadlines of a 1 kHz client of the driver, median over repeated runs, minus the quiet baseline",
+          "missed_deadlines": {
+            "n": 10,
+            "median": 42,
+            "min": 38,
+            "max": 52
+          },
+          "baseline": {
+            "n": 10,
+            "median": 4,
+            "min": 0,
+            "max": 8
+          },
+          "excess_median": 38,
+          "budget": 5,
+          "within_budget": false,
+          "recovery": {
+            "runs": 10,
+            "runs_restarted": 10,
+            "runs_still_out_at_end": 0,
+            "cause": [
+              "watchdog"
+            ],
+            "heartbeat_errnos": [
+              2,
+              9,
+              25
+            ],
+            "detect_ms": {
+              "n": 10,
+              "median": 30.784,
+              "min": 27.428,
+              "max": 37.386
+            },
+            "restart_ms": {
+              "n": 10,
+              "median": 11.425,
+              "min": 9.469,
+              "max": 13.242
+            },
+            "restore_ms": {
+              "n": 10,
+              "median": 42.242,
+              "min": 38.508,
+              "max": 50.722
+            },
+            "false_alarms_before_message": 0,
+            "baseline_restarts": 0,
+            "config": {
+              "path": "/dev/sensor",
+              "period_ms": 10,
+              "deadline_ms": 20,
+              "max_miss": 3
+            }
+          },
+          "measured_on": "QEMU TCG, emulated"
+        },
+        "reproducer": {
+          "file": "reproducers/repro_1.c",
+          "sha256": "88e71ab9aa2b32b143375c42e6554cbebb01cf67e37bd4a3d0b404165c2fd85e"
+        },
+        "request": {
+          "format": "sensor_config",
+          "bytes": 16
+        },
+        "remediation": {
+          "category": "mitigation",
+          "state": "guard proved by replay; delivered build not rebuilt",
+          "detail": "A generated input check rejects the recorded request, valid requests still pass, and the bystander stays inside the budget. The delivered build has to be rebuilt and tested again.",
+          "guard": {
+            "file": "guards/pf_guard.h",
+            "sha256": "2d23a5d3152022b97763133328698d4d7952a49c3f755ef910825dc22163bcc2"
+          }
+        },
+        "disclosure": "own test driver: public"
+      },
+      {
+        "id": "PF-sensor_rm-20261127-084359Z-2",
+        "product": {
+          "name": "sensor_rm",
+          "binaries_sha256": {
+            "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+            "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+            "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+            "rt_client": "5bf9ab0fda2d6ffeeaceb4d9dad989c5f1181fbc604216717412fdacb6818d2b",
+            "sensor_rm_noasan": "92ebd1366e5fe35c840c423b184d9e144443bd0e49ca4e4e00c420f1a6f38025",
+            "sensor_rm_p1_cov": "fd43f7460b05ce96b288905a8bad4285a8412b898c092e2b04c4f82f9375c692",
+            "sensor_rm_p1_guarded": "01ecdb521d8e003a939e56d61a884476f64191530e45d0665165d3b153984a64",
+            "sensor_rm_p1_noasan": "2f35c866cfefc76e8a276df773441414113f60045ca5619bd7851c5d3cf37370"
+          }
+        },
+        "status": "affected",
+        "status_scope": "the build as delivered, on the tested image",
+        "outcome": "driver-exits",
+        "description": "One request made the driver process exit.",
+        "evidence": {
+          "replays_on_delivered_build": [
+            "crash",
+            "crash",
+            "crash"
+          ],
+          "replays_on_clean_twin": [
+            "ok",
+            "ok",
+            "ok"
+          ],
+          "source": {
+            "file": "sensor_rm/sensor_rm.c",
+            "line": 75,
+            "function": "do_config"
+          }
+        },
+        "impact": {
+          "metric": "missed 1 ms deadlines of a 1 kHz client of the driver, median over repeated runs, minus the quiet baseline",
+          "missed_deadlines": {
+            "n": 10,
+            "median": 11,
+            "min": 7,
+            "max": 20
+          },
+          "baseline": {
+            "n": 10,
+            "median": 3,
+            "min": 0,
+            "max": 8
+          },
+          "excess_median": 8,
+          "budget": 5,
+          "within_budget": false,
+          "recovery": {
+            "runs": 10,
+            "runs_restarted": 10,
+            "runs_still_out_at_end": 0,
+            "cause": [
+              "exit"
+            ],
+            "heartbeat_errnos": [
+              9
+            ],
+            "detect_ms": null,
+            "restart_ms": {
+              "n": 10,
+              "median": 10.643,
+              "min": 6.885,
+              "max": 12.753
+            },
+            "restore_ms": {
+              "n": 10,
+              "median": 11.855,
+              "min": 7.829,
+              "max": 14.588
+            },
+            "false_alarms_before_message": 0,
+            "baseline_restarts": 0,
+            "config": {
+              "path": "/dev/sensor",
+              "period_ms": 10,
+              "deadline_ms": 20,
+              "max_miss": 3
+            }
+          },
+          "measured_on": "QEMU TCG, emulated"
+        },
+        "reproducer": {
+          "file": "reproducers/repro_2.c",
+          "sha256": "3a798c14427629e2161737a5f71fffad765bc717f66d4a0aa5d5d34d50626fd0"
+        },
+        "request": {
+          "format": "sensor_config",
+          "bytes": 16
+        },
+        "remediation": {
+          "category": "mitigation",
+          "state": "guard proved by replay; delivered build not rebuilt",
+          "detail": "A generated input check rejects the recorded request, valid requests still pass, and the bystander stays inside the budget. The delivered build has to be rebuilt and tested again.",
+          "guard": {
+            "file": "guards/pf_guard.h",
+            "sha256": "2d23a5d3152022b97763133328698d4d7952a49c3f755ef910825dc22163bcc2"
+          }
+        },
+        "disclosure": "own test driver: public"
+      }
+    ]
+  },
+  "earlier_rounds": []
+}

@@ -1,0 +1,50 @@
+{
+  "document": {
+    "category": "pathfuzz_test_record",
+    "title": "Handling record for sensor_rm_patch_3",
+    "tracking": {
+      "id": "PF-sensor_rm_patch_3-20261201-210942Z",
+      "generated_utc": "2026-12-01T21:11:00Z",
+      "generator": {
+        "name": "pathfuzz",
+        "commit": "3ec4571ae13b86f5f2a0c96dbe8e3f19285f988b"
+      }
+    },
+    "notes": [
+      "Field names follow the CSAF/VEX vocabulary (product, status, impact, remediation) so the entries are easy to map. This is not a CSAF document and it was not validated as one.",
+      "A test record against a stated budget. It makes no statement about any standard or regulation and is not a certificate.",
+      "Under emulation (QEMU TCG) our 1 kHz client woke more than 1 ms late on 989 to 1898 of 3000 ticks per run (33-63 % of the ticks; median of the row medians 1359.25). A missed deadline is a request of our client that failed or took longer than 1 ms from issue to reply. A period in which our client's own loop woke more than 1 ms after its slot is also counted as a late wake-up (late_wakeups). The wake-up delay itself is not charged: each deadline is timed from when the request is issued. A tick that woke late still counts as missed if its request fails or is slow. The threshold for a late wake-up is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+    ]
+  },
+  "product": {
+    "name": "sensor_rm_patch_3",
+    "device_path": "/dev/sensor",
+    "origin": "own",
+    "licence": "Apache-2.0",
+    "upstream": null,
+    "binaries_sha256": {
+      "pf_agent": "fa3a0626d1cc150c4e49d796528d55b687b15f8e8e628cbfd16fd7979d9152e0",
+      "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+      "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+      "rt_client": "ebbb948da6f5a4adf082ed0a2718359c7396473f195c78c3f809d58726ccc1a5",
+      "sensor_rm_noasan": "92ebd1366e5fe35c840c423b184d9e144443bd0e49ca4e4e00c420f1a6f38025",
+      "sensor_rm_patch_3": "50746c27e904f81c63c104faacef20d3e81e8c9f134e1266054935b69a409030",
+      "sensor_rm_patch_3_cov": "60e0994875ccf552ec93d0a09d6d1c7a7d41727132a18909e9bfc8391ed8aa33"
+    },
+    "header": {
+      "file": "drivers/sensor_rm/sensor_msg.h",
+      "sha256": "c030909a0e3be028e9ae46f26a14019bb8ab3404ac459cb12bda954535b6b482"
+    },
+    "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+  },
+  "verdict": "REJECT",
+  "budget": {
+    "period_us": 1000,
+    "deadline_us": 1000,
+    "max_missed_per_message": 5,
+    "from": "target.json",
+    "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
+  },
+  "summary": "0 findings in 300 executed inputs",
+  "findings": []
+}

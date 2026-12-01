@@ -1,0 +1,159 @@
+{
+  "schema": "pathfuzz.referee-session/2",
+  "started_utc": "2026-12-01T21:13:37Z",
+  "label": "QEMU TCG, emulated",
+  "tool": {
+    "commit": "07e2a59adf49ccf0901d12acfb5a384e494d992c",
+    "dirty": false
+  },
+  "driver": "sensor_rm",
+  "stored_pack": "acceptance/sensor_rm",
+  "driver_source": "drivers/sensor_rm/sensor_rm.c",
+  "contracts_declared": [
+    {
+      "kind": "reserved",
+      "format": "sensor_config",
+      "field": "zero"
+    },
+    {
+      "kind": "max",
+      "format": "sensor_config",
+      "field": "nbytes",
+      "limit": 64,
+      "limit_name": "sizeof data[]"
+    },
+    {
+      "kind": "reserved",
+      "format": "sensor_read",
+      "field": "reserved"
+    }
+  ],
+  "rule": "a patch passes only when `regress` exits 0 (the stored reproducers no longer reproduce and every declared contract is held) and, if run, `accept` exits 0 on the patched build (no finding, contracts held, inside the deadline budget)",
+  "rounds": [
+    {
+      "round": 1,
+      "proposer": {
+        "kind": "command",
+        "exit_code": 0,
+        "self_description": {
+          "kind": "language model",
+          "model": "a language model, not named",
+          "prompt": "You are asked for a patch to a C resource manager for QNX 8.0. An acceptance-test tool\nrejected the delivered build: each request listed under \"Stored findings\" makes the driver\nexit or stop serving. Below are the driver's message header and its source.\n\nHow your patch is judged: it is built, the stored requests are replayed on it, the field\ncontracts declared for the driver's messages are probed, and a 1 kHz client of the driver\nis measured against a deadline budget. Execution decides; nobody reads the diff.\n\nReply format:\n- For every function you change or add, give the complete function in its own fenced ```c\n  block. Functions only: no new includes, no new globals.\n- Nothing else in the reply.\n\n## Message header (sensor_msg.h)\n```c\n#ifndef SENSOR_MSG_H\n#define SENSOR_MSG_H\n\n#include <stdint.h>\n#include <devctl.h>\n#define DCMD_SENSOR_CONFIG  __DIOT(_DCMD_MISC, 0x51, struct sensor_config)\n#define DCMD_SENSOR_READ    __DIOTF(_DCMD_MISC, 0x52, struct sensor_read)\n\nstruct sensor_config {\n    uint16_t type;        /* message discriminator */\n    uint16_t version;     /* plain scalar */\n    uint32_t dcmd;        /* device command */\n    uint32_t nbytes;      /* claimed length of data[] */\n    uint32_t zero;        /* reserved, must be 0 */\n    uint8_t  data[64];    /* variable region governed by nbytes */\n};\n\nstruct sensor_read {\n    uint32_t sample_offset;  /* index into the ring */\n    uint32_t sample_count;   /* number of samples requested */\n    uint32_t sample_size;    /* bytes per sample */\n    uint32_t reserved;       /* must be 0 */\n};\n\n#define SENSOR_CONFIG_TYPE    0x5343u   /* 'SC' */\n#define SENSOR_CONFIG_VERSION 1u\n#define SENSOR_RING_SAMPLES   16u\n\n#endif /* SENSOR_MSG_H */\n```\n\n## Driver source (sensor_rm.c), as delivered\n```c\n#include <errno.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <unistd.h>\n#include <devctl.h>\n#include <sys/iofunc.h>\n#include <sys/dispatch.h>\n#include <sys/neutrino.h>\n\n#include \"sensor_msg.h\"\n\nstatic resmgr_connect_funcs_t connect_funcs;\nstatic resmgr_io_funcs_t      io_funcs;\nstatic iofunc_attr_t          attr;\n\nstatic uint8_t cfg_data[64];\nstatic struct {\n    uint32_t cfg_len;\n    uint32_t ring[SENSOR_RING_SAMPLES];\n    uint32_t seq;\n    uint32_t io_len;     /* bytes currently held in io_store (io_write/io_read) */\n} dev;\n\n/* Bytes of devctl payload the client actually sent (beyond the io_devctl_t\n * header), as reported by the kernel, not by any field in the message. */\nstatic size_t payload_received(resmgr_context_t *ctp) {\n    size_t total = (size_t)ctp->info.srcmsglen;\n    return total > sizeof(io_devctl_t) ? total - sizeof(io_devctl_t) : 0;\n}\n\nstatic int do_config(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct sensor_config *cfg = _DEVCTL_DATA(msg->i);\n\n    if (payload_received(ctp) < offsetof(struct sensor_config, data) ||\n        msg->i.nbytes < offsetof(struct sensor_config, data))\n        return EINVAL;\n    if (cfg->type != SENSOR_CONFIG_TYPE || cfg->version != SENSOR_CONFIG_VERSION)\n        return EINVAL;\n\n    memcpy(cfg_data, cfg->data, cfg->nbytes);\n    dev.cfg_len = cfg->nbytes;\n\n    msg->o.ret_val = 0;\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));\n}\n\nstatic int do_read(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct sensor_read *rd = _DEVCTL_DATA(msg->i);\n    if (payload_received(ctp) < sizeof(*rd) || msg->i.nbytes < sizeof(*rd))\n        return EINVAL;\n    if (rd->sample_count == 0 || rd->sample_count > SENSOR_RING_SAMPLES ||\n        rd->sample_offset >= SENSOR_RING_SAMPLES ||\n        rd->sample_count > SENSOR_RING_SAMPLES - rd->sample_offset ||\n        rd->sample_size != sizeof(uint32_t) || rd->reserved != 0)\n        return EINVAL;\n    dev.seq++;\n    for (unsigned i = 0; i < SENSOR_RING_SAMPLES; i++)\n        dev.ring[i] = dev.seq + i;\n    /* Reply: the request struct echoed back, sample_offset replaced by seq. */\n    rd->sample_offset = dev.seq;\n    msg->o.ret_val = 0;\n    msg->o.nbytes = sizeof(*rd);\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + sizeof(*rd));\n}\n\nstatic uint8_t io_store[64];\n\nstatic int sensor_write(resmgr_context_t *ctp, io_write_t *msg,\n                        RESMGR_OCB_T *ocb) {\n    int status = iofunc_write_verify(ctp, msg, ocb, NULL);\n    if (status != EOK)\n        return status;\n    if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE)\n        return ENOSYS;\n    size_t nbytes = msg->i.nbytes;\n    off_t off = ocb->offset;\n    uint8_t wbuf[sizeof(io_store)];\n    if (off < 0 || (size_t)off > sizeof(io_store) ||\n        (size_t)off + nbytes > sizeof(io_store))\n        return EINVAL;\n    resmgr_msgread(ctp, wbuf, nbytes, sizeof(msg->i));\n    memcpy(io_store + off, wbuf, nbytes);\n    dev.io_len = (uint32_t)(off + nbytes);\n    _IO_SET_WRITE_NBYTES(ctp, (int)nbytes);\n    return EOK;\n}\n\nstatic int sensor_read_io(resmgr_context_t *ctp, io_read_t *msg,\n                          RESMGR_OCB_T *ocb) {\n    int status = iofunc_read_verify(ctp, msg, ocb, NULL);\n    if (status != EOK)\n        return status;\n    if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE)\n        return ENOSYS;\n    size_t nbytes = msg->i.nbytes;\n    off_t off = ocb->offset;\n    size_t have = (size_t)off >= dev.io_len ? 0 : dev.io_len - (size_t)off;\n    if (nbytes > have)\n        nbytes = have;\n    _IO_SET_READ_NBYTES(ctp, (int)nbytes);\n    if (nbytes)\n        SETIOV(ctp->iov, io_store + off, nbytes);\n    else\n        SETIOV(ctp->iov, io_store, 0);\n    ocb->offset += nbytes;\n    return _RESMGR_NPARTS(1);\n}\n\nstatic int sensor_devctl(resmgr_context_t *ctp, io_devctl_t *msg,\n                         RESMGR_OCB_T *ocb) {\n    int status = iofunc_devctl_default(ctp, msg, ocb);\n    if (status != _RESMGR_DEFAULT)\n        return status;\n    switch (msg->i.dcmd) {\n    case DCMD_SENSOR_CONFIG: return do_config(ctp, msg);\n    case DCMD_SENSOR_READ:   return do_read(ctp, msg);\n    default:                 return ENOSYS;\n    }\n}\n\nint main(int argc, char **argv) {\n    const char *path = argc > 1 ? argv[1] : \"/dev/sensor\";\n    dispatch_t *dpp = dispatch_create();\n    if (!dpp) { perror(\"dispatch_create\"); return 1; }\n\n    resmgr_attr_t rattr;\n    memset(&rattr, 0, sizeof(rattr));\n    rattr.nparts_max = 1;\n    rattr.msg_max_size = 2048;\n\n    iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect_funcs,\n                     _RESMGR_IO_NFUNCS, &io_funcs);\n    io_funcs.devctl = sensor_devctl;\n    io_funcs.write = sensor_write;\n    io_funcs.read = sensor_read_io;\n    iofunc_attr_init(&attr, S_IFCHR | 0666, NULL, NULL);\n\n    if (resmgr_attach(dpp, &rattr, path, _FTYPE_ANY, 0,\n                      &connect_funcs, &io_funcs, &attr) == -1) {\n        perror(\"resmgr_attach\");\n        return 1;\n    }\n    dispatch_context_t *ctp = dispatch_context_alloc(dpp);\n    if (!ctp) { perror(\"dispatch_context_alloc\"); return 1; }\n\n    fprintf(stderr, \"sensor_rm: %s up (variant p1)\\n\", path);\n    for (;;) {\n        if (!dispatch_block(ctp)) { perror(\"dispatch_block\"); return 1; }\n        dispatch_handler(ctp);\n    }\n}\n```\n\n## Stored findings\n- finding 1: outcome `hang` (the driver stops serving valid requests); one devctl 0x80500551, 16 payload bytes (hex) `43530100ffffffff0404000081000000`\n- finding 2: outcome `crash` (the driver exits); one devctl 0x80500551, 16 payload bytes (hex) `4353010000000000ffffff7f00000000`\n",
+          "reply": "```c\nstatic int do_config(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct sensor_config *cfg = _DEVCTL_DATA(msg->i);\n    size_t hdr = offsetof(struct sensor_config, data);\n    size_t got = payload_received(ctp);\n\n    if (got < hdr || msg->i.nbytes < hdr)\n        return EINVAL;\n    if (cfg->type != SENSOR_CONFIG_TYPE || cfg->version != SENSOR_CONFIG_VERSION)\n        return EINVAL;\n    if (cfg->zero != 0)\n        return EINVAL;\n\n    uint32_t n = cfg->nbytes;\n    if (n > sizeof(cfg->data) || n > sizeof(cfg_data))\n        return EINVAL;\n    if (got < hdr + (size_t)n || (size_t)msg->i.nbytes < hdr + (size_t)n)\n        return EINVAL;\n\n    memcpy(cfg_data, cfg->data, n);\n    dev.cfg_len = n;\n\n    msg->o.ret_val = 0;\n    msg->o.nbytes = 0;\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));\n}\n```\n",
+          "exit_code": 0,
+          "shown": "the message header with its field comments; the whole driver source as the delivered build compiles it; the stored findings as outcome and request bytes; one sentence on how a patch is judged; earlier patches with their verdicts and reasons",
+          "not_shown": "the clean twin's checks; any comment naming the planted defect or the twin; the header comments of both files; a fault line, function name or backtrace of a finding; the generated guard; the pack's remediation text; the contract list and the budget of the target file",
+          "functions_changed": [
+            "do_config"
+          ],
+          "functions_added": [],
+          "applied": true
+        }
+      },
+      "patch": {
+        "file": "patch.diff",
+        "sha256": "9afa0818a4fe924d6576a92397cf08441d5b4e81d8f6ce60c29fe8347952c3a2",
+        "added": 14,
+        "removed": 16,
+        "base": {
+          "file": "drivers/sensor_rm/sensor_rm.c",
+          "sha256": "2c9b8c466a41b34f72372b1ad4dc2a52f1ee3ff110fddbc19e528d836369e786"
+        }
+      },
+      "regress": {
+        "exit_code": 0,
+        "verdict": "FIXED",
+        "refusal": [],
+        "reasons": [
+          "2 of 2 stored finding(s) no longer reproduce",
+          "3 declared contract(s) probed and held; the valid message(s) are still accepted",
+          "no pack of the new build was given: new findings were not looked for"
+        ],
+        "counts": {
+          "fixed": 2,
+          "still affected": 0,
+          "not replayed": 0,
+          "new": null
+        },
+        "contracts": {
+          "probed": 3,
+          "held": [
+            "sensor_config.zero must be 0 (reserved)",
+            "sensor_config.nbytes <= 64 (sizeof data[])",
+            "sensor_read.reserved must be 0 (reserved)"
+          ],
+          "dropped": [],
+          "valid_refused": []
+        },
+        "replays": {
+          "1": [
+            "ok",
+            "ok",
+            "ok"
+          ],
+          "2": [
+            "ok",
+            "ok",
+            "ok"
+          ]
+        },
+        "control": {
+          "request": "c0100552 (16 bytes, the target's probe seed)",
+          "verdict": "ok"
+        },
+        "new_build": {
+          "target_json": "sessions/referee_20261201-211337Z/round_1/target.json",
+          "target": "sensor_rm_patch_1",
+          "driver": "sensor_rm_patch_1",
+          "binary": "build/out/gcc_ntox86_64/sensor_rm_patch_1",
+          "sha256": "bff1035898707e620e7fcbe98956bf08a28383cb820fc0aa1c9d0316bc9b66f4",
+          "replays_per_finding": 3,
+          "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+        },
+        "report": "regress/regress.json"
+      },
+      "accept": {
+        "exit_code": 0,
+        "verdict": "ACCEPT",
+        "refusal": [],
+        "findings": 0,
+        "executed_inputs": 300,
+        "budget": {
+          "max_missed_per_message": 5,
+          "from": "target.json"
+        },
+        "contracts": {
+          "probed": 3,
+          "held": [
+            "sensor_config.zero must be 0 (reserved)",
+            "sensor_config.nbytes <= 64 (sizeof data[])",
+            "sensor_read.reserved must be 0 (reserved)"
+          ],
+          "dropped": [],
+          "valid_refused": []
+        },
+        "reasons": [
+          "0 findings in 300 executed inputs, and every priced message kept the 1 kHz bystander inside the budget of 5 missed deadlines. This bounds the run; it is not a proof of absence.",
+          "3 declared contract(s) probed and held; the valid message(s) are still accepted."
+        ],
+        "pack": "acceptance"
+      },
+      "decision": "passed"
+    }
+  ],
+  "ended_utc": "2026-12-01T21:15:53Z",
+  "proposed": 1,
+  "refused": 0,
+  "scoreboard": {
+    "proposed": 1,
+    "passed": 1,
+    "refused_by_replay": 0,
+    "refused_by_contract": 0,
+    "refused_by_budget": 0,
+    "refused_by_finding": 0,
+    "refused_by_other": 0,
+    "no_patch": 0
+  },
+  "passed_round": 1,
+  "outcome": "1 patch(es) proposed, 0 refused by the tool, round 1 passed; nothing was merged: a person reads this record and decides"
+}

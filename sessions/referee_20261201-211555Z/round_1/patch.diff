@@ -1,0 +1,42 @@
+--- a/ring_rm.c
++++ b/ring_rm.c
+@@ -80,13 +80,9 @@
+     if (cfg->type != RING_CONFIG_TYPE || cfg->version != RING_CONFIG_VERSION ||
+         cfg->zero != 0 || cfg->flags != 0)
+         return EINVAL;
+-#ifdef PLANT_3
+-    /* Planted: min_count is taken as it arrives. */
+-#else
+-    /* Clean twin: a read must be able to be answered. */
+-    if (cfg->min_count == 0 || cfg->min_count > RING_CAPACITY)
++    /* A threshold above what the ring can ever hold would never be met. */
++    if (cfg->min_count > RING_CAPACITY)
+         return EINVAL;
+-#endif
+     pthread_mutex_lock(&mu);
+     dev.min_count = cfg->min_count;
+     pthread_mutex_unlock(&mu);
+@@ -102,13 +98,18 @@
+     if (rd->reserved != 0 || rd->flags != 0)
+         return EINVAL;
+     pthread_mutex_lock(&mu);
+-    /* Both builds wait here. With min_count <= RING_CAPACITY the wait ends at
+-     * the latest 16 ms after start-up, and never happens once the ring is full. */
+-    while (dev.level < dev.min_count)
++    uint32_t want = dev.min_count;
++    if (want > RING_CAPACITY)
++        want = RING_CAPACITY;
++    while (dev.level < want)
+         pthread_cond_wait(&more, &mu);
+-    rd->level = dev.level;
+-    rd->last_seq = dev.seq;
++    uint32_t level = dev.level;
++    uint32_t seq = dev.seq;
+     pthread_mutex_unlock(&mu);
++    rd->level = level;
++    rd->last_seq = seq;
++    rd->reserved = 0;
++    rd->flags = 0;
+     msg->o.ret_val = 0;
+     msg->o.nbytes = sizeof(*rd);
+     return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + sizeof(*rd));

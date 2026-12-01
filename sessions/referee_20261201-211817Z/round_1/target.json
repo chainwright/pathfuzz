@@ -1,0 +1,59 @@
+{
+  "name": "logbuf_rm_patch_1",
+  "origin": "own",
+  "licence": "Apache-2.0",
+  "header": "drivers/logbuf_rm/logbuf_msg.h",
+  "device_path": "/dev/logbuf",
+  "seeds": "drivers/logbuf_rm/seeds.json",
+  "dcmd_macros": {
+    "put": "DCMD_LOGBUF_PUT",
+    "stat": "DCMD_LOGBUF_STAT"
+  },
+  "build": "make -C drivers cov && make -C drivers all && make -C drivers logbuf && qcc -Vgcc_ntox86_64 -Wall -Wextra -O1 -g -fno-omit-frame-pointer -DPLANT_2 -Idrivers/logbuf_rm -o build/out/gcc_ntox86_64/logbuf_rm_patch_1 sessions/referee_20261201-211817Z/round_1/logbuf_rm.c && qcc -Vgcc_ntox86_64 -Wall -Wextra -O1 -g -fno-omit-frame-pointer -DPLANT_2 -Idrivers/logbuf_rm -fsanitize-coverage=trace-pc -o build/out/gcc_ntox86_64/logbuf_rm_patch_1_cov sessions/referee_20261201-211817Z/round_1/logbuf_rm.c build/out/gcc_ntox86_64/cov_rt.o",
+  "instrument": true,
+  "driver_instrumented": "logbuf_rm_patch_1_cov",
+  "confirm_buggy": "logbuf_rm_patch_1",
+  "bystander_b": "logbuf_rm_noasan",
+  "contracts": [
+    {
+      "kind": "window",
+      "format": "logbuf_put",
+      "offset": "offset",
+      "length": "nbytes",
+      "limit": 256,
+      "limit_name": "LOGBUF_CAPACITY"
+    },
+    {
+      "kind": "max",
+      "format": "logbuf_put",
+      "field": "nbytes",
+      "limit": 32,
+      "limit_name": "sizeof data[]"
+    },
+    {
+      "kind": "reserved",
+      "format": "logbuf_put",
+      "field": "zero"
+    },
+    {
+      "kind": "reserved",
+      "format": "logbuf_stat",
+      "field": "reserved"
+    },
+    {
+      "kind": "equals",
+      "format": "logbuf_stat",
+      "field": "flags",
+      "value": 0
+    }
+  ],
+  "watchdog": {
+    "period_ms": 10,
+    "deadline_ms": 20,
+    "max_miss": 3
+  },
+  "budget": {
+    "period_us": 1000,
+    "max_missed_per_message": 5
+  }
+}

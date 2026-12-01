@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pathfuzz report — logbuf_rm_patch_1</title>
+<style>
+:root{color-scheme:light;--surface:#fcfcfb;--panel:#ffffff;--text:#0b0b0b;
+--text2:#52514e;--muted:#6f6e69;--grid:#e1e0d9;--axis:#c3c2b7;
+--border:rgba(11,11,11,.10);--series1:#2a78d6;--good:#0ca30c;--warn:#fab219;
+--crit:#d03b3b;--idle:#c3c2b7;--code:#f4f3ef}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--surface:#1a1a19;
+--panel:#222220;--text:#f0efec;--text2:#c3c2b7;--muted:#9a998f;--grid:#2c2c2a;
+--axis:#383835;--border:rgba(255,255,255,.10);--series1:#3987e5;--idle:#55544f;
+--code:#262624}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--text);
+font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:36px 0 10px}
+h3{font-size:15px;margin:0 0 8px}
+p{margin:6px 0}.sub{color:var(--text2)}.small{font-size:13px;color:var(--muted)}
+.chip{display:inline-block;border:1px solid var(--border);border-radius:999px;
+padding:1px 10px;font-size:12px;color:var(--text2);margin-right:6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+gap:10px;margin:16px 0}
+.tile{background:var(--panel);border:1px solid var(--border);border-radius:8px;
+padding:10px 12px}.tile b{display:block;font-size:22px;font-weight:600}
+.tile span{font-size:12px;color:var(--text2)}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:8px;
+padding:14px 16px;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--grid);
+vertical-align:top}
+th{color:var(--text2);font-weight:600}td.n,th.n{text-align:right;
+font-variant-numeric:tabular-nums}
+caption{caption-side:bottom;text-align:left;font-size:12px;color:var(--muted);
+padding-top:6px}
+code,pre{font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+pre{background:var(--code);border-radius:6px;padding:10px 12px;overflow-x:auto;
+margin:8px 0}
+pre .hit{background:rgba(208,59,59,.16);display:inline-block;min-width:100%}
+details summary{cursor:pointer;color:var(--text2);font-size:13px}
+.st{font-weight:600;white-space:nowrap}
+.st i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.verdict{border-radius:8px;padding:12px 16px;margin:16px 0;
+border:1px solid var(--border);background:var(--panel)}
+.verdict b{font-size:20px}
+svg text{fill:var(--text2);font:11px -apple-system,BlinkMacSystemFont,sans-serif}
+svg .lbl{fill:var(--text);font-weight:600}
+.legend{font-size:12px;color:var(--text2);margin:6px 0}
+.legend span{margin-right:14px;white-space:nowrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;
+margin-right:4px;vertical-align:-1px}
+</style></head><body><main>
+<h1>Pathfuzz report</h1>
+<p class="sub">Robustness testing of a QNX 8.0 resource manager by message path — target <code>logbuf_rm_patch_1</code>, run 20261201-211924Z.</p>
+<p><span class="chip">QEMU TCG, emulated</span><span class="chip">coverage-guided</span></p>
+<h2>Campaign summary</h2>
+<div class="tiles"><div class="tile"><b>300</b><span>executions</span></div><div class="tile"><b>16.7</b><span>executions / s</span></div><div class="tile"><b>32</b><span>edges covered</span></div><div class="tile"><b>0</b><span>distinct findings</span></div><div class="tile"><b>0 → 0</b><span>raw → reproduced</span></div><div class="tile"><b>10</b><span>cost repeats / finding</span></div></div><table><tr><th>target build</th><th class=n>messages sent</th><th class=n>findings</th><th class=n>crash</th><th class=n>stopped answering</th><th class=n>with reproducer</th><th>result</th></tr><tr><td><code>logbuf_rm_patch_1</code></td><td class=n>300</td><td class=n>0</td><td class=n>0</td><td class=n>0</td><td class=n>0</td><td><span class="st"><i style="background:var(--good)"></i>✓ no findings</span></td></tr><caption>Every verdict was decided by executing the target (QEMU TCG, emulated). A zero row is a result too: it bounds what this budget of messages found, it does not prove the absence of defects.</caption></table>
+<h2>Coverage over time</h2>
+<div class="card">
+<svg viewBox="0 0 760 230" width="100%" role="img" aria-label="Edges covered over executions (QEMU TCG, emulated)"><line x1="44" x2="690" y1="198.0" y2="198.0" stroke="var(--grid)" stroke-width="1"/><text x="38" y="202.0" text-anchor="end">0</text><line x1="44" x2="690" y1="152.0" y2="152.0" stroke="var(--grid)" stroke-width="1"/><text x="38" y="156.0" text-anchor="end">10</text><line x1="44" x2="690" y1="106.0" y2="106.0" stroke="var(--grid)" stroke-width="1"/><text x="38" y="110.0" text-anchor="end">20</text><line x1="44" x2="690" y1="60.0" y2="60.0" stroke="var(--grid)" stroke-width="1"/><text x="38" y="64.0" text-anchor="end">30</text><line x1="44" x2="690" y1="14.0" y2="14.0" stroke="var(--grid)" stroke-width="1"/><text x="38" y="18.0" text-anchor="end">40</text><line x1="44" x2="690" y1="198.0" y2="198.0" stroke="var(--axis)" stroke-width="1"/><text x="44.0" y="218" text-anchor="middle">0</text><text x="205.5" y="218" text-anchor="middle">75</text><text x="367.0" y="218" text-anchor="middle">150</text><text x="528.5" y="218" text-anchor="middle">225</text><text x="690.0" y="218" text-anchor="middle">300</text><text x="367.0" y="229.5" text-anchor="middle">executions</text><path d="M46.2,87.6 H50.5 V83.0 H54.8 V78.4 H63.4 V73.8 H93.5 V69.2 H158.1 V64.6 H194.7 V60.0 H263.6 V55.4 H323.9 V50.8 H690.0" fill="none" stroke="var(--series1)" stroke-width="2" stroke-linejoin="round"/><circle cx="46.2" cy="87.6" r="3" fill="var(--series1)" stroke="var(--surface)" stroke-width="2"/><circle cx="46.2" cy="87.6" r="11" fill="transparent"><title>execution 1: 24 edges</title></circle><circle cx="50.5" cy="83.0" r="3" fill="var(--series1)" stroke="var(--surface)" stroke-width="2"/><circle cx="50.5" cy="83.0" r="11" fill="transparent"><title>execution 3: 25 edges</title></circle><circle cx="54.8" cy="78.4" r="3" fill="var(--series1)" stroke="var(--surface)" stroke-width="2"/><circle cx="54.8" cy="78.4" r="11" fill="transparent"><title>execution 5: 26 edges</title></circle><circle cx="63.4" cy="73.8" r="3" fill="var(--series1)" stroke="var(--surface)" stroke-width="2"/><circle cx="63.4" cy="73.8" r="11" fill="transparent"><title>execution 9: 27 edges</title></circle><circle cx="93.5" cy="69.2" r="3" fill="var(--series1)" stroke="var(--surface)" stroke-width="2"/><circle cx="93.5" cy="69.2" r="11" fill="transparent"><title>execution 23: 28 edges</title></circle><circle cx="158.1" cy="64.6" r="3" fill="var(--series1)" stroke="var(--surface)" stroke-width="2"/><circle cx="158.1" cy="64.6" r="11" fill="transparent"><title>execution 53: 29 edges</title></circle><circle cx="194.7" cy="60.0" r="3" fill="var(--series1)" stroke="var(--surface)" stroke-width="2"/><circle cx="194.7" cy="60.0" r="11" fill="transparent"><title>execution 70: 30 edges</title></circle><circle cx="263.6" cy="55.4" r="3" fill="var(--series1)" stroke="var(--surface)" stroke-width="2"/><circle cx="263.6" cy="55.4" r="11" fill="transparent"><title>execution 102: 31 edges</title></circle><circle cx="323.9" cy="50.8" r="3" fill="var(--series1)" stroke="var(--surface)" stroke-width="2"/><circle cx="323.9" cy="50.8" r="11" fill="transparent"><title>execution 130: 32 edges</title></circle><text class="lbl" x="698.0" y="54.8">32 edges</text></svg>
+<p class="small">Distinct control-flow edges of the instrumented driver reached, by number of executed inputs (edge runtime: <code>-fsanitize-coverage=trace-pc</code>). A flat tail means this budget stopped finding new paths.</p>
+<details><summary>table view</summary><table><tr><th class=n>execution</th><th class=n>edges</th></tr><tr><td class=n>1</td><td class=n>24</td></tr><tr><td class=n>3</td><td class=n>25</td></tr><tr><td class=n>5</td><td class=n>26</td></tr><tr><td class=n>9</td><td class=n>27</td></tr><tr><td class=n>23</td><td class=n>28</td></tr><tr><td class=n>53</td><td class=n>29</td></tr><tr><td class=n>70</td><td class=n>30</td></tr><tr><td class=n>102</td><td class=n>31</td></tr><tr><td class=n>130</td><td class=n>32</td></tr><tr><td class=n>300</td><td class=n>32</td></tr></table></details></div>
+<h2>Findings (0)</h2>
+<div class="card">No findings: no message in this run made the driver exit or stop answering. That bounds this run; it is not a proof.</div>
+<h2>Bystander cost of one message</h2>
+<p class="small">No bystander cost was measured in this run (no finding to price).</p>
+
+<h2>Limits</h2><ul><li>All timing was measured in an emulator (QEMU TCG, no hardware acceleration); absolute milliseconds will differ on hardware. The contrast with the quiet baseline is the result.</li><li>A message budget is a sample, not a proof: zero findings bounds what this run found; it does not show the absence of defects.</li><li>Findings are execution verdicts (process exit / no reply to a valid probe). No sanitizer report is used.</li></ul>
+<p class="small">Generated by Pathfuzz. Self-contained file: nothing is loaded from the network.</p></main></body></html>

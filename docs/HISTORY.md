@@ -15,6 +15,7 @@ Times are UTC, taken from the commit dates and from the run folder names.
 | 5 | 27 Nov, from 08:02 | `5a9e936`.. | the fixes after an internal review: late wake-ups disclosed, qcc layout check in the coverage-guided path, header shapes of real drivers, binary-only and headerless targets, one unmodified open-source target, SARIF / JUnit / handling record, all packs re-measured with one meter |
 | 6 | 1 Dec, from 14:17 | `0ac5de3`.. | a generator fix (no scalar boundary on an array field); two blind runs: our planted `sensor_rm` as a stripped binary with no header, and `devnow`, a small read-only example resource manager from an individual's public repository; `pathfuzz regress` |
 | 7 | 1 Dec, from 18:57 | `fb9d7f1`.. | text and hand-over fixes after an internal review: the late wake-up rule corrected in every pack (re-packed offline, nothing re-measured), an owner bundle for a counts-only pack, `regress` stops on a counts-only pack, `--json` verdicts and `AGENTS.md`, two recorded sessions in which `regress` and `accept` referee proposed patches (two scripted candidates; one patch from a language model), one-line setup errors, `campaign --run` refuses to start without `--target` |
+| 8 | 1 Dec, from 20:37 | `4b8d8f9`.. | the referee says why it refuses: the agent records the reply status of every request; declared field contracts (`reserved`, `equals`, `max`, `window`) are probed by `regress` and `accept`, and a dropped check is refused by name; a build with no finding that is over the deadline budget gets its own reason; the session script covers all three demo drivers; one scripted session with a refusal by replay, by contract and by budget and a pass; six sessions with a patch from a language model (all passed); both sessions of iteration 7 judged again in new records (their passed patches are refused by contract); `SESSIONS.md` generated from the records; the guest is booted from the flat disk image |
 
 Iterations 1 to 5 span about 15 hours of wall-clock time on 26 and 27
 November 2026. Nothing here was iterated over calendar weeks.
@@ -38,4 +39,5 @@ recorded, with their own numbers:
 Six acceptance packs in `acceptance/` are from iteration 5: all of them were
 measured in one session with the current meter. `sensor_bin` and `devnow` are
 from iteration 6, measured with the same meter (`EVIDENCE.md` names the runs).
-All eight were re-packed offline in iteration 7 from those stored runs.
+All eight were re-packed offline in iteration 7 from those stored runs; iteration 8
+did not touch them.

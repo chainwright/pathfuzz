@@ -64,6 +64,24 @@ def load() -> list:
     return out
 
 
+def why_of(r: dict) -> str:
+    """The tool's own sentence(s) for the reason a round is counted under."""
+    g, a = r.get("regress") or {}, r.get("accept") or {}
+    by = r.get("refused_by")
+    if by == "replay":
+        return "; ".join(x for x in g.get("reasons") or [] if "still reproduce" in x) + "."
+    if by == "contract":
+        src = g.get("reasons") if g.get("exit_code") == 1 else a.get("reasons")
+        return " ".join(x[len("refused: "):].rstrip(".") + "." for x in src or []
+                        if x.startswith("refused: contract"))
+    if by == "budget":
+        lead = "refused: deadline budget. "
+        return " ".join(x[len(lead):] if x.startswith(lead) else x
+                        for x in a.get("reasons") or [])
+    src = a.get("reasons") if g.get("exit_code") == 0 else g.get("reasons")
+    return " ".join(src or []) or "see the record"
+
+
 def _sum(rows: list) -> dict:
     keys = COLS + EXTRA + ("no_patch",)
     return {k: sum(r[k] for r in rows) for k in keys}
@@ -137,6 +155,24 @@ def render(sessions: list) -> str:
     if no_patch:
         L.append(f"- {no_patch} round(s) ended with no usable patch from the proposer (the "
                  "reply could not be applied). They are not counted as proposed.")
+    lm = _sum(by_kind.get("language model, not named", []))
+    if lm["proposed"]:
+        refused_lm = lm["proposed"] - lm["passed"]
+        old_lm = [x for r in rechecks for x in r["rounds"]
+                  if x["proposer"].get("earlier_proposer") == "a language model, not named"
+                  and x.get("decision") == "refused"]
+        L.append(
+            f"- Of the {lm['proposed']} patch(es) a language model proposed in these sessions, "
+            f"{lm['passed']} passed and {refused_lm} were refused"
+            + (", each in its first round" if refused_lm == 0 and
+               all(len(s["rounds"]) == 1 for s in current
+                   if s["_proposer"] == "language model, not named") else "")
+            + ". The prompt of these sessions says, in one sentence, that declared contracts "
+            "are probed and a deadline budget is measured; it does not list them, and it "
+            "gives no fault line."
+            + (f" The model-written patch the referee has refused is an earlier one: "
+               f"{len(old_lm)} patch from a session of 1 Dec whose prompt had no such "
+               "sentence, refused when judged again (below)." if old_lm else ""))
     L += ["", "### Refusals, by name", ""]
     any_ref = False
     for s in current:
@@ -144,12 +180,8 @@ def render(sessions: list) -> str:
             if r.get("decision") != "refused":
                 continue
             any_ref = True
-            src = (r.get("accept") or {}).get("reasons") if (r.get("regress") or {}).get(
-                "exit_code") == 0 else (r.get("regress") or {}).get("reasons")
-            why = next((x for x in src or [] if x.startswith("refused:")), None) or \
-                next(iter(src or []), "see the record")
             L.append(f"- `{s['_name']}` round {r['round']} ({s['_proposer']}): refused by "
-                     f"{r.get('refused_by')}. {why}")
+                     f"{r.get('refused_by')}. {why_of(r)}")
     if not any_ref:
         L.append("- none")
     L += ["", "## Earlier sessions, and what the current tool says about their patches", "",
@@ -173,13 +205,10 @@ def render(sessions: list) -> str:
             L.append(f"| `{s['_name']}` | {s['_proposer']} | {then} | `{r['_name']}` | {now} |")
     for r in rechecks:
         for x in r["rounds"]:
-            if x.get("decision") != "refused":
-                continue
-            src = (x.get("accept") or {}).get("reasons") if (x.get("regress") or {}).get(
-                "exit_code") == 0 else (x.get("regress") or {}).get("reasons")
-            for why in [y for y in src or [] if y.startswith("refused:")]:
+            if x.get("decision") == "refused":
                 L.append("")
-                L.append(f"`{r['_name']}` round {x['round']}: {why}")
+                L.append(f"`{r['_name']}` round {x['round']}: refused by {x.get('refused_by')}. "
+                         f"{why_of(x)}")
     L += ["", "The re-checks are not added to the scoreboard above: no patch was proposed in "
           "them.", ""]
     return "\n".join(L)

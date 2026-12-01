@@ -100,7 +100,8 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   that `regress` was run on a supplier's rebuild: the twin stands in for one.
 
 - **[live]** Referee session with two scripted candidate patches to the
-  planted `sensor_rm` (1 Dec 2026, 19:08–19:10 UTC, clean tree at `4fb0049`).
+  planted `sensor_rm` (1 Dec 2026, 19:08–19:10 UTC, clean tree at `4fb0049`,
+  the tool before the contract probe).
   Patch 1 (a cap of 4096 on the length): `regress` STILL AFFECTED, 1 of 2
   (the stops-serving finding 3/3, the exit finding fixed), exit 1; refused,
   not priced. Patch 2 (length checked against the buffer and the bytes
@@ -108,20 +109,66 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   300 inputs, 47 edges, 0 findings, ACCEPT, exit 0.
   `sessions/referee_20261201-190827Z/`, `runs/cov_20261201-190921Z/`.
 - **[live]** Referee session with one patch proposed by a language model
-  (1 Dec 2026, 19:12–19:14 UTC, clean tree at `68c6589`): `regress` FIXED,
-  2 of 2, exit 0; `accept`: 300 inputs, 0 findings, ACCEPT, exit 0. The prompt,
-  the reply and the diff (the model is not named) are in
-  `sessions/referee_20261201-191248Z/round_1/`.
-- **[reproducible]** Every verdict of both sessions is re-derived offline
-  from the stored replays and runs, and each patch is checked against its
-  hash. `examples/agent_referee/run_session.py --check`,
+  (1 Dec 2026, 19:12–19:14 UTC, clean tree at `68c6589`, the tool before the
+  contract probe): `regress` FIXED, 2 of 2, exit 0; `accept`: 300 inputs,
+  0 findings, ACCEPT, exit 0. The prompt, the reply and the diff (the model is
+  not named) are in `sessions/referee_20261201-191248Z/round_1/`.
+- **[live]** Both judged again by the tool with the contract probe (1 Dec
+  2026, 21:07–21:08 UTC, clean tree at `3ec4571`; the stored patched sources,
+  nothing proposed). The model's patch: `regress` CONTRACT BROKEN, exit 1,
+  refused by contract `sensor_config.zero must be 0 (reserved)`, 2 of 2 probe
+  messages accepted; 2 of 2 stored reproducers still fixed.
+  `sessions/recheck_20261201-210703Z__referee_20261201-191248Z/`. The scripted
+  pair: patch 1 again STILL AFFECTED (1 of 2); patch 2, which had passed, now
+  CONTRACT BROKEN for the same contract.
+  `sessions/recheck_20261201-210724Z__referee_20261201-190827Z/`. The two
+  earlier session folders are unchanged.
+- **[live]** Referee session with four scripted candidates, the current rule
+  (1 Dec 2026, 21:08–21:13 UTC, clean tree at `3ec4571`). Patch 1 (4096 cap):
+  STILL AFFECTED, 1 of 2, exit 1, refused by replay. Patch 2 (length bounded,
+  reserved field unchecked): CONTRACT BROKEN, exit 1, refused by contract
+  `sensor_config.zero must be 0 (reserved)`; not priced. Patch 3 (every check,
+  then a 120 ms wait in the handler): `regress` FIXED, 2 of 2, 3 contracts
+  held, exit 0; `accept` REJECT, exit 1, `refusal` = deadline budget: 0
+  findings in 300 inputs, the valid `sensor_config` message 106 (99–115)
+  missed deadlines vs baseline 0 (0–36), excess 106, budget 5; the watchdog
+  restarted the driver in 10 of 10 runs. Patch 4 (every check): FIXED, 3
+  contracts held, exit 0; ACCEPT, exit 0, 1 (0–2) vs 1 (0–3).
+  `sessions/referee_20261201-210810Z/`, `runs/cov_20261201-210942Z/`,
+  `runs/cov_20261201-211144Z/`.
+- **[live]** Six referee sessions with a patch proposed by a language model
+  (not named), two each on `sensor_rm`, `ring_rm`, `logbuf_rm` (1 Dec 2026,
+  21:13–21:27 UTC, clean tree at `07e2a59`). Each: one round; `regress` FIXED
+  (2 of 2, 1 of 1, 1 of 1), all declared contracts held (3, 5, 5), exit 0;
+  `accept`: 300 inputs, 0 findings, ACCEPT, exit 0. Scoreboard: 6 proposed,
+  0 refused by replay, 0 by contract, 0 by budget, 6 passed. `SESSIONS.md`,
+  `sessions/referee_20261201-211337Z/` … `-212528Z/`.
+- **[reproducible]** Every verdict, refusal reason and scoreboard row of all
+  eleven session records is re-derived offline from the stored replays,
+  contract probes and runs, and each patch is checked against its hash;
+  `SESSIONS.md` is generated from the records and a test fails if it
+  differs. `examples/agent_referee/run_session.py --check`,
+  `examples/agent_referee/scoreboard.py --check`,
   `tests/test_referee_session.py`.
+- **[reproducible]** The contract probe: probe messages built from the
+  header and the valid seed, each breaking one contract and nothing else;
+  held / dropped decided from the recorded reply and driver state; a build
+  that refuses its own valid message fails the control.
+  `src/pathfuzz/contracts.py`, `tests/test_contracts.py`.
 - **[reproducible]** `accept --json` and `regress --json` print one JSON
-  object and keep the exit code. `tests/test_regress.py` (`JsonOutput`).
-- **[not claimed]** That a model finds the fix in general (one run, one
-  planted defect, passed first time), that the scripted first candidate is
-  what an agent would write (we wrote it to be insufficient), or that a
-  passed patch is correct beyond the stored reproducers and 300 inputs.
+  object and keep the exit code; a refusal carries `refusal`.
+  `tests/test_regress.py` (`JsonOutput`), `tests/test_contracts.py`.
+- **[not claimed]** That a model finds the fix in general, or how often a
+  model's patch is wrong: seven model patches on three small drivers of ours
+  with one planted defect each; the six judged by the current rule passed in
+  round 1 from a prompt that says contracts are probed, and the one refused
+  is the earlier patch judged again. That the scripted candidates are what an
+  agent would write (we wrote them to show each path). That a held contract
+  is a correct check for every value, or that an undeclared check cannot be
+  dropped. That a passed patch is correct beyond the stored reproducers, the
+  probe messages and 300 inputs. That the budget catches every slow handler:
+  a reply that is late but arrives counts as one missed deadline, so the
+  recorded budget refusal rests on requests that timed out.
 
 ## Missed 1 ms deadlines of the bystander, median (range), 10 runs
 

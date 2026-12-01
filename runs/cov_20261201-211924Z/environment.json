@@ -1,0 +1,41 @@
+{
+  "tool_at_run": {
+    "commit": "07e2a59adf49ccf0901d12acfb5a384e494d992c",
+    "dirty": false,
+    "dirty_scope": "src drivers build targets"
+  },
+  "inputs": {
+    "target_json": {
+      "file": "sessions/referee_20261201-211817Z/round_1/target.json",
+      "sha256": "d50471762d082b4a7c60c31f061de2a2768021b049de9f0157c15677f789992e"
+    },
+    "seeds": {
+      "file": "drivers/logbuf_rm/seeds.json",
+      "sha256": "fb0a8200cb04d353442709833a92597adce15a99766b8e66d2215773f9ac7341"
+    },
+    "header": {
+      "file": "drivers/logbuf_rm/logbuf_msg.h",
+      "sha256": "a9efd2d827694c3844722423403bbdf236238de4b76ed49272376ef4e78e1c26"
+    }
+  },
+  "supervisor": {
+    "kind": "pf_watchdog",
+    "period_ms": 10,
+    "deadline_ms": 20,
+    "max_miss": 3
+  },
+  "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64",
+  "toolchain": "12.2.0,gcc_ntox86_64\t(default) | ntox86_64-gcc (QNX8.0.0-rfe1c11236e8a392fdc575fe111bbc8aa4f10d82b-500) 12.2.0",
+  "image": {
+    "ifs.bin": "422e49f08132745ce2639bc8112e6b28e72500af043cf7a12bb728e0dce46f16"
+  },
+  "binaries": {
+    "logbuf_rm_noasan": "a928caf105795771ff7f71e24437694503462641dfa65abda41db7758f23b146",
+    "logbuf_rm_patch_1": "a166e7e33256fde9d6876f0a95856dd32066ccea61dd75f5bf87ea8cbd7f5115",
+    "logbuf_rm_patch_1_cov": "c094556c4eeff30e4429ec0fd6fde3a97662d39cbbf48f14a220714179f71b2d",
+    "pf_agent": "fa3a0626d1cc150c4e49d796528d55b687b15f8e8e628cbfd16fd7979d9152e0",
+    "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+    "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+    "rt_client": "ebbb948da6f5a4adf082ed0a2718359c7396473f195c78c3f809d58726ccc1a5"
+  }
+}

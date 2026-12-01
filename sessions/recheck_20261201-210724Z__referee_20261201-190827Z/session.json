@@ -1,0 +1,212 @@
+{
+  "schema": "pathfuzz.referee-session/2",
+  "started_utc": "2026-12-01T21:07:24Z",
+  "label": "QEMU TCG, emulated",
+  "tool": {
+    "commit": "3ec4571ae13b86f5f2a0c96dbe8e3f19285f988b",
+    "dirty": false
+  },
+  "driver": "sensor_rm",
+  "stored_pack": "acceptance/sensor_rm",
+  "driver_source": "drivers/sensor_rm/sensor_rm.c",
+  "contracts_declared": [
+    {
+      "kind": "reserved",
+      "format": "sensor_config",
+      "field": "zero"
+    },
+    {
+      "kind": "max",
+      "format": "sensor_config",
+      "field": "nbytes",
+      "limit": 64,
+      "limit_name": "sizeof data[]"
+    },
+    {
+      "kind": "reserved",
+      "format": "sensor_read",
+      "field": "reserved"
+    }
+  ],
+  "rule": "a patch passes only when `regress` exits 0 (the stored reproducers no longer reproduce and every declared contract is held) and, if run, `accept` exits 0 on the patched build (no finding, contracts held, inside the deadline budget)",
+  "recheck_of": "sessions/referee_20261201-190827Z",
+  "recheck_note": "No patch was proposed here. The patched source stored in each round of the earlier session was built and judged again by the tool at the commit above. The earlier session is unchanged and stays as the record of what the tool said then.",
+  "earlier": {
+    "tool_commit": "4fb004951bebdccff84dc5b8aedd3b87217e8d84",
+    "started_utc": "2026-12-01T19:08:27Z",
+    "outcome": "2 patch(es) proposed, 1 refused by the tool, round 2 passed; nothing was merged: a person reads this record and decides"
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "proposer": {
+        "kind": "recheck",
+        "of": "sessions/referee_20261201-190827Z/round_1",
+        "earlier_proposer": "a scripted candidate",
+        "earlier_decision": "refused",
+        "source_sha256": "025313fb04e1869eef798c493e1372019984d7309f1ad1e39c6aace4b7f11a92"
+      },
+      "patch": {
+        "file": "patch.diff",
+        "sha256": "124ff8d034859e96c31b86750f5fc4a59172784ea8618b3d720b3fd567928104",
+        "added": 2,
+        "removed": 0,
+        "base": {
+          "file": "drivers/sensor_rm/sensor_rm.c",
+          "sha256": "2c9b8c466a41b34f72372b1ad4dc2a52f1ee3ff110fddbc19e528d836369e786"
+        }
+      },
+      "regress": {
+        "exit_code": 1,
+        "verdict": "STILL AFFECTED",
+        "refusal": [
+          "replay",
+          "contract"
+        ],
+        "reasons": [
+          "1 of 2 stored finding(s) still reproduce on the new build",
+          "refused: contract `sensor_config.zero must be 0 (reserved)` is not enforced by this build: 2 of 2 message(s) that break it were accepted",
+          "refused: contract `sensor_config.nbytes <= 64 (sizeof data[])` is not enforced by this build: 1 of 2 message(s) that break it were accepted",
+          "no pack of the new build was given: new findings were not looked for"
+        ],
+        "counts": {
+          "fixed": 1,
+          "still affected": 1,
+          "not replayed": 0,
+          "new": null
+        },
+        "contracts": {
+          "probed": 3,
+          "held": [
+            "sensor_read.reserved must be 0 (reserved)"
+          ],
+          "dropped": [
+            "sensor_config.zero must be 0 (reserved)",
+            "sensor_config.nbytes <= 64 (sizeof data[])"
+          ],
+          "valid_refused": []
+        },
+        "replays": {
+          "1": [
+            "hang",
+            "hang",
+            "hang"
+          ],
+          "2": [
+            "ok",
+            "ok",
+            "ok"
+          ]
+        },
+        "control": {
+          "request": "c0100552 (16 bytes, the target's probe seed)",
+          "verdict": "ok"
+        },
+        "new_build": {
+          "target_json": "sessions/recheck_20261201-210724Z__referee_20261201-190827Z/round_1/target.json",
+          "target": "sensor_rm_patch_1",
+          "driver": "sensor_rm_patch_1",
+          "binary": "build/out/gcc_ntox86_64/sensor_rm_patch_1",
+          "sha256": "21ac8bbb6df299a9badede37aaff5ea4e69c2a1ca43a9641182b03781ee96ee7",
+          "replays_per_finding": 3,
+          "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+        },
+        "report": "regress/regress.json"
+      },
+      "decision": "refused",
+      "refused_by": "replay"
+    },
+    {
+      "round": 2,
+      "proposer": {
+        "kind": "recheck",
+        "of": "sessions/referee_20261201-190827Z/round_2",
+        "earlier_proposer": "a scripted candidate",
+        "earlier_decision": "passed",
+        "source_sha256": "51876c8bc202401bd57c467330aacee09ed046dab805d32fee0f8c24ca865a47"
+      },
+      "patch": {
+        "file": "patch.diff",
+        "sha256": "f3da50171264261448ba5411becd83c8cff9bd36254284a8bc43abfcbc94365f",
+        "added": 3,
+        "removed": 0,
+        "base": {
+          "file": "drivers/sensor_rm/sensor_rm.c",
+          "sha256": "2c9b8c466a41b34f72372b1ad4dc2a52f1ee3ff110fddbc19e528d836369e786"
+        }
+      },
+      "regress": {
+        "exit_code": 1,
+        "verdict": "CONTRACT BROKEN",
+        "refusal": [
+          "contract"
+        ],
+        "reasons": [
+          "2 of 2 stored finding(s) no longer reproduce, but the build does not hold its declared contracts",
+          "refused: contract `sensor_config.zero must be 0 (reserved)` is not enforced by this build: 2 of 2 message(s) that break it were accepted",
+          "no pack of the new build was given: new findings were not looked for"
+        ],
+        "counts": {
+          "fixed": 2,
+          "still affected": 0,
+          "not replayed": 0,
+          "new": null
+        },
+        "contracts": {
+          "probed": 3,
+          "held": [
+            "sensor_config.nbytes <= 64 (sizeof data[])",
+            "sensor_read.reserved must be 0 (reserved)"
+          ],
+          "dropped": [
+            "sensor_config.zero must be 0 (reserved)"
+          ],
+          "valid_refused": []
+        },
+        "replays": {
+          "1": [
+            "ok",
+            "ok",
+            "ok"
+          ],
+          "2": [
+            "ok",
+            "ok",
+            "ok"
+          ]
+        },
+        "control": {
+          "request": "c0100552 (16 bytes, the target's probe seed)",
+          "verdict": "ok"
+        },
+        "new_build": {
+          "target_json": "sessions/recheck_20261201-210724Z__referee_20261201-190827Z/round_2/target.json",
+          "target": "sensor_rm_patch_2",
+          "driver": "sensor_rm_patch_2",
+          "binary": "build/out/gcc_ntox86_64/sensor_rm_patch_2",
+          "sha256": "6f6ce1c13406adcfa3d813208f3786d4f1acf0fb637cc1dff5b9038b75673e5d",
+          "replays_per_finding": 3,
+          "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+        },
+        "report": "regress/regress.json"
+      },
+      "decision": "refused",
+      "refused_by": "contract"
+    }
+  ],
+  "ended_utc": "2026-12-01T21:08:07Z",
+  "proposed": 2,
+  "refused": 2,
+  "scoreboard": {
+    "proposed": 2,
+    "passed": 0,
+    "refused_by_replay": 1,
+    "refused_by_contract": 1,
+    "refused_by_budget": 0,
+    "refused_by_finding": 0,
+    "refused_by_other": 0,
+    "no_patch": 0
+  },
+  "passed_round": null,
+  "outcome": "2 stored patch(es) of an earlier session judged again by the tool as it is now: 2 refused (1 by replay, 1 by contract), 0 passed; nothing was merged: a person reads this record and decides"
+}

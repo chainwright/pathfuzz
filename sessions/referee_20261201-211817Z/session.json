@@ -1,0 +1,174 @@
+{
+  "schema": "pathfuzz.referee-session/2",
+  "started_utc": "2026-12-01T21:18:17Z",
+  "label": "QEMU TCG, emulated",
+  "tool": {
+    "commit": "07e2a59adf49ccf0901d12acfb5a384e494d992c",
+    "dirty": false
+  },
+  "driver": "logbuf_rm",
+  "stored_pack": "acceptance/logbuf_rm",
+  "driver_source": "drivers/logbuf_rm/logbuf_rm.c",
+  "contracts_declared": [
+    {
+      "kind": "window",
+      "format": "logbuf_put",
+      "offset": "offset",
+      "length": "nbytes",
+      "limit": 256,
+      "limit_name": "LOGBUF_CAPACITY"
+    },
+    {
+      "kind": "max",
+      "format": "logbuf_put",
+      "field": "nbytes",
+      "limit": 32,
+      "limit_name": "sizeof data[]"
+    },
+    {
+      "kind": "reserved",
+      "format": "logbuf_put",
+      "field": "zero"
+    },
+    {
+      "kind": "reserved",
+      "format": "logbuf_stat",
+      "field": "reserved"
+    },
+    {
+      "kind": "equals",
+      "format": "logbuf_stat",
+      "field": "flags",
+      "value": 0
+    }
+  ],
+  "rule": "a patch passes only when `regress` exits 0 (the stored reproducers no longer reproduce and every declared contract is held) and, if run, `accept` exits 0 on the patched build (no finding, contracts held, inside the deadline budget)",
+  "rounds": [
+    {
+      "round": 1,
+      "proposer": {
+        "kind": "command",
+        "exit_code": 0,
+        "self_description": {
+          "kind": "language model",
+          "model": "a language model, not named",
+          "prompt": "You are asked for a patch to a C resource manager for QNX 8.0. An acceptance-test tool\nrejected the delivered build: each request listed under \"Stored findings\" makes the driver\nexit or stop serving. Below are the driver's message header and its source.\n\nHow your patch is judged: it is built, the stored requests are replayed on it, the field\ncontracts declared for the driver's messages are probed, and a 1 kHz client of the driver\nis measured against a deadline budget. Execution decides; nobody reads the diff.\n\nReply format:\n- For every function you change or add, give the complete function in its own fenced ```c\n  block. Functions only: no new includes, no new globals.\n- Nothing else in the reply.\n\n## Message header (logbuf_msg.h)\n```c\n#ifndef LOGBUF_MSG_H\n#define LOGBUF_MSG_H\n\n#include <stdint.h>\n#include <devctl.h>\n#define DCMD_LOGBUF_PUT   __DIOT(_DCMD_MISC, 0x61, struct logbuf_put)\n#define DCMD_LOGBUF_STAT  __DIOTF(_DCMD_MISC, 0x62, struct logbuf_stat)\n\n#define LOGBUF_CAPACITY     256u      /* bytes in the driver's record store */\n#define LOGBUF_PUT_TYPE     0x504cu   /* 'LP' */\n#define LOGBUF_PUT_VERSION  1u\n\nstruct logbuf_put {\n    uint16_t type;        /* message discriminator */\n    uint16_t version;     /* plain scalar */\n    uint32_t offset;      /* where in the store the record starts */\n    uint32_t nbytes;      /* length of data[] */\n    uint32_t zero;        /* reserved, must be 0 */\n    uint8_t  data[32];    /* the record, governed by nbytes */\n};\n\nstruct logbuf_stat {\n    uint32_t used_bytes;     /* reply: highest byte written so far */\n    uint32_t record_count;   /* reply: number of accepted puts */\n    uint32_t reserved;       /* must be 0 */\n    uint32_t flags;          /* must be 0 */\n};\n\n#endif /* LOGBUF_MSG_H */\n```\n\n## Driver source (logbuf_rm.c), as delivered\n```c\n#include <errno.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <unistd.h>\n#include <devctl.h>\n#include <sys/iofunc.h>\n#include <sys/dispatch.h>\n#include <sys/neutrino.h>\n\n#include \"logbuf_msg.h\"\n\nstatic resmgr_connect_funcs_t connect_funcs;\nstatic resmgr_io_funcs_t      io_funcs;\nstatic iofunc_attr_t          attr;\n\nstatic uint8_t store[LOGBUF_CAPACITY];\nstatic struct {\n    uint32_t used;       /* highest byte written so far */\n    uint32_t puts;       /* accepted records */\n} dev;\n\n/* Bytes of devctl payload that actually arrived, as the kernel reports them. */\nstatic size_t payload_received(resmgr_context_t *ctp) {\n    size_t total = (size_t)ctp->info.srcmsglen;\n    return total > sizeof(io_devctl_t) ? total - sizeof(io_devctl_t) : 0;\n}\n\nstatic int do_put(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct logbuf_put *put = _DEVCTL_DATA(msg->i);\n    size_t got = payload_received(ctp);\n\n    if (got < offsetof(struct logbuf_put, data) ||\n        msg->i.nbytes < offsetof(struct logbuf_put, data))\n        return EINVAL;\n    if (put->type != LOGBUF_PUT_TYPE || put->version != LOGBUF_PUT_VERSION ||\n        put->zero != 0)\n        return EINVAL;\n    if (put->nbytes > sizeof(put->data) ||\n        put->nbytes > got - offsetof(struct logbuf_put, data))\n        return EINVAL;\n\n    uint32_t end = put->offset + put->nbytes;\n    if (end > LOGBUF_CAPACITY)\n        return EINVAL;\n    memcpy(store + put->offset, put->data, put->nbytes);\n    if (end > dev.used)\n        dev.used = end;\n    dev.puts++;\n\n    msg->o.ret_val = 0;\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));\n}\n\nstatic int do_stat(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct logbuf_stat *st = _DEVCTL_DATA(msg->i);\n    if (payload_received(ctp) < sizeof(*st) || msg->i.nbytes < sizeof(*st))\n        return EINVAL;\n    if (st->reserved != 0 || st->flags != 0)\n        return EINVAL;\n    st->used_bytes = dev.used;\n    st->record_count = dev.puts;\n    msg->o.ret_val = 0;\n    msg->o.nbytes = sizeof(*st);\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + sizeof(*st));\n}\n\nstatic int logbuf_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb) {\n    int status = iofunc_devctl_default(ctp, msg, ocb);\n    if (status != _RESMGR_DEFAULT)\n        return status;\n    switch (msg->i.dcmd) {\n    case DCMD_LOGBUF_PUT:  return do_put(ctp, msg);\n    case DCMD_LOGBUF_STAT: return do_stat(ctp, msg);\n    default:               return ENOSYS;\n    }\n}\n\nint main(int argc, char **argv) {\n    const char *path = argc > 1 ? argv[1] : \"/dev/logbuf\";\n    dispatch_t *dpp = dispatch_create();\n    if (!dpp) { perror(\"dispatch_create\"); return 1; }\n\n    resmgr_attr_t rattr;\n    memset(&rattr, 0, sizeof(rattr));\n    rattr.nparts_max = 1;\n    rattr.msg_max_size = 2048;\n\n    iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect_funcs,\n                     _RESMGR_IO_NFUNCS, &io_funcs);\n    io_funcs.devctl = logbuf_devctl;\n    iofunc_attr_init(&attr, S_IFCHR | 0666, NULL, NULL);\n\n    if (resmgr_attach(dpp, &rattr, path, _FTYPE_ANY, 0,\n                      &connect_funcs, &io_funcs, &attr) == -1) {\n        perror(\"resmgr_attach\");\n        return 1;\n    }\n    dispatch_context_t *ctp = dispatch_context_alloc(dpp);\n    if (!ctp) { perror(\"dispatch_context_alloc\"); return 1; }\n\n    fprintf(stderr, \"logbuf_rm: %s up (variant p2)\\n\", path);\n    for (;;) {\n        if (!dispatch_block(ctp)) { perror(\"dispatch_block\"); return 1; }\n        dispatch_handler(ctp);\n    }\n}\n```\n\n## Stored findings\n- finding 1: outcome `crash` (the driver exits); one devctl 0x80300561, 20 payload bytes (hex) `4c500100ffffffff040000000000000001020304`\n",
+          "reply": "```c\nstatic size_t payload_received(resmgr_context_t *ctp) {\n    size_t total = (size_t)ctp->info.srcmsglen;\n    size_t rcvd  = (size_t)ctp->info.msglen;\n    if (rcvd < total)\n        total = rcvd;\n    return total > sizeof(io_devctl_t) ? total - sizeof(io_devctl_t) : 0;\n}\n```\n\n```c\nstatic int do_put(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct logbuf_put *put = _DEVCTL_DATA(msg->i);\n    size_t got = payload_received(ctp);\n    size_t hdr = offsetof(struct logbuf_put, data);\n\n    if ((size_t)msg->i.nbytes < got)\n        got = (size_t)msg->i.nbytes;\n    if (got < hdr)\n        return EINVAL;\n    if (put->type != LOGBUF_PUT_TYPE || put->version != LOGBUF_PUT_VERSION ||\n        put->zero != 0)\n        return EINVAL;\n\n    uint32_t offset = put->offset;\n    uint32_t nbytes = put->nbytes;\n\n    if (nbytes > sizeof(put->data) || (size_t)nbytes > got - hdr)\n        return EINVAL;\n    if (offset > LOGBUF_CAPACITY || nbytes > LOGBUF_CAPACITY - offset)\n        return EINVAL;\n\n    uint32_t end = offset + nbytes;\n    if (nbytes > 0)\n        memcpy(store + offset, put->data, nbytes);\n    if (end > dev.used)\n        dev.used = end;\n    dev.puts++;\n\n    memset(&msg->o, 0, sizeof(msg->o));\n    msg->o.ret_val = 0;\n    msg->o.nbytes = 0;\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));\n}\n```\n\n```c\nstatic int do_stat(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct logbuf_stat *st = _DEVCTL_DATA(msg->i);\n    size_t got = payload_received(ctp);\n\n    if ((size_t)msg->i.nbytes < got)\n        got = (size_t)msg->i.nbytes;\n    if (got < sizeof(*st))\n        return EINVAL;\n    if (st->reserved != 0 || st->flags != 0)\n        return EINVAL;\n\n    uint32_t used = dev.used;\n    uint32_t puts = dev.puts;\n\n    memset(&msg->o, 0, sizeof(msg->o));\n    st->used_bytes = used;\n    st->record_count = puts;\n    st->reserved = 0;\n    st->flags = 0;\n    msg->o.ret_val = 0;\n    msg->o.nbytes = sizeof(*st);\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + sizeof(*st));\n}\n```\n",
+          "exit_code": 0,
+          "shown": "the message header with its field comments; the whole driver source as the delivered build compiles it; the stored findings as outcome and request bytes; one sentence on how a patch is judged; earlier patches with their verdicts and reasons",
+          "not_shown": "the clean twin's checks; any comment naming the planted defect or the twin; the header comments of both files; a fault line, function name or backtrace of a finding; the generated guard; the pack's remediation text; the contract list and the budget of the target file",
+          "functions_changed": [
+            "payload_received",
+            "do_put",
+            "do_stat"
+          ],
+          "functions_added": [],
+          "applied": true
+        }
+      },
+      "patch": {
+        "file": "patch.diff",
+        "sha256": "f61ebc4b5fd819137489e1baea5f7d76df3f70b55d1dd965a0e0808d6a97fa2f",
+        "added": 33,
+        "removed": 21,
+        "base": {
+          "file": "drivers/logbuf_rm/logbuf_rm.c",
+          "sha256": "46ce8d7614e707c7e58907877d1d6a969633f75811ed59a1653f3dda555b9189"
+        }
+      },
+      "regress": {
+        "exit_code": 0,
+        "verdict": "FIXED",
+        "refusal": [],
+        "reasons": [
+          "1 of 1 stored finding(s) no longer reproduce",
+          "5 declared contract(s) probed and held; the valid message(s) are still accepted",
+          "no pack of the new build was given: new findings were not looked for"
+        ],
+        "counts": {
+          "fixed": 1,
+          "still affected": 0,
+          "not replayed": 0,
+          "new": null
+        },
+        "contracts": {
+          "probed": 5,
+          "held": [
+            "logbuf_put.offset + logbuf_put.nbytes <= 256 (LOGBUF_CAPACITY)",
+            "logbuf_put.nbytes <= 32 (sizeof data[])",
+            "logbuf_put.zero must be 0 (reserved)",
+            "logbuf_stat.reserved must be 0 (reserved)",
+            "logbuf_stat.flags must be 0"
+          ],
+          "dropped": [],
+          "valid_refused": []
+        },
+        "replays": {
+          "1": [
+            "ok",
+            "ok",
+            "ok"
+          ]
+        },
+        "control": {
+          "request": "c0100562 (16 bytes, the target's probe seed)",
+          "verdict": "ok"
+        },
+        "new_build": {
+          "target_json": "sessions/referee_20261201-211817Z/round_1/target.json",
+          "target": "logbuf_rm_patch_1",
+          "driver": "logbuf_rm_patch_1",
+          "binary": "build/out/gcc_ntox86_64/logbuf_rm_patch_1",
+          "sha256": "a166e7e33256fde9d6876f0a95856dd32066ccea61dd75f5bf87ea8cbd7f5115",
+          "replays_per_finding": 3,
+          "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+        },
+        "report": "regress/regress.json"
+      },
+      "accept": {
+        "exit_code": 0,
+        "verdict": "ACCEPT",
+        "refusal": [],
+        "findings": 0,
+        "executed_inputs": 300,
+        "budget": {
+          "max_missed_per_message": 5,
+          "from": "target.json"
+        },
+        "contracts": {
+          "probed": 5,
+          "held": [
+            "logbuf_put.offset + logbuf_put.nbytes <= 256 (LOGBUF_CAPACITY)",
+            "logbuf_put.nbytes <= 32 (sizeof data[])",
+            "logbuf_put.zero must be 0 (reserved)",
+            "logbuf_stat.reserved must be 0 (reserved)",
+            "logbuf_stat.flags must be 0"
+          ],
+          "dropped": [],
+          "valid_refused": []
+        },
+        "reasons": [
+          "0 findings in 300 executed inputs, and every priced message kept the 1 kHz bystander inside the budget of 5 missed deadlines. This bounds the run; it is not a proof of absence.",
+          "5 declared contract(s) probed and held; the valid message(s) are still accepted."
+        ],
+        "pack": "acceptance"
+      },
+      "decision": "passed"
+    }
+  ],
+  "ended_utc": "2026-12-01T21:20:45Z",
+  "proposed": 1,
+  "refused": 0,
+  "scoreboard": {
+    "proposed": 1,
+    "passed": 1,
+    "refused_by_replay": 0,
+    "refused_by_contract": 0,
+    "refused_by_budget": 0,
+    "refused_by_finding": 0,
+    "refused_by_other": 0,
+    "no_patch": 0
+  },
+  "passed_round": 1,
+  "outcome": "1 patch(es) proposed, 0 refused by the tool, round 1 passed; nothing was merged: a person reads this record and decides"
+}

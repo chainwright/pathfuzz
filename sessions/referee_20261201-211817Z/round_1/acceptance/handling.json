@@ -1,0 +1,50 @@
+{
+  "document": {
+    "category": "pathfuzz_test_record",
+    "title": "Handling record for logbuf_rm_patch_1",
+    "tracking": {
+      "id": "PF-logbuf_rm_patch_1-20261201-211924Z",
+      "generated_utc": "2026-12-01T21:20:45Z",
+      "generator": {
+        "name": "pathfuzz",
+        "commit": "07e2a59adf49ccf0901d12acfb5a384e494d992c"
+      }
+    },
+    "notes": [
+      "Field names follow the CSAF/VEX vocabulary (product, status, impact, remediation) so the entries are easy to map. This is not a CSAF document and it was not validated as one.",
+      "A test record against a stated budget. It makes no statement about any standard or regulation and is not a certificate.",
+      "Under emulation (QEMU TCG) our 1 kHz client woke more than 1 ms late on 1018 to 1849 of 3000 ticks per run (34-62 % of the ticks; median of the row medians 1290.5). A missed deadline is a request of our client that failed or took longer than 1 ms from issue to reply. A period in which our client's own loop woke more than 1 ms after its slot is also counted as a late wake-up (late_wakeups). The wake-up delay itself is not charged: each deadline is timed from when the request is issued. A tick that woke late still counts as missed if its request fails or is slow. The threshold for a late wake-up is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+    ]
+  },
+  "product": {
+    "name": "logbuf_rm_patch_1",
+    "device_path": "/dev/logbuf",
+    "origin": "own",
+    "licence": "Apache-2.0",
+    "upstream": null,
+    "binaries_sha256": {
+      "logbuf_rm_noasan": "a928caf105795771ff7f71e24437694503462641dfa65abda41db7758f23b146",
+      "logbuf_rm_patch_1": "a166e7e33256fde9d6876f0a95856dd32066ccea61dd75f5bf87ea8cbd7f5115",
+      "logbuf_rm_patch_1_cov": "c094556c4eeff30e4429ec0fd6fde3a97662d39cbbf48f14a220714179f71b2d",
+      "pf_agent": "fa3a0626d1cc150c4e49d796528d55b687b15f8e8e628cbfd16fd7979d9152e0",
+      "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+      "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+      "rt_client": "ebbb948da6f5a4adf082ed0a2718359c7396473f195c78c3f809d58726ccc1a5"
+    },
+    "header": {
+      "file": "drivers/logbuf_rm/logbuf_msg.h",
+      "sha256": "a9efd2d827694c3844722423403bbdf236238de4b76ed49272376ef4e78e1c26"
+    },
+    "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+  },
+  "verdict": "ACCEPT",
+  "budget": {
+    "period_us": 1000,
+    "deadline_us": 1000,
+    "max_missed_per_message": 5,
+    "from": "target.json",
+    "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
+  },
+  "summary": "0 findings in 300 executed inputs",
+  "findings": []
+}

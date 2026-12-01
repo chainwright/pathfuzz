@@ -79,13 +79,22 @@ in `docs/HISTORY.md`.
     given. Recorded on the planted `sensor_rm` and its clean twin
     (`regress.py`, `regress/`). It measures no timing.
 19. **A referee for proposed patches**: `accept --json` and `regress --json`
-    (one JSON object, same exit code), `AGENTS.md`, and
-    `examples/agent_referee/run_session.py`, which takes a patch from a
-    proposer outside the tool (fixed candidates, or any command), builds the
-    patched driver, and lets `regress` and `accept` decide. Two recorded
-    sessions on the planted `sensor_rm` (`sessions/`): two scripted candidates
-    (first refused, second passed) and one patch proposed by a language model
-    (passed).
+    (one JSON object, same exit code, `refusal` with the reason), `AGENTS.md`,
+    and `examples/agent_referee/run_session.py`, which takes a patch to one of
+    the three demo drivers from a proposer outside the tool (fixed
+    candidates, or any command), builds the patched driver, and lets
+    `regress` and `accept` decide. A refusal is by replay, by contract or by
+    deadline budget. Recorded on the guest (`sessions/`, `SESSIONS.md`): four
+    scripted candidates (one refused for each reason, one passed), six
+    patches proposed by a language model (all passed), and the two sessions
+    of the earlier tool judged again (both of their passed patches refused
+    by contract).
+    **Contract probe** (`contracts.py`): a target file declares `reserved`,
+    `equals`, `max` and `window` contracts; each is probed on the build under
+    test with messages that break it and nothing else, and a build that
+    accepts one is refused by name. **Reply status** (`pf_agent.c`): every
+    request of an executed input is recorded as accepted, error reply, no
+    reply or server gone, next to the unchanged verdict classes.
 20. **Hand-over of a counts-only pack**: a pack written with
     `private_findings: true` names an owner bundle beside it (the full pack),
     and `regress` stops on the counts-only pack before anything is built or

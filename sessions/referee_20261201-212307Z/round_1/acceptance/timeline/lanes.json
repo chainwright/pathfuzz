@@ -1,0 +1,83 @@
+{
+  "label": "QEMU TCG, emulated",
+  "panels": [
+    {
+      "tag": "valid",
+      "title": "Valid message (ring_config) \u2014 build as delivered",
+      "caption": "A valid message is delivered at the dashed line.",
+      "event_ns": 1624420043034,
+      "send": {
+        "result": "ok",
+        "errno": 0,
+        "ret_val": 0,
+        "bytes": 16,
+        "elapsed_us": 389,
+        "t0_ns": 1624420043034
+      },
+      "driver_exits": [],
+      "supervisor": {
+        "config": {
+          "path": "/dev/ring",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        },
+        "restarts": 0,
+        "restarts_before_message": 0,
+        "cause": null,
+        "detect_ms": null,
+        "restart_ms": null,
+        "restore_ms": null,
+        "misses_before_kill": null,
+        "blocked_call": false,
+        "miss_rc": [],
+        "exit_status": [],
+        "restart_ns": [],
+        "first_spawn_ns": 1623359707766,
+        "stray_misses": 0
+      },
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_valid_A.log",
+          "summary": {
+            "ok": 3000,
+            "late": 0,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 0,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 0,
+            "late_wakeups": 1565
+          },
+          "sha256": "ef466f609724d673fee18be57a4d976ad94e3d5724b1588d839c53c05716289d"
+        },
+        {
+          "name": "B",
+          "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
+          "log": "ticks_valid_B.log",
+          "summary": {
+            "ok": 3000,
+            "late": 0,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 0,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 0,
+            "late_wakeups": 1067
+          },
+          "sha256": "301151e111f671b91025c5aad79eabf709f25dd337b88f40ae0e28705c7d5d33"
+        }
+      ]
+    }
+  ]
+}

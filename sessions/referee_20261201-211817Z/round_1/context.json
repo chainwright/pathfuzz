@@ -1,0 +1,167 @@
+{
+  "round": 1,
+  "driver": "logbuf_rm",
+  "source_file": "drivers/logbuf_rm/logbuf_rm.c",
+  "header_file": "drivers/logbuf_rm/logbuf_msg.h",
+  "pack": "acceptance/logbuf_rm",
+  "build_macro": "PLANT_2",
+  "handling_record": {
+    "document": {
+      "category": "pathfuzz_test_record",
+      "title": "Handling record for logbuf_rm",
+      "tracking": {
+        "id": "PF-logbuf_rm-20261127-085652Z",
+        "generated_utc": "2026-12-01T18:59:49Z",
+        "generator": {
+          "name": "pathfuzz",
+          "commit": "a4cbf83143e20ad4857cf08eb408fc86010133d8"
+        }
+      },
+      "notes": [
+        "Field names follow the CSAF/VEX vocabulary (product, status, impact, remediation) so the entries are easy to map. This is not a CSAF document and it was not validated as one.",
+        "A test record against a stated budget. It makes no statement about any standard or regulation and is not a certificate.",
+        "Under emulation (QEMU TCG) our 1 kHz client woke more than 1 ms late on 1203 to 1952 of 3000 ticks per run (40-65 % of the ticks; median of the row medians 1518.25). A missed deadline is a request of our client that failed or took longer than 1 ms from issue to reply. A period in which our client's own loop woke more than 1 ms after its slot is also counted as a late wake-up (late_wakeups). The wake-up delay itself is not charged: each deadline is timed from when the request is issued. A tick that woke late still counts as missed if its request fails or is slow. The threshold for a late wake-up is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+      ]
+    },
+    "product": {
+      "name": "logbuf_rm",
+      "device_path": "/dev/logbuf",
+      "origin": "planted",
+      "licence": "Apache-2.0",
+      "upstream": null,
+      "binaries_sha256": {
+        "logbuf_rm_noasan": "a928caf105795771ff7f71e24437694503462641dfa65abda41db7758f23b146",
+        "logbuf_rm_p2_cov": "ef2349cde25ba18a9c560b83aeaab2f607bcb68a3e20249b844167ba51b7986b",
+        "logbuf_rm_p2_guarded": "dd91aa5a30dfac460267b844e691112bae10e06372a3e9f94ab49a5a05bdb36d",
+        "logbuf_rm_p2_noasan": "08f0a024c32c1c755775a5be70a042c78c1903031d574c5d2d259eef27da99e2",
+        "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+        "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+        "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+        "rt_client": "5bf9ab0fda2d6ffeeaceb4d9dad989c5f1181fbc604216717412fdacb6818d2b"
+      },
+      "header": {
+        "file": "drivers/logbuf_rm/logbuf_msg.h",
+        "sha256": "a9efd2d827694c3844722423403bbdf236238de4b76ed49272376ef4e78e1c26"
+      },
+      "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+    },
+    "verdict": "REJECT",
+    "budget": {
+      "period_us": 1000,
+      "deadline_us": 1000,
+      "max_missed_per_message": 5,
+      "from": "--budget",
+      "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
+    },
+    "summary": "1 findings in 300 executed inputs",
+    "findings": [
+      {
+        "id": "PF-logbuf_rm-20261127-085652Z-1",
+        "product": {
+          "name": "logbuf_rm",
+          "binaries_sha256": {
+            "logbuf_rm_noasan": "a928caf105795771ff7f71e24437694503462641dfa65abda41db7758f23b146",
+            "logbuf_rm_p2_cov": "ef2349cde25ba18a9c560b83aeaab2f607bcb68a3e20249b844167ba51b7986b",
+            "logbuf_rm_p2_guarded": "dd91aa5a30dfac460267b844e691112bae10e06372a3e9f94ab49a5a05bdb36d",
+            "logbuf_rm_p2_noasan": "08f0a024c32c1c755775a5be70a042c78c1903031d574c5d2d259eef27da99e2",
+            "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+            "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+            "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+            "rt_client": "5bf9ab0fda2d6ffeeaceb4d9dad989c5f1181fbc604216717412fdacb6818d2b"
+          }
+        },
+        "status": "affected",
+        "status_scope": "the build as delivered, on the tested image",
+        "outcome": "driver-exits",
+        "description": "One request made the driver process exit.",
+        "evidence": {
+          "replays_on_delivered_build": [
+            "crash",
+            "crash",
+            "crash"
+          ],
+          "replays_on_clean_twin": [
+            "ok",
+            "ok",
+            "ok"
+          ],
+          "source": {
+            "file": "logbuf_rm/logbuf_rm.c",
+            "line": 76,
+            "function": "do_put"
+          }
+        },
+        "impact": {
+          "metric": "missed 1 ms deadlines of a 1 kHz client of the driver, median over repeated runs, minus the quiet baseline",
+          "missed_deadlines": {
+            "n": 10,
+            "median": 12.5,
+            "min": 9,
+            "max": 16
+          },
+          "baseline": {
+            "n": 10,
+            "median": 2,
+            "min": 0,
+            "max": 6
+          },
+          "excess_median": 10.5,
+          "budget": 5,
+          "within_budget": false,
+          "recovery": {
+            "runs": 10,
+            "runs_restarted": 10,
+            "runs_still_out_at_end": 0,
+            "cause": [
+              "exit"
+            ],
+            "heartbeat_errnos": [
+              9
+            ],
+            "detect_ms": null,
+            "restart_ms": {
+              "n": 10,
+              "median": 12.139,
+              "min": 8.56,
+              "max": 14.089
+            },
+            "restore_ms": {
+              "n": 10,
+              "median": 13.335,
+              "min": 9.795,
+              "max": 16.448
+            },
+            "false_alarms_before_message": 0,
+            "baseline_restarts": 0,
+            "config": {
+              "path": "/dev/logbuf",
+              "period_ms": 10,
+              "deadline_ms": 20,
+              "max_miss": 3
+            }
+          },
+          "measured_on": "QEMU TCG, emulated"
+        },
+        "reproducer": {
+          "file": "reproducers/repro_1.c",
+          "sha256": "dc986e4351c81cd6db1d41148856e8c21ace49e6f72bbcd64caa3e372039dafe"
+        },
+        "request": {
+          "format": "logbuf_put",
+          "bytes": 20
+        },
+        "remediation": {
+          "category": "mitigation",
+          "state": "guard proved by replay; delivered build not rebuilt",
+          "detail": "A generated input check rejects the recorded request, valid requests still pass, and the bystander stays inside the budget. The delivered build has to be rebuilt and tested again.",
+          "guard": {
+            "file": "guards/pf_guard.h",
+            "sha256": "f7238822863005012c4bfa9d17f57c2857394b41f7a934eadeea338cda610515"
+          }
+        },
+        "disclosure": "own test driver: public"
+      }
+    ]
+  },
+  "earlier_rounds": []
+}

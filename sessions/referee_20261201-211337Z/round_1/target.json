@@ -1,0 +1,45 @@
+{
+  "name": "sensor_rm_patch_1",
+  "origin": "own",
+  "licence": "Apache-2.0",
+  "header": "drivers/sensor_rm/sensor_msg.h",
+  "device_path": "/dev/sensor",
+  "seeds": "drivers/sensor_rm/seeds.json",
+  "dcmd_macros": {
+    "config": "DCMD_SENSOR_CONFIG",
+    "read": "DCMD_SENSOR_READ"
+  },
+  "build": "make -C drivers cov && make -C drivers all && qcc -Vgcc_ntox86_64 -Wall -Wextra -O1 -g -fno-omit-frame-pointer -DPLANT_1 -Idrivers/sensor_rm -o build/out/gcc_ntox86_64/sensor_rm_patch_1 sessions/referee_20261201-211337Z/round_1/sensor_rm.c && qcc -Vgcc_ntox86_64 -Wall -Wextra -O1 -g -fno-omit-frame-pointer -DPLANT_1 -Idrivers/sensor_rm -fsanitize-coverage=trace-pc -o build/out/gcc_ntox86_64/sensor_rm_patch_1_cov sessions/referee_20261201-211337Z/round_1/sensor_rm.c build/out/gcc_ntox86_64/cov_rt.o",
+  "instrument": true,
+  "driver_instrumented": "sensor_rm_patch_1_cov",
+  "confirm_buggy": "sensor_rm_patch_1",
+  "bystander_b": "sensor_rm_noasan",
+  "contracts": [
+    {
+      "kind": "reserved",
+      "format": "sensor_config",
+      "field": "zero"
+    },
+    {
+      "kind": "max",
+      "format": "sensor_config",
+      "field": "nbytes",
+      "limit": 64,
+      "limit_name": "sizeof data[]"
+    },
+    {
+      "kind": "reserved",
+      "format": "sensor_read",
+      "field": "reserved"
+    }
+  ],
+  "watchdog": {
+    "period_ms": 10,
+    "deadline_ms": 20,
+    "max_miss": 3
+  },
+  "budget": {
+    "period_us": 1000,
+    "max_missed_per_message": 5
+  }
+}

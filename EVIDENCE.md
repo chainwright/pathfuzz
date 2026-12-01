@@ -17,10 +17,10 @@ repository. What is planned and not built: `docs/BUILT.md`.
 | Verdicts of all eight packs recomputed offline; a run of another target is refused | `build/check_quickstart.sh`, `tests/test_accept.py`, `tests/test_reach.py` | `./build/check_quickstart.sh` |
 | SARIF 2.1.0, JUnit and the handling record are derived from the record; the eight committed SARIF files validate against the OASIS schema | `src/pathfuzz/exports.py`, `tests/test_exports.py`, `docs/SARIF_SCHEMA_CHECK_2026-12-01.md` | `make test`; with the OASIS schema file: `build/sarif_schema_check.sh /path/sarif-schema-2.1.0.json` |
 | `regress`: fixed / still affected / not replayed / new, exit codes, a changed reproducer file or another device refused; the two recorded runs recomputed | `src/pathfuzz/regress.py`, `tests/test_regress.py` | `make test`; `pathfuzz regress --from regress/sensor_rm__sensor_rm_twin/regress.json` |
-| `--json` verdicts; the two recorded referee sessions re-derived from their stored replays and runs, patches checked by hash | `examples/agent_referee/run_session.py`, `tests/test_referee_session.py`, `tests/test_regress.py` | `python3 examples/agent_referee/run_session.py --check sessions/referee_20261201-190827Z` |
+| `--json` verdicts with the reason for a refusal; the contract probe (probe messages, held / dropped, the valid-message control); the eleven recorded session records re-derived from their stored replays, probes and runs, patches checked by hash; `SESSIONS.md` equal to what the records give | `src/pathfuzz/contracts.py`, `examples/agent_referee/run_session.py`, `examples/agent_referee/scoreboard.py`, `tests/test_contracts.py`, `tests/test_referee_session.py`, `tests/test_regress.py` | `make test`; `python3 examples/agent_referee/run_session.py --check sessions/referee_20261201-210810Z`; `python3 examples/agent_referee/scoreboard.py --check` |
 | A counts-only pack names its owner bundle; `regress` stops on it with one line and exit 2 | `tests/test_accept.py`, `tests/test_regress.py` | `make test` |
 | Policy fragment generated from `target.json` | `tests/test_secpol.py` | `pathfuzz secpol --target targets/sensor_rm.json` |
-| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 326 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
+| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 364 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
 
 ## Measured live (QNX 8.0 on QEMU x86_64, TCG, emulated), iteration 5
 
@@ -64,17 +64,37 @@ gives the tool a header: no coverage feedback, no layout check, no guard.
 | Both packs say which mode ran | `record.json` → `campaign.meta.mode`, `header_read` |
 | `regress` (14:47 UTC, clean tree at `2f8f885`): the two reproducers of the `sensor_rm` pack, 3 replays each; clean twin 2 of 2 fixed, planted build 2 of 2 still affected | `regress/sensor_rm__sensor_rm_twin/`, `regress/sensor_rm__sensor_rm/` |
 
-## Measured live on 1 Dec 2026 (iteration 7), referee sessions
+## Measured live on 1 Dec 2026 (iteration 7), referee sessions, before the contract probe
 
 Two sessions on the guest, 19:08–19:14 UTC, the planted `sensor_rm` with a
 patch applied to a copy of its source; same pack, meter, budget and watchdog
-settings as above. The repository's driver source is not edited.
+settings as above. The repository's driver source is not edited. The tool of
+that hour replayed the stored reproducers and priced the build; it did not
+probe contracts. Both folders are kept unchanged.
 
 | Evidence | Where |
 |---|---|
 | Scripted candidates, clean tree at `4fb0049`. Patch 1: `regress` STILL AFFECTED, 1 of 2, exit 1 (refused, not priced). Patch 2: `regress` FIXED, 2 of 2, exit 0; `accept` 300 inputs, 0 findings, ACCEPT, exit 0 | `sessions/referee_20261201-190827Z/`, `runs/cov_20261201-190921Z/` |
-| One patch proposed by a language model, clean tree at `68c6589`: `regress` FIXED, 2 of 2, exit 0; `accept` 300 inputs, 0 findings, ACCEPT, exit 0. Prompt, reply, diff; the model is not named | `sessions/referee_20261201-191248Z/` (`round_1/proposer.json`, `patch.diff`), `runs/cov_20261201-191333Z/` |
+| One patch proposed by a language model, clean tree at `68c6589`: `regress` FIXED, 2 of 2, exit 0; `accept` 300 inputs, 0 findings, ACCEPT, exit 0. Prompt, reply, diff; the model is not named. **Judged again at 21:07 UTC by the tool with the contract probe: refused** (next section) | `sessions/referee_20261201-191248Z/` (`round_1/proposer.json`, `patch.diff`), `runs/cov_20261201-191333Z/` |
 | Each session: the patch, the target file of the patched build, both JSON verdicts, a plain log of the commands | `session.json`, `SESSION.md`, `round_*/` |
+
+## Measured live on 1 Dec 2026 (iteration 8), the referee with contract probe and refusal reasons
+
+One guest session, 21:07–21:27 UTC; clean tree for every record (`3ec4571`
+for the re-checks and the scripted session, `07e2a59` for the model
+sessions). Planted builds of our three demo drivers, a patch applied to a
+copy of the source; same packs, meter, budget (5) and watchdog settings as
+above. The target file of each patched build declares the contracts
+(`round_*/target.json` → `contracts`). Scoreboard: `SESSIONS.md`.
+
+| Evidence | Where |
+|---|---|
+| Re-check of the 19:12 model session: its stored patch, `regress` CONTRACT BROKEN, exit 1, refused by contract `sensor_config.zero must be 0 (reserved)` (2 of 2 probe messages accepted); the 2 stored reproducers still fixed | `sessions/recheck_20261201-210703Z__referee_20261201-191248Z/` (`round_1/regress/regress.json` → `contract_probe`) |
+| Re-check of the 19:08 scripted session: patch 1 STILL AFFECTED (1 of 2), patch 2 (passed at 19:10) CONTRACT BROKEN, same contract | `sessions/recheck_20261201-210724Z__referee_20261201-190827Z/` |
+| Four scripted candidates on `sensor_rm`: refused by replay (1 of 2 still affected, exit 1); refused by contract (CONTRACT BROKEN, exit 1, `sensor_config.zero must be 0 (reserved)`); refused by budget (`regress` FIXED exit 0, `accept` REJECT exit 1, `refusal: ["deadline budget"]`, 0 findings in 300 inputs, 106 (99–115) missed vs 0 (0–36), budget 5); passed (FIXED, ACCEPT, 1 (0–2) vs 1 (0–3)) | `sessions/referee_20261201-210810Z/`, `runs/cov_20261201-210942Z/`, `runs/cov_20261201-211144Z/` |
+| Six sessions, a language model (not named) proposing, two per driver: each one round, `regress` FIXED with all declared contracts held (3 / 5 / 5), `accept` 300 inputs, 0 findings, ACCEPT. Prompt, reply, diff per round | `sessions/referee_20261201-211337Z/`, `-211555Z/`, `-211817Z/`, `-212047Z/`, `-212307Z/`, `-212528Z/`; `runs/cov_20261201-211435Z/` … `-212629Z/` |
+| How the requests of each campaign were answered (accepted / error reply), from the agent's reply status | each `round_*/acceptance/record.json` → `campaign.meta.reply_status` (e.g. 75 accepted, 301 error replies in 376 requests for the passing scripted patch) |
+| Every contract probe message with its bytes, reply and driver state | `round_*/regress/regress.json` → `contract_probe`; `round_*/acceptance/record.json` → `contract_probe` |
 
 ## Measured live in earlier iterations, not repeated
 
@@ -129,14 +149,43 @@ settings as above. The repository's driver source is not edited.
   far produced a "new" or "not replayed" row on the guest: those are covered
   by host tests only. A mixed result (one finding fixed, one still affected)
   was seen on the guest once, in the first referee session.
-- The referee sessions: the first scripted candidate was written by us to be
-  insufficient, so its refusal shows the path, not a discovery. The model
-  session is one run on one planted defect and passed first time; the model
-  was not shown the clean twin's checks, but the defect is a simple one. A
-  passed patch means the two stored reproducers no longer reproduce and 300
-  inputs found nothing. The model is called through a local command that is
-  not in this repository; `examples/agent_referee/llm_proposer.py` builds the
-  prompt and takes any such command.
+- The referee sessions. The four scripted candidates were written by us, one
+  per path (too loose, a declared check forgotten, correct but slow,
+  complete), so their refusals show that the referee tells them apart, not a
+  discovery. The refusals we did not plan are the two re-checks: the contract
+  probe turned down the model patch of 19:12 and our own second candidate of
+  19:08, both passed by the tool before the probe existed.
+- The six model sessions under the current rule all passed in round 1, so no
+  session shows a model's patch being refused. Their prompt says in one
+  sentence that declared contracts are probed and a deadline budget is
+  measured (it does not list them); the 19:12 prompt did not, and it also
+  gave the fault line. Three small drivers, one planted defect each, one
+  model, two tries per driver: not a benchmark. The model is called through a
+  local command that is not in this repository;
+  `examples/agent_referee/llm_proposer.py` builds the prompt and takes any
+  such command. Two further calls were made before the sessions to test that
+  wrapper (a one-word reply, and the reply format on `ring_rm`); that patch
+  was not judged and is not recorded.
+- The contract probe sends two messages per contract (two for a window) and
+  one valid message per format. "Held" means those were turned down and the
+  driver kept serving; it does not say which line refused them, and a
+  contract that is not declared in the target file is not probed. The
+  contracts of the three demo drivers are declared in the session script
+  (`examples/agent_referee/run_session.py`, written into each patched
+  build's target file), not in `targets/*.json`: the committed packs record
+  the hash of their target file, and adding a key would detach them from
+  their runs.
+- The budget refusal: the candidate sleeps 120 ms, the client's requests time
+  out (50 ms each) and the watchdog restarts the driver (10 of 10 runs). A
+  reply that is late but arrives is one missed deadline in this meter, so a
+  handler that is slow without making requests time out would cost far
+  fewer; no such candidate was run.
+- pf_agent was rebuilt for the reply status (SHA-256 `8d0ca1ec…` →
+  `fa3a0626…`) and rt_client for the comment edit of `e7d7dda` (`08b56365…` →
+  `ebbb948d…`; `.text` and `.rodata` byte-identical, the debug line table
+  differs). The eight packs in `acceptance/` were not re-measured and not
+  re-packed: each still records the binaries that produced it. The records of
+  iteration 8 carry the new hashes (`environment.binaries`).
 - The two records in `regress/` were written on 1 Dec before the packs were
   re-packed, so they name the `sensor_rm` pack by its 27 Nov generation time.
   The reproducer files they replayed are unchanged (same SHA-256).

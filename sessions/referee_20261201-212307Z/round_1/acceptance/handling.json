@@ -1,0 +1,50 @@
+{
+  "document": {
+    "category": "pathfuzz_test_record",
+    "title": "Handling record for ring_rm_patch_1",
+    "tracking": {
+      "id": "PF-ring_rm_patch_1-20261201-212404Z",
+      "generated_utc": "2026-12-01T21:25:26Z",
+      "generator": {
+        "name": "pathfuzz",
+        "commit": "07e2a59adf49ccf0901d12acfb5a384e494d992c"
+      }
+    },
+    "notes": [
+      "Field names follow the CSAF/VEX vocabulary (product, status, impact, remediation) so the entries are easy to map. This is not a CSAF document and it was not validated as one.",
+      "A test record against a stated budget. It makes no statement about any standard or regulation and is not a certificate.",
+      "Under emulation (QEMU TCG) our 1 kHz client woke more than 1 ms late on 1027 to 1865 of 3000 ticks per run (34-62 % of the ticks; median of the row medians 1636). A missed deadline is a request of our client that failed or took longer than 1 ms from issue to reply. A period in which our client's own loop woke more than 1 ms after its slot is also counted as a late wake-up (late_wakeups). The wake-up delay itself is not charged: each deadline is timed from when the request is issued. A tick that woke late still counts as missed if its request fails or is slow. The threshold for a late wake-up is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+    ]
+  },
+  "product": {
+    "name": "ring_rm_patch_1",
+    "device_path": "/dev/ring",
+    "origin": "own",
+    "licence": "Apache-2.0",
+    "upstream": null,
+    "binaries_sha256": {
+      "pf_agent": "fa3a0626d1cc150c4e49d796528d55b687b15f8e8e628cbfd16fd7979d9152e0",
+      "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+      "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+      "ring_rm_noasan": "8c4750208c8257daa320692390ce8a5e74069ae649e39fc9ef1a564c12c39d22",
+      "ring_rm_patch_1": "a8bdc2817fe8056ff7883f3c8cb23f11dd2aa7b7de0b3a3682cf5f26c6bbaafa",
+      "ring_rm_patch_1_cov": "199641416b5d71b8b2154486e10a51aa929cd09bb16b7e66dc17581335d97f57",
+      "rt_client": "ebbb948da6f5a4adf082ed0a2718359c7396473f195c78c3f809d58726ccc1a5"
+    },
+    "header": {
+      "file": "drivers/ring_rm/ring_msg.h",
+      "sha256": "cb004576a68606eba448eae3b3e97ea1389a612ab8b10a725ccb4a6a80acabc8"
+    },
+    "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+  },
+  "verdict": "ACCEPT",
+  "budget": {
+    "period_us": 1000,
+    "deadline_us": 1000,
+    "max_missed_per_message": 5,
+    "from": "target.json",
+    "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
+  },
+  "summary": "0 findings in 300 executed inputs",
+  "findings": []
+}

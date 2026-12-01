@@ -9,7 +9,7 @@ tagged in `CLAIMS.md`; what is built and what is planned is listed in
 | Technological Implementation | `acceptance/sensor_rm/report.html` | `src/pathfuzz/`, `drivers/common/`, `docs/TRANSCRIPTS_2026-11-27.md` |
 | Design | `README.md` (first screen), `targets/README.md` | `acceptance/sensor_rm/` (the whole pack) |
 | Potential Impact | README "Why it matters" | `acceptance/*/handling.json` |
-| Innovation & AI Creativity | README table, `AGENTS.md` | `sessions/`, `docs/DETAILS.md`, `docs/SILENT_DRIVER_2026-11-27.md` |
+| Innovation & AI Creativity | README table, `AGENTS.md`, `SESSIONS.md` | `sessions/`, `src/pathfuzz/contracts.py`, `docs/DETAILS.md`, `docs/SILENT_DRIVER_2026-11-27.md` |
 | QNX evidence | `EVIDENCE.md` "Measured live" | `acceptance/*/record.json`, `runs/` |
 
 ## Category
@@ -74,7 +74,7 @@ what it blocks; the driver's part of that policy is generated from
   (`build/secpol_check.sh`, `docs/secpol_evidence_2026-11-27/`). We publish no
   timing comparison between QNX images.
 - Builds with `qcc` (GCC 12.2) for QNX 8.0; runs the target in QEMU.
-- 326 host unit tests, no SDK needed. The CI workflow re-checks the committed
+- 364 host unit tests, no SDK needed. The CI workflow re-checks the committed
   evidence offline. It has been run locally: with `act`, both Python legs
   green, and in a container with GCC 14.2 and Clang 19.1 (both in iteration 4,
   with 202 tests). It has not run on GitHub yet (`docs/CI_LOCAL_2026-11-27.md`).
@@ -169,17 +169,28 @@ what it blocks; the driver's part of that policy is generated from
 - AI use, stated plainly. No model runs inside Pathfuzz, and no model decides
   a finding or a verdict; field roles come from a deterministic name
   heuristic (what the unit tests pin). What a model does here is propose a
-  patch from outside, and the tool checks it. Two sessions on the planted
-  `sensor_rm` are recorded (1 Dec 2026, on the guest; `sessions/`):
-  - a language model was shown the planted function and the two stored
-    findings (not the clean twin) and returned one patch. `regress`: 2 of 2
-    fixed, exit 0. `accept` on the patched build: 0 findings in 300 inputs,
-    ACCEPT, exit 0. Prompt, reply and diff (the model is not named) are in
-    `sessions/referee_20261201-191248Z/round_1/`. One run, passed first time;
-  - two fixed candidate patches fed by a script. The first, a cap we wrote to
-    be too loose, is refused: 1 of 2 still affected, exit 1. The second
-    passes: 2 of 2 fixed, exit 0; ACCEPT, exit 0
-    (`sessions/referee_20261201-190827Z/`).
+  patch from outside, and the tool checks it and says why it refuses. On the
+  guest, 1 Dec 2026 (`sessions/`, scoreboard in `SESSIONS.md`):
+  - four fixed candidates for the planted `sensor_rm`, fed by a script
+    (`sessions/referee_20261201-210810Z/`): a cap we wrote to be too loose is
+    refused by replay (1 of 2 still affected, exit 1); one that never checks
+    the reserved field is refused by the contract probe (`CONTRACT BROKEN`,
+    naming `sensor_config.zero must be 0 (reserved)`, exit 1); one that is
+    complete and waits 120 ms is refused by the deadline budget (`regress`
+    FIXED, exit 0; `accept` REJECT, exit 1; 106 missed deadlines against a
+    budget of 5, no finding); the last passes;
+  - six sessions in which a language model (not named) proposed a patch to
+    `sensor_rm`, `ring_rm` and `logbuf_rm`, two each. The prompt has the
+    header, the source as delivered and the findings as bytes; no fault line
+    and no function name. All six passed in the first round: FIXED, contracts
+    held, ACCEPT. Prompt, reply and diff are in each `round_1/`;
+  - the two sessions recorded earlier that day, before the contract probe,
+    are kept unchanged and were judged again
+    (`sessions/recheck_20261201-210703Z__referee_20261201-191248Z/`,
+    `sessions/recheck_20261201-210724Z__referee_20261201-190827Z/`). The
+    model patch the tool had passed (`sessions/referee_20261201-191248Z/`)
+    is now refused by contract: it never checked the reserved field. So is
+    the scripted candidate we had called the good one.
   Nothing is merged by the tool: the session ends with a record for a person.
   A model-assisted field labeller is planned, not built
   (`docs/format_extractor_design.md` §AI role).

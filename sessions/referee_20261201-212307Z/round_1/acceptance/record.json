@@ -1,0 +1,589 @@
+{
+  "schema": "pathfuzz-acceptance/1",
+  "verdict": "ACCEPT",
+  "exit_code": 0,
+  "reasons": [
+    "0 findings in 300 executed inputs, and every priced message kept the 1 kHz bystander inside the budget of 5 missed deadlines. This bounds the run; it is not a proof of absence.",
+    "5 declared contract(s) probed and held; the valid message(s) are still accepted."
+  ],
+  "guard_proved_for_all_findings": false,
+  "budget": {
+    "period_us": 1000,
+    "deadline_us": 1000,
+    "max_missed_per_message": 5,
+    "from": "target.json",
+    "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
+  },
+  "label": "QEMU TCG, emulated",
+  "generated_utc": "2026-12-01T21:25:26Z",
+  "tool": {
+    "name": "pathfuzz",
+    "commit": "07e2a59adf49ccf0901d12acfb5a384e494d992c",
+    "dirty": false,
+    "dirty_scope": "src drivers build targets"
+  },
+  "environment": {
+    "tool_at_run": {
+      "commit": "07e2a59adf49ccf0901d12acfb5a384e494d992c",
+      "dirty": false,
+      "dirty_scope": "src drivers build targets"
+    },
+    "inputs": {
+      "target_json": {
+        "file": "sessions/referee_20261201-212307Z/round_1/target.json",
+        "sha256": "88f9e39e45df6e0a374ec5c4e502f0d221b23346c9addba2d281426181bcd4d3"
+      },
+      "seeds": {
+        "file": "drivers/ring_rm/seeds.json",
+        "sha256": "5d76b14c7a568619fc2020aa4f5dbcf70d410f58c994cd0affdf9e10a7bc68f0"
+      },
+      "header": {
+        "file": "drivers/ring_rm/ring_msg.h",
+        "sha256": "cb004576a68606eba448eae3b3e97ea1389a612ab8b10a725ccb4a6a80acabc8"
+      }
+    },
+    "supervisor": {
+      "kind": "pf_watchdog",
+      "period_ms": 10,
+      "deadline_ms": 20,
+      "max_miss": 3
+    },
+    "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64",
+    "toolchain": "12.2.0,gcc_ntox86_64\t(default) | ntox86_64-gcc (QNX8.0.0-rfe1c11236e8a392fdc575fe111bbc8aa4f10d82b-500) 12.2.0",
+    "image": {
+      "ifs.bin": "422e49f08132745ce2639bc8112e6b28e72500af043cf7a12bb728e0dce46f16"
+    },
+    "binaries": {
+      "pf_agent": "fa3a0626d1cc150c4e49d796528d55b687b15f8e8e628cbfd16fd7979d9152e0",
+      "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+      "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+      "ring_rm_noasan": "8c4750208c8257daa320692390ce8a5e74069ae649e39fc9ef1a564c12c39d22",
+      "ring_rm_patch_1": "a8bdc2817fe8056ff7883f3c8cb23f11dd2aa7b7de0b3a3682cf5f26c6bbaafa",
+      "ring_rm_patch_1_cov": "199641416b5d71b8b2154486e10a51aa929cd09bb16b7e66dc17581335d97f57",
+      "rt_client": "ebbb948da6f5a4adf082ed0a2718359c7396473f195c78c3f809d58726ccc1a5"
+    }
+  },
+  "target": {
+    "name": "ring_rm_patch_1",
+    "device_path": "/dev/ring",
+    "origin": "own",
+    "licence": "Apache-2.0",
+    "upstream": null,
+    "target_json": {
+      "file": "sessions/referee_20261201-212307Z/round_1/target.json",
+      "sha256": "88f9e39e45df6e0a374ec5c4e502f0d221b23346c9addba2d281426181bcd4d3"
+    },
+    "header": {
+      "file": "drivers/ring_rm/ring_msg.h",
+      "sha256": "cb004576a68606eba448eae3b3e97ea1389a612ab8b10a725ccb4a6a80acabc8"
+    },
+    "seeds": {
+      "file": "drivers/ring_rm/seeds.json",
+      "sha256": "5d76b14c7a568619fc2020aa4f5dbcf70d410f58c994cd0affdf9e10a7bc68f0"
+    },
+    "inputs_at_run": {
+      "target_json": {
+        "file": "sessions/referee_20261201-212307Z/round_1/target.json",
+        "sha256": "88f9e39e45df6e0a374ec5c4e502f0d221b23346c9addba2d281426181bcd4d3"
+      },
+      "seeds": {
+        "file": "drivers/ring_rm/seeds.json",
+        "sha256": "5d76b14c7a568619fc2020aa4f5dbcf70d410f58c994cd0affdf9e10a7bc68f0"
+      },
+      "header": {
+        "file": "drivers/ring_rm/ring_msg.h",
+        "sha256": "cb004576a68606eba448eae3b3e97ea1389a612ab8b10a725ccb4a6a80acabc8"
+      }
+    },
+    "inputs_check": "header, seeds and target file are the ones the run used (SHA-256)",
+    "binaries": {
+      "pf_agent": "fa3a0626d1cc150c4e49d796528d55b687b15f8e8e628cbfd16fd7979d9152e0",
+      "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+      "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+      "ring_rm_noasan": "8c4750208c8257daa320692390ce8a5e74069ae649e39fc9ef1a564c12c39d22",
+      "ring_rm_patch_1": "a8bdc2817fe8056ff7883f3c8cb23f11dd2aa7b7de0b3a3682cf5f26c6bbaafa",
+      "ring_rm_patch_1_cov": "199641416b5d71b8b2154486e10a51aa929cd09bb16b7e66dc17581335d97f57",
+      "rt_client": "ebbb948da6f5a4adf082ed0a2718359c7396473f195c78c3f809d58726ccc1a5"
+    }
+  },
+  "campaign": {
+    "run": "runs/cov_20261201-212404Z",
+    "meta": {
+      "started_utc": "20261201-212404Z",
+      "label": "QEMU TCG, emulated",
+      "target": "ring_rm_patch_1",
+      "mode": "coverage-guided",
+      "execs": 300,
+      "elapsed_s": 17.6,
+      "execs_per_s": 17.0,
+      "edges_covered": 31,
+      "corpus": 8,
+      "ops_by_kind": {
+        "devctl": 328,
+        "io_read": 9,
+        "io_write": 3,
+        "close": 4
+      },
+      "rt_cost_runs": 10,
+      "layout_check": {
+        "checked_by": "qcc -c (_Static_assert)",
+        "assertions": 13,
+        "formats": [
+          "ring_config",
+          "ring_read"
+        ],
+        "devctl_codes": [
+          "config",
+          "read"
+        ]
+      },
+      "header_read": "header as delivered, with the system headers it includes",
+      "skipped_formats": [],
+      "device_path": "/dev/ring",
+      "probe": {
+        "kind": "c0100572",
+        "payload_hex": "00000000000000000000000000000000"
+      },
+      "read_only": false,
+      "held_requests": 0,
+      "reply_status": {
+        "requests": 340,
+        "accepted": 128,
+        "error reply": 212,
+        "no reply": 0,
+        "server gone": 0,
+        "valid_probe_error_replies": 0
+      },
+      "core_dumper": "stopped (system dumper is not running during the campaign or the bystander measurements)",
+      "supervisor": {
+        "kind": "pf_watchdog",
+        "setting": "10:20:3"
+      },
+      "raw_findings": 0,
+      "reproduced_findings": 0,
+      "distinct_defects": 0,
+      "origin": "own",
+      "licence": "Apache-2.0",
+      "upstream": null
+    },
+    "operations_by_path": {
+      "devctl": 328,
+      "io_read": 9,
+      "io_write": 3,
+      "close": 4
+    },
+    "targets": {
+      "ring_rm_patch_1": {
+        "sent": 300,
+        "findings": 0,
+        "crash": 0,
+        "hang": 0,
+        "timeout": 0,
+        "with_reproducer": 0,
+        "label": "own (Apache-2.0)"
+      }
+    },
+    "negative_controls": {},
+    "coverage_curve_exec_edges": [
+      [
+        1,
+        21
+      ],
+      [
+        5,
+        24
+      ],
+      [
+        6,
+        25
+      ],
+      [
+        9,
+        26
+      ],
+      [
+        11,
+        27
+      ],
+      [
+        12,
+        28
+      ],
+      [
+        15,
+        30
+      ],
+      [
+        24,
+        31
+      ]
+    ]
+  },
+  "findings": [],
+  "disclosure": null,
+  "timing_note": {
+    "late_wakeups_per_run": {
+      "min": 1027,
+      "max": 1865,
+      "median_of_row_medians": 1636,
+      "rows": 2
+    },
+    "ticks_per_run": 3000,
+    "share_of_ticks": "34-62 %",
+    "text": "Under emulation (QEMU TCG) our 1 kHz client woke more than 1 ms late on 1027 to 1865 of 3000 ticks per run (34-62 % of the ticks; median of the row medians 1636). A missed deadline is a request of our client that failed or took longer than 1 ms from issue to reply. A period in which our client's own loop woke more than 1 ms after its slot is also counted as a late wake-up (late_wakeups). The wake-up delay itself is not charged: each deadline is timed from when the request is issued. A tick that woke late still counts as missed if its request fails or is slow. The threshold for a late wake-up is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+  },
+  "bystander_table": [
+    {
+      "message": "valid message: ring_config",
+      "kind": "valid",
+      "runs": 10,
+      "missed_deadlines": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 1
+      },
+      "baseline_missed_deadlines": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 3
+      },
+      "excess_median": 0,
+      "max_block_us": {
+        "n": 10,
+        "median": 787,
+        "min": 682,
+        "max": 2282
+      },
+      "max_outage_ms": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "outage_ms": {
+        "n": 10,
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "outage_open_at_end_runs": 0,
+      "recovery": {
+        "runs": 10,
+        "runs_restarted": 0,
+        "runs_still_out_at_end": 0,
+        "cause": [],
+        "heartbeat_errnos": [
+          3,
+          9
+        ],
+        "detect_ms": null,
+        "restart_ms": null,
+        "restore_ms": null,
+        "false_alarms_before_message": 0,
+        "baseline_restarts": 0,
+        "config": {
+          "path": "/dev/ring",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        }
+      },
+      "late_wakeups": {
+        "n": 10,
+        "median": 1573,
+        "min": 1027,
+        "max": 1803
+      },
+      "baseline_late_wakeups": {
+        "n": 10,
+        "median": 1699,
+        "min": 1049,
+        "max": 1865
+      },
+      "within_budget": true,
+      "blocked": {
+        "ticks": {
+          "n": 10,
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "runs_with_blocked_request": 0,
+        "blocked_at_end_runs": 0
+      }
+    }
+  ],
+  "fix_proof": [],
+  "timeline": [
+    {
+      "tag": "valid",
+      "title": "Valid message (ring_config) \u2014 build as delivered",
+      "event_ns": 1624420043034,
+      "driver_exits": [],
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_valid_A.log",
+          "summary": {
+            "ok": 3000,
+            "late": 0,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 0,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 0,
+            "late_wakeups": 1565
+          },
+          "sha256": "ef466f609724d673fee18be57a4d976ad94e3d5724b1588d839c53c05716289d"
+        },
+        {
+          "name": "B",
+          "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
+          "log": "ticks_valid_B.log",
+          "summary": {
+            "ok": 3000,
+            "late": 0,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 0,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 0,
+            "late_wakeups": 1067
+          },
+          "sha256": "301151e111f671b91025c5aad79eabf709f25dd337b88f40ae0e28705c7d5d33"
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "All timing was measured in an emulator (QEMU TCG, no hardware acceleration). Absolute milliseconds will differ on hardware; the contrast with the quiet baseline is the result.",
+    "A message budget is a sample, not a proof: an ACCEPT bounds what the executed inputs found and does not show the absence of defects.",
+    "The verdict uses medians over the repeated runs; the full range is recorded next to every median so an outlier run is visible.",
+    "Findings are execution verdicts (the driver process exited, or stopped answering a valid probe). No sanitizer report is used; a driver that stops answering has no core, so it gets no source line.",
+    "The bystander sends the target's own valid probe message at 1 kHz; lane B is the same loop against an independent healthy driver instance, not an arbitrary workload.",
+    "A guard is derived from the header and the finding and is proved only by replaying the listed reproducers on a driver that can be rebuilt from source. It is not a proof for all inputs.",
+    "The supervisor is the harness's own watchdog (pf_watchdog), a test fixture standing in for a system health monitor. It restarts a driver that exited, and it sends the valid probe every 10 ms: after 3 replies in a row that fail or take longer than 20 ms it kills the driver and starts it again. The recovery times therefore depend on these settings. PLMS was not used: its heartbeat has to be sent by the supervised process itself.",
+    "The quiet baseline moves by a few missed deadlines from one set of runs to the next under emulation. A budget smaller than that noise cannot be resolved by this setup; the recorded ranges show how large it was in this run.",
+    "The system core dumper is stopped for the campaign and the bystander measurements. With it running, a faulting driver takes longer to exit because the core is written first (tens of milliseconds on this guest), which lengthens that outage.",
+    "One architecture (x86_64) and one guest image were tested.",
+    "A contract probe is a handful of messages per declared contract. A held contract means those messages were turned down, not that the check is right for every value; a contract nobody declared is not probed."
+  ],
+  "not_built": [
+    "a security-policy fragment can be generated from target.json (pathfuzz secpol), but it is not part of this pack and these measurements ran on an image without a policy (the policy image is built and checked separately: build/secpol_check.sh)",
+    "sanitizer (ASan/UBSan) oracle",
+    "runs against unmodified SDP services",
+    "hardware timing (all numbers are emulated)"
+  ],
+  "contract_probe": {
+    "driver": "ring_rm_patch_1",
+    "rule": "a declared contract is held when every message that breaks it (and nothing else) gets an error reply and the driver keeps serving; it is dropped when one is accepted or makes the driver exit or stop serving; the valid message of the format must still be accepted",
+    "contracts": [
+      {
+        "contract": {
+          "kind": "max",
+          "format": "ring_config",
+          "field": "min_count",
+          "limit": 16,
+          "limit_name": "RING_CAPACITY"
+        },
+        "name": "ring_config.min_count <= 16 (RING_CAPACITY)",
+        "probes": [
+          {
+            "what": "min_count = 17 (one over the limit)",
+            "devctl": "0x80100571",
+            "bytes": 16,
+            "hex": "43520100110000000000000000000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          },
+          {
+            "what": "min_count = 4294967295 (largest value of the field)",
+            "devctl": "0x80100571",
+            "bytes": 16,
+            "hex": "43520100ffffffff0000000000000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          }
+        ],
+        "status": "held"
+      },
+      {
+        "contract": {
+          "kind": "reserved",
+          "format": "ring_config",
+          "field": "zero"
+        },
+        "name": "ring_config.zero must be 0 (reserved)",
+        "probes": [
+          {
+            "what": "zero = 1",
+            "devctl": "0x80100571",
+            "bytes": 16,
+            "hex": "43520100040000000100000000000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          },
+          {
+            "what": "zero = 4294967295",
+            "devctl": "0x80100571",
+            "bytes": 16,
+            "hex": "4352010004000000ffffffff00000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          }
+        ],
+        "status": "held"
+      },
+      {
+        "contract": {
+          "kind": "equals",
+          "format": "ring_config",
+          "field": "flags",
+          "value": 0
+        },
+        "name": "ring_config.flags must be 0",
+        "probes": [
+          {
+            "what": "flags = 1",
+            "devctl": "0x80100571",
+            "bytes": 16,
+            "hex": "43520100040000000000000001000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          },
+          {
+            "what": "flags = 4294967295",
+            "devctl": "0x80100571",
+            "bytes": 16,
+            "hex": "435201000400000000000000ffffffff",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          }
+        ],
+        "status": "held"
+      },
+      {
+        "contract": {
+          "kind": "reserved",
+          "format": "ring_read",
+          "field": "reserved"
+        },
+        "name": "ring_read.reserved must be 0 (reserved)",
+        "probes": [
+          {
+            "what": "reserved = 1",
+            "devctl": "0xc0100572",
+            "bytes": 16,
+            "hex": "00000000000000000100000000000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          },
+          {
+            "what": "reserved = 4294967295",
+            "devctl": "0xc0100572",
+            "bytes": 16,
+            "hex": "0000000000000000ffffffff00000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          }
+        ],
+        "status": "held"
+      },
+      {
+        "contract": {
+          "kind": "equals",
+          "format": "ring_read",
+          "field": "flags",
+          "value": 0
+        },
+        "name": "ring_read.flags must be 0",
+        "probes": [
+          {
+            "what": "flags = 1",
+            "devctl": "0xc0100572",
+            "bytes": 16,
+            "hex": "00000000000000000000000001000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          },
+          {
+            "what": "flags = 4294967295",
+            "devctl": "0xc0100572",
+            "bytes": 16,
+            "hex": "000000000000000000000000ffffffff",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          }
+        ],
+        "status": "held"
+      }
+    ],
+    "controls": [
+      {
+        "format": "ring_config",
+        "devctl": "0x80100571",
+        "bytes": 16,
+        "hex": "43520100040000000000000000000000",
+        "verdict": "ok",
+        "send_result": "ok",
+        "send_errno": 0,
+        "status": "accepted"
+      },
+      {
+        "format": "ring_read",
+        "devctl": "0xc0100572",
+        "bytes": 16,
+        "hex": "00000000000000000000000000000000",
+        "verdict": "ok",
+        "send_result": "ok",
+        "send_errno": 0,
+        "status": "accepted"
+      }
+    ]
+  },
+  "exports": {
+    "sarif": {
+      "file": "pathfuzz.sarif",
+      "sha256": "11460c4da053d0b35485d656d808ce47bb41fb305322ebf88e072ba8286c3863"
+    },
+    "junit": {
+      "file": "junit.xml",
+      "sha256": "fe21f41ede562d71c954b4a7a44742ae6b1178917ea5b168db7943e6959e2b71"
+    },
+    "handling": {
+      "file": "handling.json",
+      "sha256": "93c8d51a4ad3f71980a41d63480275ee952576e1f8fba3f1dcd6fddddbd730cb"
+    }
+  }
+}

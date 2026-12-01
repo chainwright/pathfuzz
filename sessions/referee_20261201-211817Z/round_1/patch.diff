@@ -1,0 +1,89 @@
+--- a/logbuf_rm.c
++++ b/logbuf_rm.c
+@@ -43,53 +43,65 @@
+ /* Bytes of devctl payload that actually arrived, as the kernel reports them. */
+ static size_t payload_received(resmgr_context_t *ctp) {
+     size_t total = (size_t)ctp->info.srcmsglen;
++    size_t rcvd  = (size_t)ctp->info.msglen;
++    if (rcvd < total)
++        total = rcvd;
+     return total > sizeof(io_devctl_t) ? total - sizeof(io_devctl_t) : 0;
+ }
+ 
+ static int do_put(resmgr_context_t *ctp, io_devctl_t *msg) {
+     struct logbuf_put *put = _DEVCTL_DATA(msg->i);
+     size_t got = payload_received(ctp);
++    size_t hdr = offsetof(struct logbuf_put, data);
+ 
+-    if (got < offsetof(struct logbuf_put, data) ||
+-        msg->i.nbytes < offsetof(struct logbuf_put, data))
++    if ((size_t)msg->i.nbytes < got)
++        got = (size_t)msg->i.nbytes;
++    if (got < hdr)
+         return EINVAL;
+     if (put->type != LOGBUF_PUT_TYPE || put->version != LOGBUF_PUT_VERSION ||
+         put->zero != 0)
+         return EINVAL;
+-    /* Both builds: the length field is honest work — it must fit data[] and
+-     * must not exceed the bytes that arrived. */
+-    if (put->nbytes > sizeof(put->data) ||
+-        put->nbytes > got - offsetof(struct logbuf_put, data))
++
++    uint32_t offset = put->offset;
++    uint32_t nbytes = put->nbytes;
++
++    if (nbytes > sizeof(put->data) || (size_t)nbytes > got - hdr)
++        return EINVAL;
++    if (offset > LOGBUF_CAPACITY || nbytes > LOGBUF_CAPACITY - offset)
+         return EINVAL;
+ 
+-#ifdef PLANT_2
+-    /* Planted: the end of the window is a 32-bit sum, so it can wrap. */
+-    uint32_t end = put->offset + put->nbytes;
+-    if (end > LOGBUF_CAPACITY)
+-        return EINVAL;
+-#else
+-    /* Clean twin: the same question asked without a sum that can overflow. */
+-    if (put->offset > LOGBUF_CAPACITY || put->nbytes > LOGBUF_CAPACITY - put->offset)
+-        return EINVAL;
+-    uint32_t end = put->offset + put->nbytes;
+-#endif
+-    memcpy(store + put->offset, put->data, put->nbytes);
++    uint32_t end = offset + nbytes;
++    if (nbytes > 0)
++        memcpy(store + offset, put->data, nbytes);
+     if (end > dev.used)
+         dev.used = end;
+     dev.puts++;
+ 
++    memset(&msg->o, 0, sizeof(msg->o));
+     msg->o.ret_val = 0;
++    msg->o.nbytes = 0;
+     return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));
+ }
+ 
+ static int do_stat(resmgr_context_t *ctp, io_devctl_t *msg) {
+     struct logbuf_stat *st = _DEVCTL_DATA(msg->i);
+-    if (payload_received(ctp) < sizeof(*st) || msg->i.nbytes < sizeof(*st))
++    size_t got = payload_received(ctp);
++
++    if ((size_t)msg->i.nbytes < got)
++        got = (size_t)msg->i.nbytes;
++    if (got < sizeof(*st))
+         return EINVAL;
+     if (st->reserved != 0 || st->flags != 0)
+         return EINVAL;
+-    st->used_bytes = dev.used;
+-    st->record_count = dev.puts;
++
++    uint32_t used = dev.used;
++    uint32_t puts = dev.puts;
++
++    memset(&msg->o, 0, sizeof(msg->o));
++    st->used_bytes = used;
++    st->record_count = puts;
++    st->reserved = 0;
++    st->flags = 0;
+     msg->o.ret_val = 0;
+     msg->o.nbytes = sizeof(*st);
+     return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + sizeof(*st));
