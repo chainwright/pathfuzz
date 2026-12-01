@@ -160,6 +160,11 @@ def _cmd_secpol(args: argparse.Namespace) -> int:
     return secpol_main(args)
 
 
+def _cmd_regress(args: argparse.Namespace) -> int:
+    from .regress import main as regress_main
+    return regress_main(args)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="pathfuzz")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -219,6 +224,19 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--target", required=True, help="a target.json with a 'secpol' block")
     s.add_argument("-o", "--out", help="write to this file instead of stdout")
     s.set_defaults(func=_cmd_secpol)
+
+    g = sub.add_parser("regress", help="replay the stored reproducers of a pack on a new "
+                                       "build: fixed / still affected / new")
+    g.add_argument("--pack", help="an acceptance pack with reproducers (the earlier build)")
+    g.add_argument("--target", help="the target.json of the new build (live: SDK and guest)")
+    g.add_argument("--new-pack", metavar="DIR",
+                   help="the pack `accept` wrote for the new build; findings in it that are "
+                        "not stored ones are reported as new")
+    g.add_argument("--replays", type=int, default=3, help="replays per reproducer (default 3)")
+    g.add_argument("--out", metavar="DIR", help="write regress.json and REGRESS.txt here")
+    g.add_argument("--from", dest="from_file", metavar="regress.json",
+                   help="re-read a recorded regress.json offline (no target)")
+    g.set_defaults(func=_cmd_regress)
 
     return p
 
