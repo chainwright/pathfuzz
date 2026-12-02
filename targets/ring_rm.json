@@ -15,7 +15,11 @@
   "guard": {"build": "make -C drivers ring_guarded GUARD_H={guard_h}", "binary": "ring_rm_p3_guarded"},
   "contracts": [
     {"format": "ring_config", "kind": "max", "field": "min_count",
-     "limit": 16, "limit_name": "RING_CAPACITY"}
+     "limit": 16, "limit_name": "RING_CAPACITY"},
+    {"format": "ring_config", "kind": "reserved", "field": "zero"},
+    {"format": "ring_config", "kind": "equals", "field": "flags", "value": 0},
+    {"format": "ring_read", "kind": "reserved", "field": "reserved"},
+    {"format": "ring_read", "kind": "equals", "field": "flags", "value": 0}
   ],
   "watchdog": {"period_ms": 10, "deadline_ms": 20, "max_miss": 3},
   "budget": {"period_us": 1000, "max_missed_per_message": 5}

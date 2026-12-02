@@ -287,8 +287,12 @@ def main(argv: list[str] | None = None) -> int:
               f"{cmd[:160]}. Is the SDK container up and the guest running "
               "(build/qemu_run.sh status)? PF_TRACEBACK=1 shows more.", file=sys.stderr)
         return 2
-    except (OSError, ValueError) as e:
-        print(f"pathfuzz {args.cmd}: {' '.join(str(e).split())} (PF_TRACEBACK=1 shows more)",
+    except (OSError, ValueError, RuntimeError, KeyError) as e:
+        # KeyError (a missing target-file key) and RuntimeError (a failed
+        # container/guest command raised by cov_runner._sh) are setup errors:
+        # one line and exit 2, not a traceback (P0-9).
+        msg = str(e) if not isinstance(e, KeyError) else f"missing key {e}"
+        print(f"pathfuzz {args.cmd}: {' '.join(msg.split())} (PF_TRACEBACK=1 shows more)",
               file=sys.stderr)
         return 2
 

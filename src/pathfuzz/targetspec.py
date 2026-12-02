@@ -45,7 +45,7 @@ from typing import Optional
 @dataclass
 class Budget:
     period_us: int = 1000
-    max_missed_per_message: int = 50
+    max_missed_per_message: int = 5
 
 
 @dataclass
@@ -206,7 +206,7 @@ def load_target(path: str, repo: str) -> TargetSpec:
         process_names=list(d.get("process_names", [])),
         read_only=bool(d.get("read_only", False)),
         budget=Budget(period_us=b.get("period_us", 1000),
-                      max_missed_per_message=b.get("max_missed_per_message", 50)),
+                      max_missed_per_message=b.get("max_missed_per_message", 5)),
         private_findings=d.get("private_findings", False),
         guard_build=(d.get("guard") or {}).get("build", ""),
         guard_binary=(d.get("guard") or {}).get("binary", ""),

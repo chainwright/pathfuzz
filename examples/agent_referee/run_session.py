@@ -84,10 +84,12 @@ CFLAGS_BASE = "-Vgcc_ntox86_64 -Wall -Wextra -O1 -g -fno-omit-frame-pointer"
 SCHEMA = "pathfuzz.referee-session/2"
 SCHEMAS = ("pathfuzz.referee-session/1", SCHEMA)
 
-# The three demo drivers: the delivered (planted) build of each, its pack, and
-# the contracts its header declares in words ("reserved, must be 0", a buffer
-# size, a capacity). The contracts go into the target file of every patched
-# build, where `regress` and `accept` read them.
+# The three demo drivers: the delivered (planted) build of each and its pack.
+# The field contracts of each driver are declared in its committed target file
+# (`targets/<driver>.json` -> `contracts`), the single source the session reads
+# (r6 P0-6); `target_json` copies them into every patched build's target, where
+# `regress` and `accept` probe them, and a user's plain `regress` on the
+# committed target probes the same ones.
 DRIVERS = {
     "sensor_rm": {
         "source": "drivers/sensor_rm/sensor_rm.c", "header": "drivers/sensor_rm/sensor_msg.h",
@@ -95,42 +97,30 @@ DRIVERS = {
         "macro": "PLANT_1", "device_path": "/dev/sensor",
         "dcmd_macros": {"config": "DCMD_SENSOR_CONFIG", "read": "DCMD_SENSOR_READ"},
         "base_build": "make -C drivers cov && make -C drivers all",
-        "bystander_b": "sensor_rm_noasan",
-        "contracts": [
-            {"kind": "reserved", "format": "sensor_config", "field": "zero"},
-            {"kind": "max", "format": "sensor_config", "field": "nbytes", "limit": 64,
-             "limit_name": "sizeof data[]"},
-            {"kind": "reserved", "format": "sensor_read", "field": "reserved"}]},
+        "bystander_b": "sensor_rm_noasan"},
     "ring_rm": {
         "source": "drivers/ring_rm/ring_rm.c", "header": "drivers/ring_rm/ring_msg.h",
         "seeds": "drivers/ring_rm/seeds.json", "pack": "acceptance/ring_rm",
         "macro": "PLANT_3", "device_path": "/dev/ring",
         "dcmd_macros": {"config": "DCMD_RING_CONFIG", "read": "DCMD_RING_READ"},
         "base_build": "make -C drivers cov && make -C drivers all && make -C drivers ring",
-        "bystander_b": "ring_rm_noasan",
-        "contracts": [
-            {"kind": "max", "format": "ring_config", "field": "min_count", "limit": 16,
-             "limit_name": "RING_CAPACITY"},
-            {"kind": "reserved", "format": "ring_config", "field": "zero"},
-            {"kind": "equals", "format": "ring_config", "field": "flags", "value": 0},
-            {"kind": "reserved", "format": "ring_read", "field": "reserved"},
-            {"kind": "equals", "format": "ring_read", "field": "flags", "value": 0}]},
+        "bystander_b": "ring_rm_noasan"},
     "logbuf_rm": {
         "source": "drivers/logbuf_rm/logbuf_rm.c", "header": "drivers/logbuf_rm/logbuf_msg.h",
         "seeds": "drivers/logbuf_rm/seeds.json", "pack": "acceptance/logbuf_rm",
         "macro": "PLANT_2", "device_path": "/dev/logbuf",
         "dcmd_macros": {"put": "DCMD_LOGBUF_PUT", "stat": "DCMD_LOGBUF_STAT"},
         "base_build": "make -C drivers cov && make -C drivers all && make -C drivers logbuf",
-        "bystander_b": "logbuf_rm_noasan",
-        "contracts": [
-            {"kind": "window", "format": "logbuf_put", "offset": "offset", "length": "nbytes",
-             "limit": 256, "limit_name": "LOGBUF_CAPACITY"},
-            {"kind": "max", "format": "logbuf_put", "field": "nbytes", "limit": 32,
-             "limit_name": "sizeof data[]"},
-            {"kind": "reserved", "format": "logbuf_put", "field": "zero"},
-            {"kind": "reserved", "format": "logbuf_stat", "field": "reserved"},
-            {"kind": "equals", "format": "logbuf_stat", "field": "flags", "value": 0}]},
+        "bystander_b": "logbuf_rm_noasan"},
 }
+
+
+def contracts_of(driver: str) -> list:
+    """The field contracts of a driver, read from its committed target file
+    (`targets/<driver>.json`). One source for both a user's `regress` and the
+    session's patched builds (r6 P0-6)."""
+    with open(os.path.join(REPO, "targets", f"{driver}.json"), encoding="utf-8") as fh:
+        return json.load(fh).get("contracts", [])
 RULE = ("a patch passes only when `regress` exits 0 (the stored reproducers no longer "
         "reproduce and every declared contract is held) and, if run, `accept` exits 0 on the "
         "patched build (no finding, contracts held, inside the deadline budget)")
@@ -194,7 +184,7 @@ def target_json(k: int, src_rel: str, driver: str = "sensor_rm",
            "dcmd_macros": d["dcmd_macros"],
            "build": build, "instrument": True, "driver_instrumented": cov,
            "confirm_buggy": plain, "bystander_b": d["bystander_b"],
-           "contracts": d["contracts"],
+           "contracts": contracts_of(driver),
            "budget": {"period_us": 1000, "max_missed_per_message": 5}}
     if with_watchdog:
         tgt["watchdog"] = {"period_ms": 10, "deadline_ms": 20, "max_miss": 3}
@@ -352,7 +342,7 @@ def new_session(out: str, driver: str, extra: dict) -> dict:
     return {"schema": SCHEMA, "started_utc": utc(), "label": "QEMU TCG, emulated",
             "tool": {"commit": git("rev-parse", "HEAD"), "dirty": bool(status)},
             "driver": driver, "stored_pack": d["pack"], "driver_source": d["source"],
-            "contracts_declared": d["contracts"], "rule": RULE, **extra, "rounds": []}
+            "contracts_declared": contracts_of(driver), "rule": RULE, **extra, "rounds": []}
 
 
 def close_session(session: dict, log: list, out: str, passed) -> None:

@@ -15,6 +15,12 @@
   "guard": {"build": "make -C drivers guarded GUARD_H={guard_h}", "binary": "sensor_rm_p1_guarded"},
   "watchdog": {"period_ms": 10, "deadline_ms": 20, "max_miss": 3},
   "budget": {"period_us": 1000, "max_missed_per_message": 5},
+  "contracts": [
+    {"format": "sensor_config", "kind": "reserved", "field": "zero"},
+    {"format": "sensor_config", "kind": "max", "field": "nbytes",
+     "limit": 64, "limit_name": "sizeof data[]"},
+    {"format": "sensor_read", "kind": "reserved", "field": "reserved"}
+  ],
   "secpol": {
     "attach_path": "/dev/pf_sensor",
     "control_path": "/dev/pf_sensor_b",

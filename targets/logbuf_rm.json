@@ -15,7 +15,12 @@
   "guard": {"build": "make -C drivers logbuf_guarded GUARD_H={guard_h}", "binary": "logbuf_rm_p2_guarded"},
   "contracts": [
     {"format": "logbuf_put", "kind": "window", "offset": "offset", "length": "nbytes",
-     "limit": 256, "limit_name": "LOGBUF_CAPACITY"}
+     "limit": 256, "limit_name": "LOGBUF_CAPACITY"},
+    {"format": "logbuf_put", "kind": "max", "field": "nbytes",
+     "limit": 32, "limit_name": "sizeof data[]"},
+    {"format": "logbuf_put", "kind": "reserved", "field": "zero"},
+    {"format": "logbuf_stat", "kind": "reserved", "field": "reserved"},
+    {"format": "logbuf_stat", "kind": "equals", "field": "flags", "value": 0}
   ],
   "watchdog": {"period_ms": 10, "deadline_ms": 20, "max_miss": 3},
   "budget": {"period_us": 1000, "max_missed_per_message": 5}

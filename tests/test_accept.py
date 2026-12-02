@@ -89,7 +89,7 @@ class PackTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def _pack(self, budget=5):
-        return self.a.pack_from_run(RUN, TARGET, budget, self.out, repo=REPO)
+        return self.a.pack_from_run(RUN, TARGET, budget, self.out, repo=REPO, allow_changed=True)
 
     def test_pack_layout_and_exit_code(self):
         rec = self._pack()
@@ -216,6 +216,7 @@ class PackTests(unittest.TestCase):
     def test_cli_exit_codes(self):
         from pathfuzz.cli import main
         rc = main(["accept", "--target", TARGET, "--budget", "5", "--from-run", RUN,
+                   "--allow-changed-inputs",
                    "--out", self.out])
         self.assertEqual(rc, 1)
 

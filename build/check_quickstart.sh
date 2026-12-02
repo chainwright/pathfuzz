@@ -61,7 +61,7 @@ for T in sensor_rm:1:REJECT sensor_rm_twin:0:ACCEPT logbuf_rm:1:REJECT logbuf_rm
   rc=0
   rm -rf /tmp/pf_q_acceptance
   $PY -m pathfuzz.cli accept --target targets/$name.json \
-      --from-run "$ACC_RUN" --out /tmp/pf_q_acceptance >/tmp/pf_q_accept.txt || rc=$?
+      --from-run "$ACC_RUN" --allow-changed-inputs --out /tmp/pf_q_acceptance >/tmp/pf_q_accept.txt || rc=$?
   [ "$rc" -eq "$want" ] || fail "accept on $name should exit $want ($word), got $rc"
   grep -q "^$word" /tmp/pf_q_accept.txt || fail "accept on $name did not print $word"
   [ -f /tmp/pf_q_acceptance/record.json ] || fail "accept wrote no record.json for $name"

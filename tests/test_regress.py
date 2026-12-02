@@ -290,7 +290,8 @@ class JsonOutput(unittest.TestCase):
                 out_dir = os.path.join(tmp, "acceptance")
                 rc, out, err = self._run([
                     "accept", "--target", os.path.join(REPO, "targets", target + ".json"),
-                    "--from-run", os.path.join(REPO, "runs", run), "--out", out_dir, "--json"])
+                    "--from-run", os.path.join(REPO, "runs", run), "--out", out_dir,
+                    "--allow-changed-inputs", "--json"])
                 obj = json.loads(out)
                 self.assertTrue(os.path.isfile(obj["record"]))
             self.assertEqual((rc, obj["exit_code"], obj["verdict"]), (code, code, verdict))

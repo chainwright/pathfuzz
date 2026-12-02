@@ -631,6 +631,16 @@ def describe_target(spec, out=print) -> None:
     out(f"  supervisor: {'pf_watchdog ' + cfg.watchdog if cfg.watchdog else 'restart-on-exit loop'}")
     out(f"  budget: {spec.budget.max_missed_per_message} missed deadlines per message "
         f"(period {spec.budget.period_us} us); `accept --budget N` overrides it")
+    if spec.contracts:
+        from .contracts import name as _cname
+        out(f"  declared contracts probed by regress/accept ({len(spec.contracts)}):")
+        for c in spec.contracts:
+            try:
+                out(f"    - {_cname(c)}")
+            except (KeyError, TypeError):
+                out(f"    - (malformed contract entry: {c})")
+    else:
+        out("  declared contracts: none (regress and accept will not probe any)")
     out(f"  guard: {spec.guard_binary or 'none (no fix proof)'}; private findings: "
         f"{spec.private_findings}")
     out(f"  guest directory: {GUEST_DIR}; harness tools: {', '.join(HARNESS_BINS)}")
