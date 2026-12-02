@@ -204,6 +204,31 @@ def finding_line(f: dict) -> str:
             f"{f['devctl']}, {f['minimised_bytes']} payload bytes (hex) `{f['minimised_hex']}`")
 
 
+def feedback_diff(ctx: dict, patch_text: str) -> str:
+    """An earlier patch as the proposer may see it again: a diff between the
+    delivered view of the source and the delivered view of the patched source.
+    The session's own patch.diff is taken against the repository file, whose
+    removed lines include the other build's branch (the clean twin's checks);
+    showing that diff would hand over the answer."""
+    import difflib
+    import tempfile
+    name = os.path.basename(ctx["source_file"])
+    with open(os.path.join(REPO, ctx["source_file"]), encoding="utf-8") as fh:
+        orig = fh.read()
+    with tempfile.TemporaryDirectory() as tmp:
+        with open(os.path.join(tmp, name), "w", encoding="utf-8") as fh:
+            fh.write(orig)
+        p = subprocess.run(["patch", "-s", "-p1", "-d", tmp], input=patch_text,
+                           capture_output=True, text=True)
+        if p.returncode != 0:
+            return "(the earlier patch could not be shown)"
+        with open(os.path.join(tmp, name), encoding="utf-8") as fh:
+            patched = fh.read()
+    a = delivered_view(orig, ctx["build_macro"]).splitlines(keepends=True)
+    b = delivered_view(patched, ctx["build_macro"]).splitlines(keepends=True)
+    return "".join(difflib.unified_diff(a, b, f"a/{name}", f"b/{name}"))
+
+
 def build_prompt(ctx: dict, source: str, arm: str = "B") -> str:
     with open(os.path.join(REPO, ctx["header_file"]), encoding="utf-8") as fh:
         header = fh.read()
@@ -224,7 +249,7 @@ def build_prompt(ctx: dict, source: str, arm: str = "B") -> str:
             said += [f"  - {x}" for x in a.get("reasons") or []]
         parts += ["", f"## Your patch in round {r['round']}: {r['decision']} by the tool"
                   + (f" ({r['refused_by']})" if r.get("refused_by") else ""),
-                  "```diff", r["patch"].rstrip(), "```", *said]
+                  "```diff", feedback_diff(ctx, r["patch"]).rstrip(), "```", *said]
     return "\n".join(parts) + "\n"
 
 
@@ -265,6 +290,8 @@ def main() -> int:
                      "comment)")
     record = {"kind": "language model", "model": "a language model, not named",
               "prompt_arm": arm, "prompt": prompt, "reply": reply, "exit_code": p.returncode,
+              "feedback_diff": "earlier patches are shown as a diff of the delivered view; "
+                               "the other build's branch is not in it",
               "shown": shown, "not_shown": not_shown}
     blocks = reply_blocks(reply)
     new_source, changed, added = (splice(source, blocks) if p.returncode == 0

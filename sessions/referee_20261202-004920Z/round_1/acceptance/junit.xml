@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="pathfuzz.logbuf_rm_004920Z_1" tests="9" failures="0" errors="0" skipped="0" timestamp="2026-12-02T00:51:39Z">
+  <properties>
+    <property name="verdict" value="ACCEPT"/>
+    <property name="budget" value="5"/>
+    <property name="measured_on" value="QEMU TCG, emulated"/>
+  </properties>
+  <testcase classname="pathfuzz.logbuf_rm_004920Z_1" name="no finding in 300 executed inputs"/>
+  <testcase classname="pathfuzz.logbuf_rm_004920Z_1" name="valid message: logbuf_put: bystander inside the budget of 5">
+    <system-out>Bystander cost: median 0 missed 1 ms deadlines (range 0-4) against a quiet baseline of 0; excess 0, budget 5.</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.logbuf_rm_004920Z_1" name="contract held: logbuf_put.offset + logbuf_put.nbytes &lt;= 256 (LOGBUF_CAPACITY)">
+    <system-out>offset = 253, nbytes = 4 (one past the end): rejected; offset = 4294967292, nbytes = 4 (the sum wraps to 0 in 32 bits): rejected</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.logbuf_rm_004920Z_1" name="contract held: logbuf_put.nbytes &lt;= 32 (sizeof data[])">
+    <system-out>nbytes = 33 (one over the limit): rejected; nbytes = 4294967295 (largest value of the field): rejected</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.logbuf_rm_004920Z_1" name="contract held: logbuf_put.zero must be 0 (reserved)">
+    <system-out>zero = 1488012215: rejected; zero = 4294967295: rejected</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.logbuf_rm_004920Z_1" name="contract held: logbuf_stat.reserved must be 0 (reserved)">
+    <system-out>reserved = 2595375834: rejected; reserved = 4294967295: rejected</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.logbuf_rm_004920Z_1" name="contract held: logbuf_stat.flags must be 0">
+    <system-out>flags = 3637873843: rejected; flags = 4294967295: rejected</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.logbuf_rm_004920Z_1" name="valid logbuf_put message still accepted"/>
+  <testcase classname="pathfuzz.logbuf_rm_004920Z_1" name="valid logbuf_stat message still accepted"/>
+</testsuite>

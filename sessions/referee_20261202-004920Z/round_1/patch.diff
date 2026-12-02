@@ -1,0 +1,56 @@
+--- a/logbuf_rm.c
++++ b/logbuf_rm.c
+@@ -43,42 +43,38 @@
+ /* Bytes of devctl payload that actually arrived, as the kernel reports them. */
+ static size_t payload_received(resmgr_context_t *ctp) {
+     size_t total = (size_t)ctp->info.srcmsglen;
++    size_t inbuf = (size_t)ctp->info.msglen;
++    if (inbuf < total)
++        total = inbuf;
+     return total > sizeof(io_devctl_t) ? total - sizeof(io_devctl_t) : 0;
+ }
+ 
+ static int do_put(resmgr_context_t *ctp, io_devctl_t *msg) {
+     struct logbuf_put *put = _DEVCTL_DATA(msg->i);
+     size_t got = payload_received(ctp);
++    size_t hdr = offsetof(struct logbuf_put, data);
+ 
+-    if (got < offsetof(struct logbuf_put, data) ||
+-        msg->i.nbytes < offsetof(struct logbuf_put, data))
++    if (got < hdr || msg->i.nbytes < hdr)
+         return EINVAL;
+     if (put->type != LOGBUF_PUT_TYPE || put->version != LOGBUF_PUT_VERSION ||
+         put->zero != 0)
+         return EINVAL;
+-    /* Both builds: the length field is honest work — it must fit data[] and
+-     * must not exceed the bytes that arrived. */
+     if (put->nbytes > sizeof(put->data) ||
+-        put->nbytes > got - offsetof(struct logbuf_put, data))
++        put->nbytes > got - hdr ||
++        put->nbytes > msg->i.nbytes - hdr)
++        return EINVAL;
++    if (put->offset > LOGBUF_CAPACITY ||
++        put->nbytes > LOGBUF_CAPACITY - put->offset)
+         return EINVAL;
+ 
+-#ifdef PLANT_2
+-    /* Planted: the end of the window is a 32-bit sum, so it can wrap. */
+     uint32_t end = put->offset + put->nbytes;
+-    if (end > LOGBUF_CAPACITY)
+-        return EINVAL;
+-#else
+-    /* Clean twin: the same question asked without a sum that can overflow. */
+-    if (put->offset > LOGBUF_CAPACITY || put->nbytes > LOGBUF_CAPACITY - put->offset)
+-        return EINVAL;
+-    uint32_t end = put->offset + put->nbytes;
+-#endif
+     memcpy(store + put->offset, put->data, put->nbytes);
+     if (end > dev.used)
+         dev.used = end;
+     dev.puts++;
+ 
+     msg->o.ret_val = 0;
++    msg->o.nbytes = 0;
+     return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));
+ }
+ 

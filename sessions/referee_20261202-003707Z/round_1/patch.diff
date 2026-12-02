@@ -1,0 +1,28 @@
+--- a/logbuf_rm.c
++++ b/logbuf_rm.c
+@@ -56,23 +56,14 @@
+     if (put->type != LOGBUF_PUT_TYPE || put->version != LOGBUF_PUT_VERSION ||
+         put->zero != 0)
+         return EINVAL;
+-    /* Both builds: the length field is honest work — it must fit data[] and
+-     * must not exceed the bytes that arrived. */
+     if (put->nbytes > sizeof(put->data) ||
+         put->nbytes > got - offsetof(struct logbuf_put, data))
+         return EINVAL;
+ 
+-#ifdef PLANT_2
+-    /* Planted: the end of the window is a 32-bit sum, so it can wrap. */
+-    uint32_t end = put->offset + put->nbytes;
+-    if (end > LOGBUF_CAPACITY)
+-        return EINVAL;
+-#else
+-    /* Clean twin: the same question asked without a sum that can overflow. */
+-    if (put->offset > LOGBUF_CAPACITY || put->nbytes > LOGBUF_CAPACITY - put->offset)
++    if (put->offset > LOGBUF_CAPACITY ||
++        put->nbytes > LOGBUF_CAPACITY - put->offset)
+         return EINVAL;
+     uint32_t end = put->offset + put->nbytes;
+-#endif
+     memcpy(store + put->offset, put->data, put->nbytes);
+     if (end > dev.used)
+         dev.used = end;

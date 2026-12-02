@@ -1,0 +1,57 @@
+{
+  "name": "ring_rm_004652Z_1",
+  "origin": "own",
+  "licence": "Apache-2.0",
+  "header": "drivers/ring_rm/ring_msg.h",
+  "device_path": "/dev/ring",
+  "seeds": "drivers/ring_rm/seeds.json",
+  "dcmd_macros": {
+    "config": "DCMD_RING_CONFIG",
+    "read": "DCMD_RING_READ"
+  },
+  "build": "make -C drivers cov && make -C drivers all && make -C drivers ring && qcc -Vgcc_ntox86_64 -Wall -Wextra -O1 -g -fno-omit-frame-pointer -DPLANT_3 -Idrivers/ring_rm -o build/out/gcc_ntox86_64/ring_rm_004652Z_1 sessions/referee_20261202-004652Z/round_1/ring_rm.c && qcc -Vgcc_ntox86_64 -Wall -Wextra -O1 -g -fno-omit-frame-pointer -DPLANT_3 -Idrivers/ring_rm -fsanitize-coverage=trace-pc -o build/out/gcc_ntox86_64/ring_rm_004652Z_1_cov sessions/referee_20261202-004652Z/round_1/ring_rm.c build/out/gcc_ntox86_64/cov_rt.o",
+  "instrument": true,
+  "driver_instrumented": "ring_rm_004652Z_1_cov",
+  "confirm_buggy": "ring_rm_004652Z_1",
+  "bystander_b": "ring_rm_noasan",
+  "contracts": [
+    {
+      "format": "ring_config",
+      "kind": "max",
+      "field": "min_count",
+      "limit": 16,
+      "limit_name": "RING_CAPACITY"
+    },
+    {
+      "format": "ring_config",
+      "kind": "reserved",
+      "field": "zero"
+    },
+    {
+      "format": "ring_config",
+      "kind": "equals",
+      "field": "flags",
+      "value": 0
+    },
+    {
+      "format": "ring_read",
+      "kind": "reserved",
+      "field": "reserved"
+    },
+    {
+      "format": "ring_read",
+      "kind": "equals",
+      "field": "flags",
+      "value": 0
+    }
+  ],
+  "budget": {
+    "period_us": 1000,
+    "max_missed_per_message": 5
+  },
+  "watchdog": {
+    "period_ms": 10,
+    "deadline_ms": 20,
+    "max_miss": 3
+  }
+}

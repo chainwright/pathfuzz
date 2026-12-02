@@ -196,12 +196,13 @@ def render(sessions: list) -> str:
             + (", each in its first round" if refused_lm == 0 and
                all(len(s["rounds"]) == 1 for s in current
                    if s["_proposer"] == "language model, not named") else "")
-            + ". The prompt of these sessions says, in one sentence, that declared contracts "
-            "are probed and a deadline budget is measured; it does not list them, and it "
-            "gives no fault line."
-            + (f" The model-written patch the referee has refused is an earlier one: "
-               f"{len(old_lm)} patch from a session of 1 Dec whose prompt had no such "
-               "sentence, refused when judged again (below)." if old_lm else ""))
+            + ". Six of these sessions (1 Dec, 21:13-21:27 UTC) used the prompt with the "
+            "field comments and one sentence that declared contracts are probed and a "
+            "deadline budget is measured; the later ones are the prompt A/B study below, "
+            "which varies exactly that. No prompt lists the contracts or gives a fault line."
+            + (f" An earlier model-written patch ({len(old_lm)}, from a session of 1 Dec "
+               "whose prompt had no such sentence) was refused when judged again (below)."
+               if old_lm else ""))
     L += ["", "### Refusals, by name", ""]
     any_ref = False
     for s in current:
@@ -235,23 +236,54 @@ def render(sessions: list) -> str:
             ab.setdefault(a, []).append(s)
     if ab:
         L += ["", "## Prompt A/B: does the instruction change what the model's patch does?", "",
-              "The same language model, the same drivers and the same tool; one prompt "
-              "variant differs. Arm A strips the header's field comments and says nothing "
-              "about contracts or a deadline budget; arm B is the current prompt (field "
-              "comments kept, one sentence that declared contracts are probed and a budget is "
-              "measured). Held-out probe values per run (`PF_PROBE_SEED`), never shown in the "
-              "prompt. Counts are over these few sessions on three small drivers of ours with "
-              "one planted defect each — not a benchmark.", "",
-              "| prompt arm | sessions | proposed | refused by replay | refused by contract | "
-              "refused by budget | passed |",
-              "|---|---:|---:|---:|---:|---:|---:|"]
+              "The same model command, the same drivers and the same tool; the prompt differs. "
+              "Arm A strips the header's field comments and says nothing about contracts or a "
+              "deadline budget; arm B is the current prompt (field comments kept, one sentence "
+              "that declared contracts are probed and a budget is measured). The two changes "
+              "were made together, so this does not say which of them matters. The probe "
+              "values for reserved and fixed-value fields are drawn per run (`PF_PROBE_SEED`) "
+              "and are never in a prompt. A refused patch goes back to the proposer with the "
+              "tool's verdict and reasons for another round (up to three). Counts are over these few "
+              "sessions on three small drivers of ours with one planted defect each: not a "
+              "benchmark, and too few to call a rate.", "",
+              "| prompt arm | sessions | first patch refused | first patch passed | "
+              "patches proposed | refused by replay | refused by contract | refused by budget "
+              "| passed in a later round, verdict and reasons fed back | passed in a later "
+              "round, but our feedback also showed the answer |",
+              "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
         label = {"A": "A (no field comments, no contract/budget sentence)",
                  "B": "B (today's prompt)"}
         for a in sorted(ab):
             t = _sum([s["_tally"] for s in ab[a]])
-            L.append(f"| {label.get(a, a)} | {len(ab[a])} | {t['proposed']} | "
-                     f"{t['refused_by_replay']} | {t['refused_by_contract']} | "
-                     f"{t['refused_by_budget']} | {t['passed']} |")
+            first_ref = sum(s["rounds"][0].get("decision") == "refused" for s in ab[a])
+            first_ok = sum(s["rounds"][0].get("decision") == "passed" for s in ab[a])
+            def _later(s, clean):
+                if s["rounds"][0].get("decision") != "refused":
+                    return False
+                for r in s["rounds"][1:]:
+                    sd = (r.get("proposer") or {}).get("self_description") or {}
+                    if r.get("decision") == "passed" and bool(sd.get("feedback_diff")) == clean:
+                        return True
+                return False
+            later = sum(_later(s, True) for s in ab[a])
+            leaky = sum(_later(s, False) for s in ab[a])
+            L.append(f"| {label.get(a, a)} | {len(ab[a])} | {first_ref} | {first_ok} | "
+                     f"{t['proposed']} | {t['refused_by_replay']} | {t['refused_by_contract']} | "
+                     f"{t['refused_by_budget']} | {later} | {leaky} |")
+        per = {}
+        for a in sorted(ab):
+            for s in ab[a]:
+                k = per.setdefault((a, s.get("driver")), [0, 0])
+                k[0] += 1
+                k[1] += s["rounds"][0].get("decision") == "refused"
+        L += ["", "The last column is a flaw of ours, kept on record: in the first two "
+              "sessions with a refusal (2 Dec, 00:32 and 00:39 UTC) the earlier patch was fed "
+              "back as a diff against the repository file, whose removed lines include the "
+              "clean twin's checks. Those two later-round passes show nothing about "
+              "correction. The proposer now feeds back a diff of the delivered view "
+              "(`feedback_diff` in `proposer.json`); first-round results are not affected."]
+        L += ["", "First patch refused, by arm and driver: " + "; ".join(
+            f"{a} {d} {v[1]} of {v[0]}" for (a, d), v in sorted(per.items())) + "."]
     L += ["", "## Earlier sessions, and what the current tool says about their patches", "",
           "These two sessions were recorded on 1 Dec 2026 before the contract probe existed. "
           "They are kept as the record of what the tool said then, except the `model` field "

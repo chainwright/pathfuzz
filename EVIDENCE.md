@@ -20,7 +20,7 @@ repository. What is planned and not built: `docs/BUILT.md`.
 | `--json` verdicts with the reason for a refusal; the contract probe (probe messages, held / dropped, the valid-message control); the eleven recorded session records re-derived from their stored replays, probes and runs, patches checked by hash; `SESSIONS.md` equal to what the records give | `src/pathfuzz/contracts.py`, `examples/agent_referee/run_session.py`, `examples/agent_referee/scoreboard.py`, `tests/test_contracts.py`, `tests/test_referee_session.py`, `tests/test_regress.py` | `make test`; `python3 examples/agent_referee/run_session.py --check sessions/referee_20261201-210810Z`; `python3 examples/agent_referee/scoreboard.py --check` |
 | A counts-only pack names its owner bundle; `regress` stops on it with one line and exit 2 | `tests/test_accept.py`, `tests/test_regress.py` | `make test` |
 | Policy fragment generated from `target.json` | `tests/test_secpol.py` | `pathfuzz secpol --target targets/sensor_rm.json` |
-| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 369 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
+| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 370 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
 
 ## Measured live (QNX 8.0 on QEMU x86_64, TCG, emulated), iteration 5
 

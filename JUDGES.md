@@ -74,7 +74,7 @@ what it blocks; the driver's part of that policy is generated from
   (`build/secpol_check.sh`, `docs/secpol_evidence_2026-11-27/`). We publish no
   timing comparison between QNX images.
 - Builds with `qcc` (GCC 12.2) for QNX 8.0; runs the target in QEMU.
-- 369 host unit tests, no SDK needed. The CI workflow re-checks the committed
+- 370 host unit tests, no SDK needed. The CI workflow re-checks the committed
   evidence offline. It has been run locally: with `act`, both Python legs
   green, and in a container with GCC 14.2 and Clang 19.1 (both in iteration 4,
   with 202 tests). It has not run on GitHub yet (`docs/CI_LOCAL_2026-11-27.md`).

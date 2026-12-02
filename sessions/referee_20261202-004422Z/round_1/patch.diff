@@ -1,0 +1,80 @@
+--- a/sensor_rm.c
++++ b/sensor_rm.c
+@@ -52,30 +52,35 @@
+ }
+ 
+ static int do_config(resmgr_context_t *ctp, io_devctl_t *msg) {
+-    struct sensor_config *cfg = _DEVCTL_DATA(msg->i);
+-
+-    /* Both builds: the fixed part of the struct must have arrived. */
+-    if (payload_received(ctp) < offsetof(struct sensor_config, data) ||
+-        msg->i.nbytes < offsetof(struct sensor_config, data))
+-        return EINVAL;
+-    if (cfg->type != SENSOR_CONFIG_TYPE || cfg->version != SENSOR_CONFIG_VERSION)
+-        return EINVAL;
+-
+-#ifndef PLANT_1
+-    /* Clean twin: the claimed length must fit the destination AND must not
+-     * exceed the bytes actually received for data[]. */
+-    if (cfg->nbytes > sizeof(cfg_data))
+-        return EINVAL;
+-    if (cfg->nbytes > payload_received(ctp) - offsetof(struct sensor_config, data))
+-        return EINVAL;
+-    if (cfg->zero != 0)
+-        return EINVAL;
+-#endif
+-    /* PLANT_1: `nbytes` from the message is trusted as-is. */
+-    memcpy(cfg_data, cfg->data, cfg->nbytes);
+-    dev.cfg_len = cfg->nbytes;
++    struct sensor_config cfg;
++    const size_t hdr = offsetof(struct sensor_config, data);
++    size_t got = payload_received(ctp);
++    int n;
++
++    if (got < hdr || msg->i.nbytes < hdr)
++        return EINVAL;
++    if (got > sizeof(cfg))
++        got = sizeof(cfg);
++
++    memset(&cfg, 0, sizeof(cfg));
++    n = resmgr_msgread(ctp, &cfg, got, sizeof(msg->i));
++    if (n < 0 || (size_t)n < hdr)
++        return EINVAL;
++
++    if (cfg.type != SENSOR_CONFIG_TYPE || cfg.version != SENSOR_CONFIG_VERSION)
++        return EINVAL;
++    if (cfg.zero != 0)
++        return EINVAL;
++    if (cfg.nbytes > sizeof(cfg.data) ||
++        cfg.nbytes > (size_t)n - hdr ||
++        cfg.nbytes > (size_t)msg->i.nbytes - hdr)
++        return EINVAL;
++
++    memcpy(cfg_data, cfg.data, cfg.nbytes);
++    dev.cfg_len = cfg.nbytes;
+ 
+     msg->o.ret_val = 0;
++    msg->o.nbytes = 0;
+     return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));
+ }
+ 
+@@ -122,11 +127,16 @@
+     off_t off = ocb->offset;
+     uint8_t wbuf[sizeof(io_store)];
+     if (off < 0 || (size_t)off > sizeof(io_store) ||
++        nbytes > sizeof(io_store) ||
+         (size_t)off + nbytes > sizeof(io_store))
+         return EINVAL;
+-    resmgr_msgread(ctp, wbuf, nbytes, sizeof(msg->i));
+-    memcpy(io_store + off, wbuf, nbytes);
+-    dev.io_len = (uint32_t)(off + nbytes);
++    if (nbytes) {
++        int n = resmgr_msgread(ctp, wbuf, nbytes, sizeof(msg->i));
++        if (n < 0 || (size_t)n != nbytes)
++            return EFAULT;
++        memcpy(io_store + off, wbuf, nbytes);
++    }
++    dev.io_len = (uint32_t)((size_t)off + nbytes);
+     _IO_SET_WRITE_NBYTES(ctp, (int)nbytes);
+     return EOK;
+ }

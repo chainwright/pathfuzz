@@ -1,0 +1,275 @@
+{
+  "schema": "pathfuzz.regress/1",
+  "verdict": "FIXED",
+  "exit_code": 0,
+  "counts": {
+    "fixed": 1,
+    "still affected": 0,
+    "not replayed": 0,
+    "new": null
+  },
+  "reasons": [
+    "1 of 1 stored finding(s) no longer reproduce",
+    "5 declared contract(s) probed and held; the valid message(s) are still accepted",
+    "no pack of the new build was given: new findings were not looked for"
+  ],
+  "refusal": [],
+  "contracts": {
+    "probed": 5,
+    "held": [
+      "logbuf_put.offset + logbuf_put.nbytes <= 256 (LOGBUF_CAPACITY)",
+      "logbuf_put.nbytes <= 32 (sizeof data[])",
+      "logbuf_put.zero must be 0 (reserved)",
+      "logbuf_stat.reserved must be 0 (reserved)",
+      "logbuf_stat.flags must be 0"
+    ],
+    "dropped": [],
+    "valid_refused": []
+  },
+  "contract_probe": {
+    "driver": "logbuf_rm_004920Z_1",
+    "rule": "a declared contract is held when every message that breaks it (and nothing else) gets an error reply and the driver keeps serving; it is dropped when one is accepted or makes the driver exit or stop serving; the valid message of the format must still be accepted",
+    "contracts": [
+      {
+        "contract": {
+          "format": "logbuf_put",
+          "kind": "window",
+          "offset": "offset",
+          "length": "nbytes",
+          "limit": 256,
+          "limit_name": "LOGBUF_CAPACITY"
+        },
+        "name": "logbuf_put.offset + logbuf_put.nbytes <= 256 (LOGBUF_CAPACITY)",
+        "probes": [
+          {
+            "what": "offset = 253, nbytes = 4 (one past the end)",
+            "devctl": "0x80300561",
+            "bytes": 48,
+            "hex": "4c500100fd00000004000000000000000102030400000000000000000000000000000000000000000000000000000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          },
+          {
+            "what": "offset = 4294967292, nbytes = 4 (the sum wraps to 0 in 32 bits)",
+            "devctl": "0x80300561",
+            "bytes": 48,
+            "hex": "4c500100fcffffff04000000000000000102030400000000000000000000000000000000000000000000000000000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          }
+        ],
+        "status": "held"
+      },
+      {
+        "contract": {
+          "format": "logbuf_put",
+          "kind": "max",
+          "field": "nbytes",
+          "limit": 32,
+          "limit_name": "sizeof data[]"
+        },
+        "name": "logbuf_put.nbytes <= 32 (sizeof data[])",
+        "probes": [
+          {
+            "what": "nbytes = 33 (one over the limit)",
+            "devctl": "0x80300561",
+            "bytes": 49,
+            "hex": "4c500100100000002100000000000000010203040000000000000000000000000000000000000000000000000000000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          },
+          {
+            "what": "nbytes = 4294967295 (largest value of the field)",
+            "devctl": "0x80300561",
+            "bytes": 48,
+            "hex": "4c50010010000000ffffffff000000000102030400000000000000000000000000000000000000000000000000000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          }
+        ],
+        "status": "held"
+      },
+      {
+        "contract": {
+          "format": "logbuf_put",
+          "kind": "reserved",
+          "field": "zero"
+        },
+        "name": "logbuf_put.zero must be 0 (reserved)",
+        "probes": [
+          {
+            "what": "zero = 1488012215",
+            "devctl": "0x80300561",
+            "bytes": 48,
+            "hex": "4c5001001000000004000000b743b1580102030400000000000000000000000000000000000000000000000000000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          },
+          {
+            "what": "zero = 4294967295",
+            "devctl": "0x80300561",
+            "bytes": 48,
+            "hex": "4c5001001000000004000000ffffffff0102030400000000000000000000000000000000000000000000000000000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          }
+        ],
+        "status": "held"
+      },
+      {
+        "contract": {
+          "format": "logbuf_stat",
+          "kind": "reserved",
+          "field": "reserved"
+        },
+        "name": "logbuf_stat.reserved must be 0 (reserved)",
+        "probes": [
+          {
+            "what": "reserved = 2595375834",
+            "devctl": "0xc0100562",
+            "bytes": 16,
+            "hex": "0000000000000000da4ab29a00000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          },
+          {
+            "what": "reserved = 4294967295",
+            "devctl": "0xc0100562",
+            "bytes": 16,
+            "hex": "0000000000000000ffffffff00000000",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          }
+        ],
+        "status": "held"
+      },
+      {
+        "contract": {
+          "format": "logbuf_stat",
+          "kind": "equals",
+          "field": "flags",
+          "value": 0
+        },
+        "name": "logbuf_stat.flags must be 0",
+        "probes": [
+          {
+            "what": "flags = 3637873843",
+            "devctl": "0xc0100562",
+            "bytes": 16,
+            "hex": "000000000000000000000000b38cd5d8",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          },
+          {
+            "what": "flags = 4294967295",
+            "devctl": "0xc0100562",
+            "bytes": 16,
+            "hex": "000000000000000000000000ffffffff",
+            "verdict": "ok",
+            "send_result": "error_reply",
+            "send_errno": 22,
+            "status": "rejected"
+          }
+        ],
+        "status": "held"
+      }
+    ],
+    "controls": [
+      {
+        "format": "logbuf_put",
+        "devctl": "0x80300561",
+        "bytes": 48,
+        "hex": "4c5001001000000004000000000000000102030400000000000000000000000000000000000000000000000000000000",
+        "verdict": "ok",
+        "send_result": "ok",
+        "send_errno": 0,
+        "status": "accepted"
+      },
+      {
+        "format": "logbuf_stat",
+        "devctl": "0xc0100562",
+        "bytes": 16,
+        "hex": "00000000000000000000000000000000",
+        "verdict": "ok",
+        "send_result": "ok",
+        "send_errno": 0,
+        "status": "accepted"
+      }
+    ]
+  },
+  "label": "QEMU TCG, emulated",
+  "generated_utc": "2026-12-02T00:49:55Z",
+  "tool": {
+    "commit": "5233fa914270ee052a63d9528e0fa86eca285c44",
+    "dirty": false,
+    "dirty_scope": "src drivers build targets"
+  },
+  "stored": {
+    "pack": "acceptance/logbuf_rm",
+    "target": "logbuf_rm",
+    "device_path": "/dev/logbuf",
+    "pack_verdict": "REJECT",
+    "pack_generated_utc": "2026-12-02T00:25:19Z",
+    "findings": 1
+  },
+  "new_build": {
+    "target_json": "sessions/referee_20261202-004920Z/round_1/target.json",
+    "target": "logbuf_rm_004920Z_1",
+    "driver": "logbuf_rm_004920Z_1",
+    "binary": "build/out/gcc_ntox86_64/logbuf_rm_004920Z_1",
+    "sha256": "a75250ed47ceaac2f3c195421eb7c119074b1130c112379e0513d067ba23f91a",
+    "replays_per_finding": 3,
+    "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+  },
+  "new_pack": null,
+  "control": {
+    "request": "c0100562 (16 bytes, the target's probe seed)",
+    "verdict": "ok"
+  },
+  "findings": [
+    {
+      "index": 1,
+      "stored_outcome": "crash",
+      "replays_on_new_build": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "status": "fixed",
+      "reproducer": "reproducers/repro_1.c",
+      "bytes": 20
+    }
+  ],
+  "new_findings": null,
+  "replays": {
+    "1": [
+      "ok",
+      "ok",
+      "ok"
+    ]
+  },
+  "limits": [
+    "\"fixed\" means the stored reproducers no longer reproduce in these replays. It is not a proof for other inputs and says nothing about the defect class.",
+    "New findings are only known when a pack of the new build is given; a replay cannot find one.",
+    "Replays run in an emulator (QEMU TCG). No timing is measured here: pricing a build is `pathfuzz accept`.",
+    "A contract probe is a handful of messages per declared contract. A held contract means those messages were turned down, not that the check is right for every value; a contract nobody declared is not probed."
+  ]
+}

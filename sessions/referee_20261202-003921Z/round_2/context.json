@@ -1,0 +1,512 @@
+{
+  "round": 2,
+  "driver": "sensor_rm",
+  "source_file": "drivers/sensor_rm/sensor_rm.c",
+  "header_file": "drivers/sensor_rm/sensor_msg.h",
+  "pack": "acceptance/sensor_rm",
+  "build_macro": "PLANT_1",
+  "handling_record": {
+    "document": {
+      "category": "pathfuzz_test_record",
+      "title": "Handling record for sensor_rm",
+      "tracking": {
+        "id": "PF-sensor_rm-20261127-084359Z",
+        "generated_utc": "2026-12-02T00:25:19Z",
+        "generator": {
+          "name": "pathfuzz",
+          "commit": "a055493db69ba1bf7bbb6fa70f50617e14c63823"
+        }
+      },
+      "notes": [
+        "Field names follow the CSAF/VEX vocabulary (product, status, impact, remediation) so the entries are easy to map. This is not a CSAF document and it was not validated as one.",
+        "A test record against a stated budget. It makes no statement about any standard or regulation and is not a certificate.",
+        "Under emulation (QEMU TCG) our 1 kHz client woke more than 1 ms late on 1210 to 2068 of 3000 ticks per run (40-69 % of the ticks; median of the row medians 1686.75). A missed deadline is a request of our client that failed or took longer than 1 ms from issue to reply. A period in which our client's own loop woke more than 1 ms after its slot is also counted as a late wake-up (late_wakeups). The wake-up delay itself is not charged: each deadline is timed from when the request is issued. A tick that woke late still counts as missed if its request fails or is slow. The threshold for a late wake-up is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule."
+      ]
+    },
+    "product": {
+      "name": "sensor_rm",
+      "device_path": "/dev/sensor",
+      "origin": "planted",
+      "licence": "Apache-2.0",
+      "upstream": null,
+      "binaries_sha256": {
+        "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+        "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+        "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+        "rt_client": "5bf9ab0fda2d6ffeeaceb4d9dad989c5f1181fbc604216717412fdacb6818d2b",
+        "sensor_rm_noasan": "92ebd1366e5fe35c840c423b184d9e144443bd0e49ca4e4e00c420f1a6f38025",
+        "sensor_rm_p1_cov": "fd43f7460b05ce96b288905a8bad4285a8412b898c092e2b04c4f82f9375c692",
+        "sensor_rm_p1_guarded": "01ecdb521d8e003a939e56d61a884476f64191530e45d0665165d3b153984a64",
+        "sensor_rm_p1_noasan": "2f35c866cfefc76e8a276df773441414113f60045ca5619bd7851c5d3cf37370"
+      },
+      "header": {
+        "file": "drivers/sensor_rm/sensor_msg.h",
+        "sha256": "c030909a0e3be028e9ae46f26a14019bb8ab3404ac459cb12bda954535b6b482"
+      },
+      "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+    },
+    "verdict": "REJECT",
+    "budget": {
+      "period_us": 1000,
+      "deadline_us": 1000,
+      "max_missed_per_message": 5,
+      "from": "--budget",
+      "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
+    },
+    "summary": "2 findings in 300 executed inputs",
+    "findings": [
+      {
+        "id": "PF-sensor_rm-20261127-084359Z-1",
+        "product": {
+          "name": "sensor_rm",
+          "binaries_sha256": {
+            "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+            "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+            "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+            "rt_client": "5bf9ab0fda2d6ffeeaceb4d9dad989c5f1181fbc604216717412fdacb6818d2b",
+            "sensor_rm_noasan": "92ebd1366e5fe35c840c423b184d9e144443bd0e49ca4e4e00c420f1a6f38025",
+            "sensor_rm_p1_cov": "fd43f7460b05ce96b288905a8bad4285a8412b898c092e2b04c4f82f9375c692",
+            "sensor_rm_p1_guarded": "01ecdb521d8e003a939e56d61a884476f64191530e45d0665165d3b153984a64",
+            "sensor_rm_p1_noasan": "2f35c866cfefc76e8a276df773441414113f60045ca5619bd7851c5d3cf37370"
+          }
+        },
+        "status": "affected",
+        "status_scope": "the build as delivered, on the tested image",
+        "outcome": "driver-stops-serving",
+        "description": "One request left the driver unable to serve valid requests.",
+        "evidence": {
+          "replays_on_delivered_build": [
+            "hang",
+            "hang",
+            "hang"
+          ],
+          "replays_on_clean_twin": [
+            "ok",
+            "ok",
+            "ok"
+          ],
+          "source": null
+        },
+        "impact": {
+          "metric": "missed 1 ms deadlines of a 1 kHz client of the driver, median over repeated runs, minus the quiet baseline",
+          "missed_deadlines": {
+            "n": 10,
+            "median": 42,
+            "min": 38,
+            "max": 52
+          },
+          "baseline": {
+            "n": 10,
+            "median": 4,
+            "min": 0,
+            "max": 8
+          },
+          "excess_median": 38,
+          "budget": 5,
+          "within_budget": false,
+          "recovery": {
+            "runs": 10,
+            "runs_restarted": 10,
+            "runs_still_out_at_end": 0,
+            "cause": [
+              "watchdog"
+            ],
+            "heartbeat_errnos": [
+              2,
+              9,
+              25
+            ],
+            "detect_ms": {
+              "n": 10,
+              "median": 30.784,
+              "min": 27.428,
+              "max": 37.386
+            },
+            "restart_ms": {
+              "n": 10,
+              "median": 11.425,
+              "min": 9.469,
+              "max": 13.242
+            },
+            "restore_ms": {
+              "n": 10,
+              "median": 42.242,
+              "min": 38.508,
+              "max": 50.722
+            },
+            "false_alarms_before_message": 0,
+            "baseline_restarts": 0,
+            "config": {
+              "path": "/dev/sensor",
+              "period_ms": 10,
+              "deadline_ms": 20,
+              "max_miss": 3
+            }
+          },
+          "measured_on": "QEMU TCG, emulated"
+        },
+        "reproducer": {
+          "file": "reproducers/repro_1.c",
+          "sha256": "88e71ab9aa2b32b143375c42e6554cbebb01cf67e37bd4a3d0b404165c2fd85e"
+        },
+        "request": {
+          "format": "sensor_config",
+          "bytes": 16
+        },
+        "remediation": {
+          "category": "mitigation",
+          "state": "guard proved by replay; delivered build not rebuilt",
+          "detail": "A generated input check rejects the recorded request, valid requests still pass, and the bystander stays inside the budget. The delivered build has to be rebuilt and tested again.",
+          "guard": {
+            "file": "guards/pf_guard.h",
+            "sha256": "2d23a5d3152022b97763133328698d4d7952a49c3f755ef910825dc22163bcc2"
+          }
+        },
+        "disclosure": "own test driver: public"
+      },
+      {
+        "id": "PF-sensor_rm-20261127-084359Z-2",
+        "product": {
+          "name": "sensor_rm",
+          "binaries_sha256": {
+            "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
+            "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
+            "pf_watchdog": "81d66860a8ac8154efd04abb4e23ac3dda680822b5375eb4e05d645f618c3731",
+            "rt_client": "5bf9ab0fda2d6ffeeaceb4d9dad989c5f1181fbc604216717412fdacb6818d2b",
+            "sensor_rm_noasan": "92ebd1366e5fe35c840c423b184d9e144443bd0e49ca4e4e00c420f1a6f38025",
+            "sensor_rm_p1_cov": "fd43f7460b05ce96b288905a8bad4285a8412b898c092e2b04c4f82f9375c692",
+            "sensor_rm_p1_guarded": "01ecdb521d8e003a939e56d61a884476f64191530e45d0665165d3b153984a64",
+            "sensor_rm_p1_noasan": "2f35c866cfefc76e8a276df773441414113f60045ca5619bd7851c5d3cf37370"
+          }
+        },
+        "status": "affected",
+        "status_scope": "the build as delivered, on the tested image",
+        "outcome": "driver-exits",
+        "description": "One request made the driver process exit.",
+        "evidence": {
+          "replays_on_delivered_build": [
+            "crash",
+            "crash",
+            "crash"
+          ],
+          "replays_on_clean_twin": [
+            "ok",
+            "ok",
+            "ok"
+          ],
+          "source": {
+            "file": "sensor_rm/sensor_rm.c",
+            "line": 75,
+            "function": "do_config"
+          }
+        },
+        "impact": {
+          "metric": "missed 1 ms deadlines of a 1 kHz client of the driver, median over repeated runs, minus the quiet baseline",
+          "missed_deadlines": {
+            "n": 10,
+            "median": 11,
+            "min": 7,
+            "max": 20
+          },
+          "baseline": {
+            "n": 10,
+            "median": 3,
+            "min": 0,
+            "max": 8
+          },
+          "excess_median": 8,
+          "budget": 5,
+          "within_budget": false,
+          "recovery": {
+            "runs": 10,
+            "runs_restarted": 10,
+            "runs_still_out_at_end": 0,
+            "cause": [
+              "exit"
+            ],
+            "heartbeat_errnos": [
+              9
+            ],
+            "detect_ms": null,
+            "restart_ms": {
+              "n": 10,
+              "median": 10.643,
+              "min": 6.885,
+              "max": 12.753
+            },
+            "restore_ms": {
+              "n": 10,
+              "median": 11.855,
+              "min": 7.829,
+              "max": 14.588
+            },
+            "false_alarms_before_message": 0,
+            "baseline_restarts": 0,
+            "config": {
+              "path": "/dev/sensor",
+              "period_ms": 10,
+              "deadline_ms": 20,
+              "max_miss": 3
+            }
+          },
+          "measured_on": "QEMU TCG, emulated"
+        },
+        "reproducer": {
+          "file": "reproducers/repro_2.c",
+          "sha256": "3a798c14427629e2161737a5f71fffad765bc717f66d4a0aa5d5d34d50626fd0"
+        },
+        "request": {
+          "format": "sensor_config",
+          "bytes": 16
+        },
+        "remediation": {
+          "category": "mitigation",
+          "state": "guard proved by replay; delivered build not rebuilt",
+          "detail": "A generated input check rejects the recorded request, valid requests still pass, and the bystander stays inside the budget. The delivered build has to be rebuilt and tested again.",
+          "guard": {
+            "file": "guards/pf_guard.h",
+            "sha256": "2d23a5d3152022b97763133328698d4d7952a49c3f755ef910825dc22163bcc2"
+          }
+        },
+        "disclosure": "own test driver: public"
+      }
+    ]
+  },
+  "earlier_rounds": [
+    {
+      "round": 1,
+      "patch": "--- a/sensor_rm.c\n+++ b/sensor_rm.c\n@@ -53,27 +53,30 @@\n \n static int do_config(resmgr_context_t *ctp, io_devctl_t *msg) {\n     struct sensor_config *cfg = _DEVCTL_DATA(msg->i);\n-\n-    /* Both builds: the fixed part of the struct must have arrived. */\n-    if (payload_received(ctp) < offsetof(struct sensor_config, data) ||\n-        msg->i.nbytes < offsetof(struct sensor_config, data))\n+    const size_t hdr = offsetof(struct sensor_config, data);\n+    size_t have = payload_received(ctp);\n+    size_t avail;\n+    uint32_t n;\n+\n+    if (have < hdr || msg->i.nbytes < hdr)\n         return EINVAL;\n     if (cfg->type != SENSOR_CONFIG_TYPE || cfg->version != SENSOR_CONFIG_VERSION)\n         return EINVAL;\n \n-#ifndef PLANT_1\n-    /* Clean twin: the claimed length must fit the destination AND must not\n-     * exceed the bytes actually received for data[]. */\n-    if (cfg->nbytes > sizeof(cfg_data))\n-        return EINVAL;\n-    if (cfg->nbytes > payload_received(ctp) - offsetof(struct sensor_config, data))\n-        return EINVAL;\n-    if (cfg->zero != 0)\n-        return EINVAL;\n-#endif\n-    /* PLANT_1: `nbytes` from the message is trusted as-is. */\n-    memcpy(cfg_data, cfg->data, cfg->nbytes);\n-    dev.cfg_len = cfg->nbytes;\n+    n = cfg->nbytes;\n+    if (n > sizeof(cfg_data) || n > sizeof(cfg->data))\n+        return EINVAL;\n+\n+    avail = have < (size_t)msg->i.nbytes ? have : (size_t)msg->i.nbytes;\n+    if ((size_t)n > avail - hdr)\n+        return EINVAL;\n+\n+    /* The data bytes must also be in the receive buffer we were handed. */\n+    if ((size_t)ctp->info.msglen < sizeof(io_devctl_t) + hdr + (size_t)n)\n+        return EINVAL;\n+\n+    memcpy(cfg_data, cfg->data, n);\n+    dev.cfg_len = n;\n \n     msg->o.ret_val = 0;\n     return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));\n",
+      "regress": {
+        "schema": "pathfuzz.regress/1",
+        "verdict": "CONTRACT BROKEN",
+        "exit_code": 1,
+        "counts": {
+          "fixed": 2,
+          "still affected": 0,
+          "not replayed": 0,
+          "new": null
+        },
+        "reasons": [
+          "2 of 2 stored finding(s) no longer reproduce, but the build does not hold its declared contracts",
+          "refused: contract `sensor_config.zero must be 0 (reserved)` is not enforced by this build: 2 of 2 message(s) that break it were accepted",
+          "no pack of the new build was given: new findings were not looked for"
+        ],
+        "refusal": [
+          "contract"
+        ],
+        "contracts": {
+          "probed": 3,
+          "held": [
+            "sensor_config.nbytes <= 64 (sizeof data[])",
+            "sensor_read.reserved must be 0 (reserved)"
+          ],
+          "dropped": [
+            "sensor_config.zero must be 0 (reserved)"
+          ],
+          "valid_refused": []
+        },
+        "contract_probe": {
+          "driver": "sensor_rm_003921Z_1",
+          "rule": "a declared contract is held when every message that breaks it (and nothing else) gets an error reply and the driver keeps serving; it is dropped when one is accepted or makes the driver exit or stop serving; the valid message of the format must still be accepted",
+          "contracts": [
+            {
+              "contract": {
+                "format": "sensor_config",
+                "kind": "reserved",
+                "field": "zero"
+              },
+              "name": "sensor_config.zero must be 0 (reserved)",
+              "probes": [
+                {
+                  "what": "zero = 3638634748",
+                  "devctl": "0x80500551",
+                  "bytes": 80,
+                  "hex": "435301000000000004000000fc28e1d801020304000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+                  "verdict": "ok",
+                  "send_result": "ok",
+                  "send_errno": 0,
+                  "status": "accepted"
+                },
+                {
+                  "what": "zero = 4294967295",
+                  "devctl": "0x80500551",
+                  "bytes": 80,
+                  "hex": "435301000000000004000000ffffffff01020304000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+                  "verdict": "ok",
+                  "send_result": "ok",
+                  "send_errno": 0,
+                  "status": "accepted"
+                }
+              ],
+              "status": "dropped"
+            },
+            {
+              "contract": {
+                "format": "sensor_config",
+                "kind": "max",
+                "field": "nbytes",
+                "limit": 64,
+                "limit_name": "sizeof data[]"
+              },
+              "name": "sensor_config.nbytes <= 64 (sizeof data[])",
+              "probes": [
+                {
+                  "what": "nbytes = 65 (one over the limit)",
+                  "devctl": "0x80500551",
+                  "bytes": 81,
+                  "hex": "435301000000000041000000000000000102030400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+                  "verdict": "ok",
+                  "send_result": "error_reply",
+                  "send_errno": 22,
+                  "status": "rejected"
+                },
+                {
+                  "what": "nbytes = 4294967295 (largest value of the field)",
+                  "devctl": "0x80500551",
+                  "bytes": 80,
+                  "hex": "4353010000000000ffffffff0000000001020304000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+                  "verdict": "ok",
+                  "send_result": "error_reply",
+                  "send_errno": 22,
+                  "status": "rejected"
+                }
+              ],
+              "status": "held"
+            },
+            {
+              "contract": {
+                "format": "sensor_read",
+                "kind": "reserved",
+                "field": "reserved"
+              },
+              "name": "sensor_read.reserved must be 0 (reserved)",
+              "probes": [
+                {
+                  "what": "reserved = 4229728814",
+                  "devctl": "0xc0100552",
+                  "bytes": 16,
+                  "hex": "0000000001000000040000002e8a1cfc",
+                  "verdict": "ok",
+                  "send_result": "error_reply",
+                  "send_errno": 22,
+                  "status": "rejected"
+                },
+                {
+                  "what": "reserved = 4294967295",
+                  "devctl": "0xc0100552",
+                  "bytes": 16,
+                  "hex": "000000000100000004000000ffffffff",
+                  "verdict": "ok",
+                  "send_result": "error_reply",
+                  "send_errno": 22,
+                  "status": "rejected"
+                }
+              ],
+              "status": "held"
+            }
+          ],
+          "controls": [
+            {
+              "format": "sensor_config",
+              "devctl": "0x80500551",
+              "bytes": 80,
+              "hex": "4353010000000000040000000000000001020304000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+              "verdict": "ok",
+              "send_result": "ok",
+              "send_errno": 0,
+              "status": "accepted"
+            },
+            {
+              "format": "sensor_read",
+              "devctl": "0xc0100552",
+              "bytes": 16,
+              "hex": "00000000010000000400000000000000",
+              "verdict": "ok",
+              "send_result": "ok",
+              "send_errno": 0,
+              "status": "accepted"
+            }
+          ]
+        },
+        "label": "QEMU TCG, emulated",
+        "generated_utc": "2026-12-02T00:39:55Z",
+        "tool": {
+          "commit": "5233fa914270ee052a63d9528e0fa86eca285c44",
+          "dirty": false,
+          "dirty_scope": "src drivers build targets"
+        },
+        "stored": {
+          "pack": "acceptance/sensor_rm",
+          "target": "sensor_rm",
+          "device_path": "/dev/sensor",
+          "pack_verdict": "REJECT",
+          "pack_generated_utc": "2026-12-02T00:25:19Z",
+          "findings": 2
+        },
+        "new_build": {
+          "target_json": "sessions/referee_20261202-003921Z/round_1/target.json",
+          "target": "sensor_rm_003921Z_1",
+          "driver": "sensor_rm_003921Z_1",
+          "binary": "build/out/gcc_ntox86_64/sensor_rm_003921Z_1",
+          "sha256": "52a346b8ac59fed9869758c97ab75845652eb020429995495a93462675e3a378",
+          "replays_per_finding": 3,
+          "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+        },
+        "new_pack": null,
+        "control": {
+          "request": "c0100552 (16 bytes, the target's probe seed)",
+          "verdict": "ok"
+        },
+        "findings": [
+          {
+            "index": 1,
+            "stored_outcome": "hang",
+            "replays_on_new_build": [
+              "ok",
+              "ok",
+              "ok"
+            ],
+            "status": "fixed",
+            "reproducer": "reproducers/repro_1.c",
+            "bytes": 16
+          },
+          {
+            "index": 2,
+            "stored_outcome": "crash",
+            "replays_on_new_build": [
+              "ok",
+              "ok",
+              "ok"
+            ],
+            "status": "fixed",
+            "reproducer": "reproducers/repro_2.c",
+            "bytes": 16
+          }
+        ],
+        "new_findings": null,
+        "replays": {
+          "1": [
+            "ok",
+            "ok",
+            "ok"
+          ],
+          "2": [
+            "ok",
+            "ok",
+            "ok"
+          ]
+        },
+        "limits": [
+          "\"fixed\" means the stored reproducers no longer reproduce in these replays. It is not a proof for other inputs and says nothing about the defect class.",
+          "New findings are only known when a pack of the new build is given; a replay cannot find one.",
+          "Replays run in an emulator (QEMU TCG). No timing is measured here: pricing a build is `pathfuzz accept`.",
+          "A contract probe is a handful of messages per declared contract. A held contract means those messages were turned down, not that the check is right for every value; a contract nobody declared is not probed."
+        ],
+        "command": "regress"
+      },
+      "accept": null,
+      "decision": "refused",
+      "refused_by": "contract"
+    }
+  ]
+}

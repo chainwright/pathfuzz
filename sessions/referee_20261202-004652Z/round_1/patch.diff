@@ -1,0 +1,69 @@
+--- a/ring_rm.c
++++ b/ring_rm.c
+@@ -75,40 +75,54 @@
+ 
+ static int do_config(resmgr_context_t *ctp, io_devctl_t *msg) {
+     struct ring_config *cfg = _DEVCTL_DATA(msg->i);
++    uint32_t min_count;
++
+     if (payload_received(ctp) < sizeof(*cfg) || msg->i.nbytes < sizeof(*cfg))
+         return EINVAL;
+     if (cfg->type != RING_CONFIG_TYPE || cfg->version != RING_CONFIG_VERSION ||
+         cfg->zero != 0 || cfg->flags != 0)
+         return EINVAL;
+-#ifdef PLANT_3
+-    /* Planted: min_count is taken as it arrives. */
+-#else
+-    /* Clean twin: a read must be able to be answered. */
+-    if (cfg->min_count == 0 || cfg->min_count > RING_CAPACITY)
++    min_count = cfg->min_count;
++    /* The ring never holds more than RING_CAPACITY samples, so a larger
++       threshold could never be met and every read would wait forever. */
++    if (min_count > RING_CAPACITY)
+         return EINVAL;
+-#endif
++
+     pthread_mutex_lock(&mu);
+-    dev.min_count = cfg->min_count;
++    dev.min_count = min_count;
+     pthread_mutex_unlock(&mu);
+ 
++    memset(&msg->o, 0, sizeof(msg->o));
+     msg->o.ret_val = 0;
++    msg->o.nbytes = 0;
+     return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));
+ }
+ 
+ static int do_read(resmgr_context_t *ctp, io_devctl_t *msg) {
+     struct ring_read *rd = _DEVCTL_DATA(msg->i);
++    uint32_t need, level, seq;
++
+     if (payload_received(ctp) < sizeof(*rd) || msg->i.nbytes < sizeof(*rd))
+         return EINVAL;
+     if (rd->reserved != 0 || rd->flags != 0)
+         return EINVAL;
++
+     pthread_mutex_lock(&mu);
+-    /* Both builds wait here. With min_count <= RING_CAPACITY the wait ends at
+-     * the latest 16 ms after start-up, and never happens once the ring is full. */
+-    while (dev.level < dev.min_count)
++    need = dev.min_count;
++    if (need > RING_CAPACITY)
++        need = RING_CAPACITY;
++    while (dev.level < need)
+         pthread_cond_wait(&more, &mu);
+-    rd->level = dev.level;
+-    rd->last_seq = dev.seq;
++    level = dev.level;
++    seq = dev.seq;
+     pthread_mutex_unlock(&mu);
++
++    rd->level = level;
++    rd->last_seq = seq;
++    rd->reserved = 0;
++    rd->flags = 0;
++
++    memset(&msg->o, 0, sizeof(msg->o));
+     msg->o.ret_val = 0;
+     msg->o.nbytes = sizeof(*rd);
+     return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + sizeof(*rd));

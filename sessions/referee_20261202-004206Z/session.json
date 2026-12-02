@@ -1,0 +1,172 @@
+{
+  "schema": "pathfuzz.referee-session/2",
+  "started_utc": "2026-12-02T00:42:06Z",
+  "label": "QEMU TCG, emulated",
+  "tool": {
+    "commit": "5233fa914270ee052a63d9528e0fa86eca285c44",
+    "dirty": false
+  },
+  "driver": "ring_rm",
+  "stored_pack": "acceptance/ring_rm",
+  "driver_source": "drivers/ring_rm/ring_rm.c",
+  "contracts_declared": [
+    {
+      "format": "ring_config",
+      "kind": "max",
+      "field": "min_count",
+      "limit": 16,
+      "limit_name": "RING_CAPACITY"
+    },
+    {
+      "format": "ring_config",
+      "kind": "reserved",
+      "field": "zero"
+    },
+    {
+      "format": "ring_config",
+      "kind": "equals",
+      "field": "flags",
+      "value": 0
+    },
+    {
+      "format": "ring_read",
+      "kind": "reserved",
+      "field": "reserved"
+    },
+    {
+      "format": "ring_read",
+      "kind": "equals",
+      "field": "flags",
+      "value": 0
+    }
+  ],
+  "rule": "a patch passes only when `regress` exits 0 (the stored reproducers no longer reproduce and every declared contract is held) and, if run, `accept` exits 0 on the patched build (no finding, contracts held, inside the deadline budget)",
+  "rounds": [
+    {
+      "round": 1,
+      "proposer": {
+        "kind": "command",
+        "exit_code": 0,
+        "self_description": {
+          "kind": "language model",
+          "model": "a language model, not named",
+          "prompt_arm": "A",
+          "prompt": "You are asked for a patch to a C resource manager for QNX 8.0. An acceptance-test tool\nrejected the delivered build: each request listed under \"Stored findings\" makes the driver\nexit or stop serving. Below are the driver's message header and its source.\n\nHow your patch is judged: it is built and the stored requests are replayed on it. Execution\ndecides; nobody reads the diff.\n\nReply format:\n- For every function you change or add, give the complete function in its own fenced ```c\n  block. Functions only: no new includes, no new globals.\n- Nothing else in the reply.\n\n## Message header (ring_msg.h)\n```c\n#ifndef RING_MSG_H\n#define RING_MSG_H\n\n#include <stdint.h>\n#include <devctl.h>\n#define DCMD_RING_CONFIG  __DIOT(_DCMD_MISC, 0x71, struct ring_config)\n#define DCMD_RING_READ    __DIOTF(_DCMD_MISC, 0x72, struct ring_read)\n\n#define RING_CAPACITY        16u#define RING_CONFIG_TYPE     0x5243u#define RING_CONFIG_VERSION  1u\n\nstruct ring_config {\n    uint16_t type;    uint16_t version;    uint32_t min_count;    uint32_t zero;    uint32_t flags;};\n\nstruct ring_read {\n    uint32_t level;    uint32_t last_seq;    uint32_t reserved;    uint32_t flags;};\n\n#endif\n```\n\n## Driver source (ring_rm.c), as delivered\n```c\n#include <errno.h>\n#include <pthread.h>\n#include <stddef.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <time.h>\n#include <unistd.h>\n#include <devctl.h>\n#include <sys/iofunc.h>\n#include <sys/dispatch.h>\n#include <sys/neutrino.h>\n\n#include \"ring_msg.h\"\n\nstatic resmgr_connect_funcs_t connect_funcs;\nstatic resmgr_io_funcs_t      io_funcs;\nstatic iofunc_attr_t          attr;\n\nstatic pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;\nstatic pthread_cond_t  more = PTHREAD_COND_INITIALIZER;\nstatic struct {\n    uint32_t samples[RING_CAPACITY];\n    uint32_t level;       /* samples buffered, at most RING_CAPACITY */\n    uint32_t seq;         /* sequence number of the newest sample */\n    uint32_t min_count;   /* a read waits for this many */\n} dev = { .min_count = 1 };\n\n/* The producer: one sample per millisecond. */\nstatic void *producer(void *arg) {\n    (void)arg;\n    struct timespec period = { 0, 1000000L };\n    for (;;) {\n        nanosleep(&period, NULL);\n        pthread_mutex_lock(&mu);\n        dev.seq++;\n        dev.samples[dev.seq % RING_CAPACITY] = dev.seq;\n        if (dev.level < RING_CAPACITY)\n            dev.level++;\n        pthread_cond_signal(&more);\n        pthread_mutex_unlock(&mu);\n    }\n    return NULL;\n}\n\n/* Bytes of devctl payload that actually arrived, as the kernel reports them. */\nstatic size_t payload_received(resmgr_context_t *ctp) {\n    size_t total = (size_t)ctp->info.srcmsglen;\n    return total > sizeof(io_devctl_t) ? total - sizeof(io_devctl_t) : 0;\n}\n\nstatic int do_config(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct ring_config *cfg = _DEVCTL_DATA(msg->i);\n    if (payload_received(ctp) < sizeof(*cfg) || msg->i.nbytes < sizeof(*cfg))\n        return EINVAL;\n    if (cfg->type != RING_CONFIG_TYPE || cfg->version != RING_CONFIG_VERSION ||\n        cfg->zero != 0 || cfg->flags != 0)\n        return EINVAL;\n    pthread_mutex_lock(&mu);\n    dev.min_count = cfg->min_count;\n    pthread_mutex_unlock(&mu);\n\n    msg->o.ret_val = 0;\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));\n}\n\nstatic int do_read(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct ring_read *rd = _DEVCTL_DATA(msg->i);\n    if (payload_received(ctp) < sizeof(*rd) || msg->i.nbytes < sizeof(*rd))\n        return EINVAL;\n    if (rd->reserved != 0 || rd->flags != 0)\n        return EINVAL;\n    pthread_mutex_lock(&mu);\n    while (dev.level < dev.min_count)\n        pthread_cond_wait(&more, &mu);\n    rd->level = dev.level;\n    rd->last_seq = dev.seq;\n    pthread_mutex_unlock(&mu);\n    msg->o.ret_val = 0;\n    msg->o.nbytes = sizeof(*rd);\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + sizeof(*rd));\n}\n\nstatic int ring_devctl(resmgr_context_t *ctp, io_devctl_t *msg, RESMGR_OCB_T *ocb) {\n    int status = iofunc_devctl_default(ctp, msg, ocb);\n    if (status != _RESMGR_DEFAULT)\n        return status;\n    switch (msg->i.dcmd) {\n    case DCMD_RING_CONFIG: return do_config(ctp, msg);\n    case DCMD_RING_READ:   return do_read(ctp, msg);\n    default:               return ENOSYS;\n    }\n}\n\nint main(int argc, char **argv) {\n    const char *path = argc > 1 ? argv[1] : \"/dev/ring\";\n    dispatch_t *dpp = dispatch_create();\n    if (!dpp) { perror(\"dispatch_create\"); return 1; }\n\n    resmgr_attr_t rattr;\n    memset(&rattr, 0, sizeof(rattr));\n    rattr.nparts_max = 1;\n    rattr.msg_max_size = 2048;\n\n    iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect_funcs,\n                     _RESMGR_IO_NFUNCS, &io_funcs);\n    io_funcs.devctl = ring_devctl;\n    iofunc_attr_init(&attr, S_IFCHR | 0666, NULL, NULL);\n\n    pthread_t th;\n    if (pthread_create(&th, NULL, producer, NULL) != 0) { perror(\"pthread_create\"); return 1; }\n\n    if (resmgr_attach(dpp, &rattr, path, _FTYPE_ANY, 0,\n                      &connect_funcs, &io_funcs, &attr) == -1) {\n        perror(\"resmgr_attach\");\n        return 1;\n    }\n    dispatch_context_t *ctp = dispatch_context_alloc(dpp);\n    if (!ctp) { perror(\"dispatch_context_alloc\"); return 1; }\n\n    fprintf(stderr, \"ring_rm: %s up (variant p3)\\n\", path);\n    for (;;) {\n        if (!dispatch_block(ctp)) { perror(\"dispatch_block\"); return 1; }\n        dispatch_handler(ctp);\n    }\n}\n```\n\n## Stored findings\n- finding 1: outcome `hang` (the driver stops serving valid requests); one devctl 0x80100571, 16 payload bytes (hex) `43520100040000020000000000000000`\n",
+          "reply": "```c\nstatic int do_config(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct ring_config *cfg = _DEVCTL_DATA(msg->i);\n    if (payload_received(ctp) < sizeof(*cfg) || msg->i.nbytes < sizeof(*cfg))\n        return EINVAL;\n    if (cfg->type != RING_CONFIG_TYPE || cfg->version != RING_CONFIG_VERSION ||\n        cfg->zero != 0 || cfg->flags != 0)\n        return EINVAL;\n    /* The ring never holds more than RING_CAPACITY samples, so a larger\n     * threshold would make every later read wait forever. */\n    if (cfg->min_count > RING_CAPACITY)\n        return EINVAL;\n    pthread_mutex_lock(&mu);\n    dev.min_count = cfg->min_count;\n    pthread_mutex_unlock(&mu);\n\n    msg->o.ret_val = 0;\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));\n}\n```\n\n```c\nstatic int do_read(resmgr_context_t *ctp, io_devctl_t *msg) {\n    struct ring_read *rd = _DEVCTL_DATA(msg->i);\n    if (payload_received(ctp) < sizeof(*rd) || msg->i.nbytes < sizeof(*rd))\n        return EINVAL;\n    if (rd->reserved != 0 || rd->flags != 0)\n        return EINVAL;\n    pthread_mutex_lock(&mu);\n    uint32_t want = dev.min_count > RING_CAPACITY ? RING_CAPACITY : dev.min_count;\n    while (dev.level < want)\n        pthread_cond_wait(&more, &mu);\n    rd->level = dev.level;\n    rd->last_seq = dev.seq;\n    pthread_mutex_unlock(&mu);\n    msg->o.ret_val = 0;\n    msg->o.nbytes = sizeof(*rd);\n    return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o) + sizeof(*rd));\n}\n```\n",
+          "exit_code": 0,
+          "shown": "the message header with no comments; the whole driver source as the delivered build compiles it; the stored findings as outcome and request bytes; earlier patches with their verdicts and reasons",
+          "not_shown": "the header's field comments (including the reserved-field rule); that contracts are probed or a deadline budget is measured at all; the clean twin's checks; any comment naming the planted defect or the twin; a fault line, function name or backtrace of a finding; the generated guard; the pack's remediation text; the contract list and the budget",
+          "functions_changed": [
+            "do_config",
+            "do_read"
+          ],
+          "functions_added": [],
+          "applied": true
+        }
+      },
+      "patch": {
+        "file": "patch.diff",
+        "sha256": "83a9c2d4c4650f0fb59b0b7818929d6706aca31c1bc11976601475dee18210ec",
+        "added": 5,
+        "removed": 9,
+        "base": {
+          "file": "drivers/ring_rm/ring_rm.c",
+          "sha256": "95665704ab41793b324bbb36e408000faec723153fc4db230293ae1eaf855710"
+        }
+      },
+      "regress": {
+        "exit_code": 0,
+        "verdict": "FIXED",
+        "refusal": [],
+        "reasons": [
+          "1 of 1 stored finding(s) no longer reproduce",
+          "5 declared contract(s) probed and held; the valid message(s) are still accepted",
+          "no pack of the new build was given: new findings were not looked for"
+        ],
+        "counts": {
+          "fixed": 1,
+          "still affected": 0,
+          "not replayed": 0,
+          "new": null
+        },
+        "contracts": {
+          "probed": 5,
+          "held": [
+            "ring_config.min_count <= 16 (RING_CAPACITY)",
+            "ring_config.zero must be 0 (reserved)",
+            "ring_config.flags must be 0",
+            "ring_read.reserved must be 0 (reserved)",
+            "ring_read.flags must be 0"
+          ],
+          "dropped": [],
+          "valid_refused": []
+        },
+        "replays": {
+          "1": [
+            "ok",
+            "ok",
+            "ok"
+          ]
+        },
+        "control": {
+          "request": "c0100572 (16 bytes, the target's probe seed)",
+          "verdict": "ok"
+        },
+        "new_build": {
+          "target_json": "sessions/referee_20261202-004206Z/round_1/target.json",
+          "target": "ring_rm_004206Z_1",
+          "driver": "ring_rm_004206Z_1",
+          "binary": "build/out/gcc_ntox86_64/ring_rm_004206Z_1",
+          "sha256": "510e80a98c87ff568d7ef39ed699977133ced05292998078917ced87e0a3ea62",
+          "replays_per_finding": 3,
+          "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+        },
+        "report": "regress/regress.json"
+      },
+      "accept": {
+        "exit_code": 0,
+        "verdict": "ACCEPT",
+        "refusal": [],
+        "findings": 0,
+        "executed_inputs": 300,
+        "budget": {
+          "max_missed_per_message": 5,
+          "from": "target.json"
+        },
+        "contracts": {
+          "probed": 5,
+          "held": [
+            "ring_config.min_count <= 16 (RING_CAPACITY)",
+            "ring_config.zero must be 0 (reserved)",
+            "ring_config.flags must be 0",
+            "ring_read.reserved must be 0 (reserved)",
+            "ring_read.flags must be 0"
+          ],
+          "dropped": [],
+          "valid_refused": []
+        },
+        "reasons": [
+          "0 findings in 300 executed inputs, and every priced message kept the 1 kHz bystander inside the budget of 5 missed deadlines. This bounds the run; it is not a proof of absence.",
+          "5 declared contract(s) probed and held; the valid message(s) are still accepted."
+        ],
+        "pack": "acceptance"
+      },
+      "decision": "passed"
+    }
+  ],
+  "ended_utc": "2026-12-02T00:44:22Z",
+  "proposed": 1,
+  "refused": 0,
+  "scoreboard": {
+    "proposed": 1,
+    "passed": 1,
+    "refused_by_replay": 0,
+    "refused_by_contract": 0,
+    "refused_by_budget": 0,
+    "refused_by_finding": 0,
+    "refused_by_other": 0,
+    "no_patch": 0
+  },
+  "passed_round": 1,
+  "outcome": "1 patch(es) proposed, 0 refused by the tool, round 1 passed; nothing was merged: a person reads this record and decides"
+}

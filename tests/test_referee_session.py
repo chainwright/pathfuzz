@@ -180,9 +180,19 @@ class RecordedSessions(unittest.TestCase):
                 self.assertEqual(p.get("model"), "a language model, not named")
                 self.assertIn("Stored findings", p["prompt"])
                 # the answer was not on the page
-                self.assertNotIn("PLANT", p["prompt"])
-                self.assertNotIn("twin", p["prompt"])
-                self.assertNotIn("sizeof(cfg_data)", p["prompt"])
+                if r["round"] > 1 and not p.get("feedback_diff"):
+                    # A flaw of ours, kept on record: until the proposer was
+                    # fixed, a later round was shown the earlier patch as a
+                    # diff against the repository file, whose removed lines
+                    # include the clean twin's checks. Only these sessions.
+                    self.assertIn(os.path.basename(s), ("referee_20261202-003205Z",
+                                                        "referee_20261202-003921Z"))
+                    self.assertIn("PLANT", p["prompt"])
+                else:
+                    self.assertNotIn("PLANT", p["prompt"])
+                    self.assertNotIn("twin", p["prompt"])
+                    if r["round"] == 1:      # later: the model's own patch may say it
+                        self.assertNotIn("sizeof(cfg_data)", p["prompt"])
                 if rec["schema"].endswith("/1"):
                     self.assertIn("do_config", p["reply"])
                 else:                                   # the less leading prompt: no fault line
@@ -334,6 +344,17 @@ class RecordedSessions(unittest.TestCase):
         self.assertIn("must be 0", b)                    # arm B keeps them
         self.assertIn("contracts declared", b)
         self.assertIn("Stored findings", a)              # everything else held constant
+
+    def test_an_earlier_patch_is_fed_back_without_the_other_builds_branch(self):
+        mod = load_script("llm_proposer")
+        ctx = {"source_file": "drivers/sensor_rm/sensor_rm.c", "build_macro": "PLANT_1"}
+        with open(os.path.join(REPO, "examples", "agent_referee", "patches",
+                               "patch_1.diff")) as fh:
+            raw = fh.read()
+        d = mod.feedback_diff(ctx, raw)
+        self.assertIn("4096", d)                         # the patch itself is there
+        for word in ("PLANT", "twin", "cfg->zero"):
+            self.assertNotIn(word, d)
 
     def test_a_reply_is_spliced_by_function_name_into_any_driver(self):
         mod, rs = load_script("llm_proposer"), load_script()

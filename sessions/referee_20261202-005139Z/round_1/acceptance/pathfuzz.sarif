@@ -1,0 +1,101 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "pathfuzz",
+          "semanticVersion": "0.0.0",
+          "version": "5233fa914270",
+          "rules": [
+            {
+              "id": "PF001",
+              "name": "driver-exits",
+              "shortDescription": {
+                "text": "One request made the driver process exit."
+              },
+              "fullDescription": {
+                "text": "The resource manager process ended on a signal after a single malformed request. Clients of the device lose service until it is restarted."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "PF002",
+              "name": "driver-stops-serving",
+              "shortDescription": {
+                "text": "One request left the driver unable to serve valid requests."
+              },
+              "fullDescription": {
+                "text": "After a single malformed request the process stays alive but a valid request is answered with an error or not at all."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "PF003",
+              "name": "driver-goes-silent",
+              "shortDescription": {
+                "text": "After one request the driver received a valid request and never answered it."
+              },
+              "fullDescription": {
+                "text": "The sender of the unanswered request stays blocked until the driver is restarted; its own timeout does not release it."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "PF010",
+              "name": "bystander-budget-exceeded",
+              "shortDescription": {
+                "text": "One request cost a 1 kHz client of the driver more missed deadlines than the budget allows."
+              },
+              "fullDescription": {
+                "text": "Median missed 1 ms deadlines with the request, minus the quiet baseline, is over the stated budget."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "PF100",
+              "name": "third-party-findings-count",
+              "shortDescription": {
+                "text": "Findings in third-party code: count only."
+              },
+              "fullDescription": {
+                "text": "Details are disclosed privately to the owner of the code."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "id": "pathfuzz/sensor_rm_005139Z_1/runs/cov_20261202-005236Z"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "endTimeUtc": "2026-12-02T00:53:55Z"
+        }
+      ],
+      "results": [],
+      "properties": {
+        "verdict": "ACCEPT",
+        "exitCode": 0,
+        "budget": 5,
+        "measuredOn": "QEMU TCG, emulated",
+        "timingNote": "Under emulation (QEMU TCG) our 1 kHz client woke more than 1 ms late on 1013 to 1889 of 3000 ticks per run (34-63 % of the ticks; median of the row medians 1365.75). A missed deadline is a request of our client that failed or took longer than 1 ms from issue to reply. A period in which our client's own loop woke more than 1 ms after its slot is also counted as a late wake-up (late_wakeups). The wake-up delay itself is not charged: each deadline is timed from when the request is issued. A tick that woke late still counts as missed if its request fails or is slow. The threshold for a late wake-up is one full period; smaller wake-up delays are not counted at all. So the loop is not a strictly periodic 1 kHz load in this emulator: the numbers say what one message costs the requests that were issued, not what it costs a hard periodic schedule.",
+        "executedInputs": 300,
+        "note": "A test record against a stated budget; not a certificate."
+      }
+    }
+  ]
+}
