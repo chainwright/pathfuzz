@@ -17,7 +17,7 @@ repository. What is planned and not built: `docs/BUILT.md`.
 | Verdicts of all eight packs recomputed offline; a run of another target is refused | `build/check_quickstart.sh`, `tests/test_accept.py`, `tests/test_reach.py` | `./build/check_quickstart.sh` |
 | SARIF 2.1.0, JUnit and the handling record are derived from the record; the eight committed SARIF files validate against the OASIS schema | `src/pathfuzz/exports.py`, `tests/test_exports.py`, `docs/SARIF_SCHEMA_CHECK_2026-12-01.md` | `make test`; with the OASIS schema file: `build/sarif_schema_check.sh /path/sarif-schema-2.1.0.json` |
 | `regress`: fixed / still affected / not replayed / new, exit codes, a changed reproducer file or another device refused; the two recorded runs recomputed | `src/pathfuzz/regress.py`, `tests/test_regress.py` | `make test`; `pathfuzz regress --from regress/sensor_rm__sensor_rm_twin/regress.json` |
-| `--json` verdicts with the reason for a refusal; the contract probe (probe messages, held / dropped, the valid-message control); the eleven recorded session records re-derived from their stored replays, probes and runs, patches checked by hash; `SESSIONS.md` equal to what the records give | `src/pathfuzz/contracts.py`, `examples/agent_referee/run_session.py`, `examples/agent_referee/scoreboard.py`, `tests/test_contracts.py`, `tests/test_referee_session.py`, `tests/test_regress.py` | `make test`; `python3 examples/agent_referee/run_session.py --check sessions/referee_20261201-210810Z`; `python3 examples/agent_referee/scoreboard.py --check` |
+| `--json` verdicts with the reason for a refusal; the contract probe (probe messages, held / dropped, the valid-message control); the 26 recorded session records re-derived from their stored replays, probes and runs, patches checked by hash; `SESSIONS.md` equal to what the records give | `src/pathfuzz/contracts.py`, `examples/agent_referee/run_session.py`, `examples/agent_referee/scoreboard.py`, `tests/test_contracts.py`, `tests/test_referee_session.py`, `tests/test_regress.py` | `make test`; `python3 examples/agent_referee/run_session.py --check sessions/referee_20261201-210810Z`; `python3 examples/agent_referee/scoreboard.py --check` |
 | A counts-only pack names its owner bundle; `regress` stops on it with one line and exit 2 | `tests/test_accept.py`, `tests/test_regress.py` | `make test` |
 | Policy fragment generated from `target.json` | `tests/test_secpol.py` | `pathfuzz secpol --target targets/sensor_rm.json` |
 | The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 370 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
@@ -25,7 +25,8 @@ repository. What is planned and not built: `docs/BUILT.md`.
 ## Measured live (QNX 8.0 on QEMU x86_64, TCG, emulated), iteration 5
 
 All runs: 27 Nov 2026, 08:43–09:18 UTC, one session, one guest, the
-current meter. The six demo packs ran on a clean tree at `74bc8ab`. All eight
+meter of iterations 4 to 8 (a failed request is charged for every period it
+covered; a late reply that arrives is one missed deadline). The six demo packs ran on a clean tree at `74bc8ab`. All eight
 pack folders were re-packed offline
 from these stored runs on 1 Dec 2026 at `a4cbf83` (wording of the verdict
 texts and exports; nothing re-measured). Each `record.json` names both
@@ -110,6 +111,23 @@ show the deadline-budget refusal stands on the meter, not the watchdog.
 |---|---|
 | `regress` FIXED (exit 0); `accept` REJECT (exit 1), `refusal` deadline budget, 0 findings in 300 inputs; the valid `sensor_config` message cost 132.5 (128–188) missed deadlines vs a baseline of 7.5 (0–48), budget 5 (higher than the 106 with the watchdog; the unsupervised driver is not restarted). The round's target has no `watchdog` key | `sessions/referee_20261201-235716Z/`, `runs/cov_20261201-235806Z/` |
 
+## Measured live on 2 Dec 2026 (iteration 10), the prompt A/B
+
+Two guest sessions, 00:32-00:56 UTC (ten referee sessions, clean tree at
+`5233fa9`) and 01:00-01:10 UTC (four more, clean tree at `31da9d3`). A language
+model (not named) proposes; arm A or B of the prompt (`PF_PROMPT_ARM`); probe
+values for reserved and fixed-value fields drawn per run (`PF_PROBE_SEED`).
+Same packs, meter, budget (5) and watchdog settings as above; contracts read
+from `targets/*.json`.
+
+| Evidence | Where |
+|---|---|
+| Arm A, 7 sessions (sensor_rm 4, ring_rm 2, logbuf_rm 1): first patch refused in 4 (all sensor_rm; `regress` CONTRACT BROKEN, exit 1, `sensor_config.zero must be 0 (reserved)`, 2 of 2 probes accepted), passed in 3 | `sessions/referee_20261202-003205Z/`, `-003451Z/`, `-003707Z/`, `-003921Z/`, `-004206Z/`, `-010019Z/`, `-010318Z/` |
+| Arm B, 7 sessions (same drivers): first patch passed in 7 | `sessions/referee_20261202-004422Z/`, `-004652Z/`, `-004920Z/`, `-005139Z/`, `-005355Z/`, `-010606Z/`, `-010824Z/` |
+| The prompt and reply of every round, the arm, what was and was not shown | each `round_*/proposer.json` (`prompt_arm`, `prompt`, `reply`, `shown`, `not_shown`) |
+| The per-run probe values (for example `zero = 716937053`) and the replies | each `round_*/regress/regress.json` → `contract_probe` |
+| Second patches after a refusal: 4 of 4 passed; in 2 the fed-back prompt held only the verdict, the reasons and a diff of the delivered view | `-010019Z/round_2/`, `-010318Z/round_2/` (`proposer.json` → `feedback_diff`) |
+
 ## Measured live in earlier iterations, not repeated
 
 | Evidence | Where |
@@ -170,17 +188,39 @@ show the deadline-budget refusal stands on the meter, not the watchdog.
   discovery. The refusals we did not plan are the two re-checks: the contract
   probe turned down the model patch of 19:12 and our own second candidate of
   19:08, both passed by the tool before the probe existed.
-- The six model sessions under the current rule all passed in round 1, so no
-  session shows a model's patch being refused. Their prompt says in one
-  sentence that declared contracts are probed and a deadline budget is
-  measured (it does not list them); the 19:12 prompt did not, and it also
-  gave the fault line. Three small drivers, one planted defect each, one
-  model, two tries per driver: not a benchmark. The model is called through a
-  local command that is not in this repository;
+- The six model sessions of 1 Dec all passed in round 1. Their prompt says in
+  one sentence that declared contracts are probed and a deadline budget is
+  measured (it does not list them) and keeps the header's field comments; the
+  19:12 prompt had no such sentence and gave the fault line. The model is
+  called through a local command that is not in this repository;
   `examples/agent_referee/llm_proposer.py` builds the prompt and takes any
-  such command. Two further calls were made before the sessions to test that
+  such command. Two further calls were made before those sessions to test the
   wrapper (a one-word reply, and the reply format on `ring_rm`); that patch
-  was not judged and is not recorded.
+  was not judged and is not recorded. One more one-word call was made
+  before the A/B (2 Dec, about 00:30 UTC).
+- The prompt A/B (iteration 10). What it shows: with the field comments and
+  the contract sentence removed, the first patch for `sensor_rm` dropped the
+  reserved-field check in 4 of 4 sessions and the probe refused it; with them,
+  0 of 4. What it does not show: a rate (7 sessions per arm); which of the two
+  prompt changes matters (they were made together); anything on `ring_rm` or
+  `logbuf_rm`, where the arms did not differ (0 of 3 each); anything about
+  another model. The last four sessions (two per arm) were added on
+  `sensor_rm` after the first ten had shown where the arms differ, so the
+  split by driver was chosen with the result in view. That the same model
+  answered every call is what the wrapper was asked for; the records cannot
+  show it.
+- A flaw of ours in the first ten A/B sessions, found by the test that scans
+  recorded prompts. From round 2 on, the earlier patch was fed back as the
+  session's `patch.diff`, which is taken against the repository file; its
+  removed lines include the clean twin's checks. The two round-2 passes of
+  `-003205Z` and `-003921Z` therefore saw the answer. Both records are kept
+  as they are. The proposer now feeds back a diff of the delivered view and
+  says so in `proposer.json` (`feedback_diff`); the two later refusals
+  (`-010019Z`, `-010318Z`) were corrected in round 2 from the verdict and
+  reasons, which name the contract. First-round results are not affected: a
+  first-round prompt has no diff. The six 1 Dec sessions had one round each.
+- Held-out probe values cover `reserved` and `equals` contracts only; `max`
+  and `window` probes are still one over the limit and the field maximum.
 - The contract probe sends two messages per contract (two for a window) and
   one valid message per format. "Held" means those were turned down and the
   driver kept serving; it does not say which line refused them, and a

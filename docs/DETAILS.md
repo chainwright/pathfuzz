@@ -117,8 +117,10 @@ The change of meter did not move the earlier numbers in a way we can see:
 `build/meter_ab.sh` ran the old and the new meter side by side on `sensor_rm`,
 10 alternating pairs, and got 2.5 against 2 missed deadlines on a quiet driver
 and 44 against 45 with the "stops serving" message. In iteration 5 all six
-packs were measured again with the current meter in one session, so every
-number in `acceptance/` now comes from the same meter.
+packs were measured again with that meter in one session, so every
+number in `acceptance/` comes from the same meter. (Since 1 Dec the meter
+also charges the periods a late reply that arrives covered; the packs were
+not re-measured with it: `docs/HISTORY.md`.)
 
 ## Harden and prove
 

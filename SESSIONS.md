@@ -31,16 +31,20 @@ The current rule: the stored reproducers are replayed, the declared field contra
 | `referee_20261202-004920Z` | logbuf_rm | language model, not named | 1 | 0 | 0 | 0 | 1 |
 | `referee_20261202-005139Z` | sensor_rm | language model, not named | 1 | 0 | 0 | 0 | 1 |
 | `referee_20261202-005355Z` | ring_rm | language model, not named | 1 | 0 | 0 | 0 | 1 |
-| **total, language model, not named** | | | **18** | **0** | **2** | **0** | **16** |
+| `referee_20261202-010019Z` | sensor_rm | language model, not named | 2 | 0 | 1 | 0 | 1 |
+| `referee_20261202-010318Z` | sensor_rm | language model, not named | 2 | 0 | 1 | 0 | 1 |
+| `referee_20261202-010606Z` | sensor_rm | language model, not named | 1 | 0 | 0 | 0 | 1 |
+| `referee_20261202-010824Z` | sensor_rm | language model, not named | 1 | 0 | 0 | 0 | 1 |
+| **total, language model, not named** | | | **24** | **0** | **4** | **0** | **20** |
 | **total, scripted candidates** | | | **4** | **1** | **1** | **1** | **1** |
-| **total** | | | **22** | **1** | **3** | **1** | **17** |
+| **total** | | | **28** | **1** | **5** | **1** | **21** |
 
 How to read it:
 
 - The scripted candidates are ours and were written to show each path: one too loose, one that forgets a declared check, one that keeps a 1 kHz client waiting, one complete. Their row says the referee tells them apart; it says nothing about how often a patch is wrong.
 - The language-model rows are what happened in these few sessions, on three small drivers of our own with one planted defect each. They are not a benchmark of any model, and the model is not named. The prompt and the reply of every round are in the round folder (`proposer.json`).
 - "passed" means both commands exited 0 on these inputs. It is not a proof that the patch is right, and a person still has to read it.
-- Of the 18 patch(es) a language model proposed in these sessions, 16 passed and 2 were refused. Six of these sessions (1 Dec, 21:13-21:27 UTC) used the prompt with the field comments and one sentence that declared contracts are probed and a deadline budget is measured; the later ones are the prompt A/B study below, which varies exactly that. No prompt lists the contracts or gives a fault line. An earlier model-written patch (1, from a session of 1 Dec whose prompt had no such sentence) was refused when judged again (below).
+- Of the 24 patch(es) a language model proposed in these sessions, 20 passed and 4 were refused. Six of these sessions (1 Dec, 21:13-21:27 UTC) used the prompt with the field comments and one sentence that declared contracts are probed and a deadline budget is measured; the later ones are the prompt A/B study below, which varies exactly that. No prompt lists the contracts or gives a fault line. An earlier model-written patch (1, from a session of 1 Dec whose prompt had no such sentence) was refused when judged again (below).
 
 ### Refusals, by name
 
@@ -49,6 +53,8 @@ How to read it:
 - `referee_20261201-210810Z` round 3 (scripted candidates): refused by budget. 0 findings in 300 executed inputs, but 1 priced message(s) cost our 1 kHz client more than the budget of 5 missed deadlines. valid message: sensor_config: bystander median excess 106 missed deadlines is over the budget of 5.
 - `referee_20261202-003205Z` round 1 (language model, not named): refused by contract. contract `sensor_config.zero must be 0 (reserved)` is not enforced by this build: 2 of 2 message(s) that break it were accepted.
 - `referee_20261202-003921Z` round 1 (language model, not named): refused by contract. contract `sensor_config.zero must be 0 (reserved)` is not enforced by this build: 2 of 2 message(s) that break it were accepted.
+- `referee_20261202-010019Z` round 1 (language model, not named): refused by contract. contract `sensor_config.zero must be 0 (reserved)` is not enforced by this build: 2 of 2 message(s) that break it were accepted.
+- `referee_20261202-010318Z` round 1 (language model, not named): refused by contract. contract `sensor_config.zero must be 0 (reserved)` is not enforced by this build: 2 of 2 message(s) that break it were accepted.
 
 ## The budget refusal, with and without the watchdog
 
@@ -65,12 +71,12 @@ The same model command, the same drivers and the same tool; the prompt differs. 
 
 | prompt arm | sessions | first patch refused | first patch passed | patches proposed | refused by replay | refused by contract | refused by budget | passed in a later round, verdict and reasons fed back | passed in a later round, but our feedback also showed the answer |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| A (no field comments, no contract/budget sentence) | 5 | 2 | 3 | 7 | 0 | 2 | 0 | 0 | 2 |
-| B (today's prompt) | 5 | 0 | 5 | 5 | 0 | 0 | 0 | 0 | 0 |
+| A (no field comments, no contract/budget sentence) | 7 | 4 | 3 | 11 | 0 | 4 | 0 | 2 | 2 |
+| B (today's prompt) | 7 | 0 | 7 | 7 | 0 | 0 | 0 | 0 | 0 |
 
 The last column is a flaw of ours, kept on record: in the first two sessions with a refusal (2 Dec, 00:32 and 00:39 UTC) the earlier patch was fed back as a diff against the repository file, whose removed lines include the clean twin's checks. Those two later-round passes show nothing about correction. The proposer now feeds back a diff of the delivered view (`feedback_diff` in `proposer.json`); first-round results are not affected.
 
-First patch refused, by arm and driver: A logbuf_rm 0 of 1; A ring_rm 0 of 2; A sensor_rm 2 of 2; B logbuf_rm 0 of 1; B ring_rm 0 of 2; B sensor_rm 0 of 2.
+First patch refused, by arm and driver: A logbuf_rm 0 of 1; A ring_rm 0 of 2; A sensor_rm 4 of 4; B logbuf_rm 0 of 1; B ring_rm 0 of 2; B sensor_rm 0 of 4.
 
 ## Earlier sessions, and what the current tool says about their patches
 

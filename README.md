@@ -215,12 +215,36 @@ Six more sessions asked a language model (not named) for a patch to each of
 the three planted drivers, twice, from a prompt with the header and its field
 comments (including "reserved, must be 0"), the source as delivered and the
 findings as bytes, with no fault line. All six patches passed in their first
-round, so these sessions show no refusal of a model's patch. The scoreboard is `SESSIONS.md`, generated from the records:
+round.
+
+**Does the prompt decide that? A prompt A/B, 14 sessions (2 Dec 2026).** Same
+model command, drivers and tool. Arm A strips the header's field comments and
+says nothing about contracts or a budget; arm B is the prompt above. The probe
+values for reserved fields are drawn per run and are never in a prompt.
+
+| prompt arm | sessions | first patch refused | first patch passed |
+|---|---:|---:|---:|
+| A: no field comments, no contract sentence | 7 | 4 | 3 |
+| B: field comments and the contract sentence | 7 | 0 | 7 |
+
+All four refusals are on `sensor_rm` (4 of 4 in arm A, 0 of 4 in arm B) and
+name the same contract, `sensor_config.zero must be 0 (reserved)`: the patch
+stopped both stored reproducers and never checked the reserved field. On
+`ring_rm` and `logbuf_rm` the arms did not differ (0 of 3 each). Each refusal
+went back to the model as the tool's verdict and reasons, and all four second
+patches passed. Only two of those count: in the first two sessions our
+feedback also showed the clean twin's lines (a flaw of ours, fixed and kept
+on record), so they show nothing about correction.
+
+Read it for what it is: 14 sessions, one model, three small drivers, two
+prompt changes made together, and the last four sessions were added on
+`sensor_rm` after the first ten had shown where the arms differ. It is not a
+rate. The scoreboard is `SESSIONS.md`, generated from the records:
 
 | | proposed | refused by replay | refused by contract | refused by budget | passed |
 |---|---:|---:|---:|---:|---:|
 | scripted candidates (ours) | 4 | 1 | 1 | 1 | 1 |
-| language model, not named | 6 | 0 | 0 | 0 | 6 |
+| language model, not named | 24 | 0 | 4 | 0 | 20 |
 
 Three small drivers of our own with one planted defect each: this is not a
 benchmark of any model. `python3 examples/agent_referee/run_session.py --check
@@ -313,7 +337,7 @@ Run timing measurements with one guest up. The security-policy image is a separa
 - **AI.** No model runs inside the tool or decides a finding or a verdict;
   field roles come from a name heuristic and `target.json`. A language model
   was used outside the tool to propose patches that the tool then checked:
-  seven patches in seven sessions (`SESSIONS.md`). The model is not named.
+  25 patches in 21 sessions (`SESSIONS.md`). The model is not named.
 - **Referee.** Only declared contracts are probed, with a few messages each;
   a check nobody declared can be dropped unseen. The scripted candidates are
   ours. The meter charges every period a late reply covers, failed or slow, so

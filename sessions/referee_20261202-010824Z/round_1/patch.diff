@@ -1,0 +1,42 @@
+--- a/sensor_rm.c
++++ b/sensor_rm.c
+@@ -53,25 +53,25 @@
+ 
+ static int do_config(resmgr_context_t *ctp, io_devctl_t *msg) {
+     struct sensor_config *cfg = _DEVCTL_DATA(msg->i);
+-
+-    /* Both builds: the fixed part of the struct must have arrived. */
+-    if (payload_received(ctp) < offsetof(struct sensor_config, data) ||
+-        msg->i.nbytes < offsetof(struct sensor_config, data))
++    size_t hdr = offsetof(struct sensor_config, data);
++    size_t got = payload_received(ctp);
++    size_t avail;
++
++    if (got < hdr || msg->i.nbytes < hdr)
+         return EINVAL;
+     if (cfg->type != SENSOR_CONFIG_TYPE || cfg->version != SENSOR_CONFIG_VERSION)
+         return EINVAL;
+-
+-#ifndef PLANT_1
+-    /* Clean twin: the claimed length must fit the destination AND must not
+-     * exceed the bytes actually received for data[]. */
+-    if (cfg->nbytes > sizeof(cfg_data))
+-        return EINVAL;
+-    if (cfg->nbytes > payload_received(ctp) - offsetof(struct sensor_config, data))
+-        return EINVAL;
+     if (cfg->zero != 0)
+         return EINVAL;
+-#endif
+-    /* PLANT_1: `nbytes` from the message is trusted as-is. */
++
++    /* nbytes must fit the data[] array and lie within what the client
++     * actually sent, both per the kernel and per the devctl header. */
++    avail = got < (size_t)msg->i.nbytes ? got : (size_t)msg->i.nbytes;
++    avail -= hdr;
++    if (cfg->nbytes > sizeof(cfg->data) || cfg->nbytes > sizeof(cfg_data) ||
++        (size_t)cfg->nbytes > avail)
++        return EINVAL;
++
+     memcpy(cfg_data, cfg->data, cfg->nbytes);
+     dev.cfg_len = cfg->nbytes;
+ 

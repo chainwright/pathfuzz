@@ -158,8 +158,22 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   baseline of 7.5 (0–48), budget 5. Higher than the 106 with the watchdog,
   because the unsupervised driver is not restarted; the refusal stands on the
   meter. `sessions/referee_20261201-235716Z/`, `runs/cov_20261201-235806Z/`.
+- **[live]** Prompt A/B, 14 referee sessions with a language model (not
+  named) proposing (2 Dec 2026, 00:32-01:10 UTC; ten at clean tree `5233fa9`,
+  four at `31da9d3`). Arm A (field comments stripped, no sentence about
+  contracts or a budget): 7 sessions, first patch refused in 4, passed in 3.
+  Arm B (the earlier prompt): 7 sessions, first patch passed in 7. The four
+  refusals are all on `sensor_rm` (4 of 4 in arm A; 0 of 4 in arm B), all
+  `regress` CONTRACT BROKEN, exit 1, contract `sensor_config.zero must be 0
+  (reserved)`, 2 of 2 probe messages accepted; `ring_rm` 0 of 2 and
+  `logbuf_rm` 0 of 1 in both arms. Probe values for reserved and fixed-value
+  fields drawn per run (`PF_PROBE_SEED`). All four second patches passed; two
+  of them after feedback that, by a flaw of ours, also showed the clean
+  twin's lines (sessions `-003205Z`, `-003921Z`), two after the verdict and
+  reasons only (`-010019Z`, `-010318Z`). `SESSIONS.md`,
+  `sessions/referee_20261202-003205Z/` … `-010824Z/`.
 - **[reproducible]** Every verdict, refusal reason and scoreboard row of all
-  twelve session records is re-derived offline from the stored replays,
+  26 session records is re-derived offline from the stored replays,
   contract probes and runs, and each patch is checked against its hash;
   `SESSIONS.md` is generated from the records and a test fails if it
   differs. `examples/agent_referee/run_session.py --check`,
@@ -174,10 +188,11 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   object and keep the exit code; a refusal carries `refusal`.
   `tests/test_regress.py` (`JsonOutput`), `tests/test_contracts.py`.
 - **[not claimed]** That a model finds the fix in general, or how often a
-  model's patch is wrong: seven model patches on three small drivers of ours
-  with one planted defect each; the six judged by the current rule passed in
-  round 1 from a prompt that says contracts are probed, and the one refused
-  is the earlier patch judged again. That the scripted candidates are what an
+  model's patch is wrong: 25 model patches on three small drivers of ours
+  with one planted defect each. That the prompt A/B gives a rate or isolates
+  a cause: 7 sessions per arm, one model, two prompt changes made together,
+  the last four sessions added on `sensor_rm` after the first ten, and the
+  difference seen on one driver only. That the scripted candidates are what an
   agent would write (we wrote them to show each path). That a held contract
   is a correct check for every value, or that an undeclared check cannot be
   dropped. That a passed patch is correct beyond the stored reproducers, the
@@ -292,4 +307,4 @@ SDP and no closed supplier binary has been run. Six packs were measured on
 ## Not built
 
 - **[not built]** See `docs/BUILT.md`, "Planned, not built". No model is used
-  in the code; a language model proposed seven patches from outside it (above).
+  in the code; a language model proposed 25 patches from outside it (above).

@@ -1,0 +1,23 @@
+CONTRACT BROKEN  (stored reproducers of acceptance/sensor_rm replayed on sensor_rm_010318Z_1; QEMU TCG, emulated)
+ - 2 of 2 stored finding(s) no longer reproduce, but the build does not hold its declared contracts
+ - refused: contract `sensor_config.zero must be 0 (reserved)` is not enforced by this build: 2 of 2 message(s) that break it were accepted
+ - no pack of the new build was given: new findings were not looked for
+
+stored pack: acceptance/sensor_rm (sensor_rm, REJECT, 2 finding(s))
+new build:   sensor_rm_010318Z_1 from sessions/referee_20261202-010318Z/round_1/target.json, sha256 ea20c4c183fe
+control:     a valid request on the new build -> ok
+
+finding 1 (stored: hang, 16 bytes): FIXED  [ok ok ok]
+finding 2 (stored: crash, 16 bytes): FIXED  [ok ok ok]
+new findings: not looked for (give --new-pack with the new build's own pack)
+contract probe on sensor_rm_010318Z_1: 3 declared contract(s)
+contract sensor_config.zero must be 0 (reserved): DROPPED  [zero = 319767279 -> accepted, zero = 4294967295 -> accepted]
+contract sensor_config.nbytes <= 64 (sizeof data[]): HELD  [nbytes = 65 (one over the limit) -> rejected, nbytes = 4294967295 (largest value of the field) -> rejected]
+contract sensor_read.reserved must be 0 (reserved): HELD  [reserved = 2000925856 -> rejected, reserved = 4294967295 -> rejected]
+control: the valid sensor_config message -> accepted
+control: the valid sensor_read message -> accepted
+
+limit: "fixed" means the stored reproducers no longer reproduce in these replays. It is not a proof for other inputs and says nothing about the defect class.
+limit: New findings are only known when a pack of the new build is given; a replay cannot find one.
+limit: Replays run in an emulator (QEMU TCG). No timing is measured here: pricing a build is `pathfuzz accept`.
+limit: A contract probe is a handful of messages per declared contract. A held contract means those messages were turned down, not that the check is right for every value; a contract nobody declared is not probed.

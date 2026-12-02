@@ -181,6 +181,15 @@ what it blocks; the driver's part of that policy is generated from
     source as delivered and the findings as bytes; no fault line and no
     function name. All six passed in the first round: FIXED, contracts
     held, ACCEPT. Prompt, reply and diff are in each `round_1/`;
+  - a prompt A/B, 14 sessions on 2 Dec (`SESSIONS.md`): arm A strips the
+    header's field comments and the sentence about contracts and the budget,
+    arm B keeps them. First patch refused: arm A 4 of 7, arm B 0 of 7. All
+    four refusals are on `sensor_rm`, by the contract probe, for the reserved
+    field the patch never checked; the other two drivers showed no
+    difference. After the refusal was fed back, the second patch passed (two
+    of the four count; in the other two our feedback also showed the answer,
+    a flaw that is fixed and kept on record). Seven sessions per arm, one
+    model, two prompt changes at once: an observation, not a rate;
   - the two sessions recorded earlier that day, before the contract probe,
     are kept as recorded (except the `model` field of the 19:12 session,
     changed on 1 Dec, 0100642, to "a language model, not named") and were
