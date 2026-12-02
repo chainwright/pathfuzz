@@ -455,12 +455,53 @@ def check_run_matches(result: dict, env: dict, spec, repo: str,
     now = run_inputs(spec, repo)
     changed = [k for k, v in recorded.items()
                if (now.get(k) or {}).get("sha256") != (v or {}).get("sha256")]
+    contracts_note = ""
+    if "target_json" in changed:
+        found = contracts_only_change(spec.source_path,
+                                      (recorded["target_json"] or {}).get("sha256"), repo)
+        if found:
+            changed.remove("target_json")
+            contracts_note = (f"target file changed since the run only in its declared contracts "
+                              f"(the run's version is commit {found[:7]} in git history)")
     if changed and not allow_changed:
         raise RunMismatch("the run does not match the files given now: " + ", ".join(
             f"{k} ({(recorded[k] or {}).get('file')}) changed since the run" for k in changed)
             + "; pass --allow-changed-inputs to pack anyway (the record will say so)")
-    return ("changed since the run: " + ", ".join(changed)) if changed else \
-        "header, seeds and target file are the ones the run used (SHA-256)"
+    if changed:
+        return "changed since the run: " + ", ".join(changed) + \
+            (f"; {contracts_note}" if contracts_note else "")
+    if contracts_note:
+        return "header and seeds are the ones the run used (SHA-256); " + contracts_note
+    return "header, seeds and target file are the ones the run used (SHA-256)"
+
+
+def contracts_only_change(path: str, recorded_sha: Optional[str], repo: str) -> Optional[str]:
+    """When the target file's hash differs from the run's, look for the run's
+    version in git history. Return that commit if it differs from today's file
+    only in the `contracts` key (declared field contracts, which a recorded run
+    does not use), else None. Without git, or if the old version is not found,
+    return None and the caller refuses as before."""
+    if not recorded_sha or not path:
+        return None
+    rel = os.path.relpath(os.path.abspath(path), os.path.abspath(repo))
+    try:
+        log = subprocess.run(["git", "-C", repo, "log", "--format=%H", "--", rel],
+                             capture_output=True, text=True, timeout=20)
+        if log.returncode != 0:
+            return None
+        with open(path, encoding="utf-8") as fh:
+            current = json.load(fh)
+        for commit in log.stdout.split():
+            blob = subprocess.run(["git", "-C", repo, "show", f"{commit}:{rel}"],
+                                  capture_output=True, timeout=20)
+            if blob.returncode != 0 or hashlib.sha256(blob.stdout).hexdigest() != recorded_sha:
+                continue
+            old = json.loads(blob.stdout.decode("utf-8"))
+            keys = (set(old) | set(current)) - {"contracts"}
+            return commit if all(old.get(k) == current.get(k) for k in keys) else None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    return None
 
 
 def pack_from_run(run_dir: str, target_json: str, budget: int, out: str,

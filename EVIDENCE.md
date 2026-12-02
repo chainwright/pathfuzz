@@ -236,7 +236,11 @@ from `targets/*.json`.
   change is the `contracts` declaration only, the campaign inputs (header,
   seeds, build) are unchanged and no number or verdict changed (handled the
   way week 9b handled the rebuilt-binary hashes: re-packed offline, not
-  re-measured).
+  re-measured). An offline `accept --from-run` now finds the run's version
+  of the target file in git history and, when the only difference is the
+  `contracts` key, packs without `--allow-changed-inputs` and says so in
+  `inputs_check`; any other change is still refused (`contracts_only_change`
+  in `src/pathfuzz/accept.py`, tests in `tests/test_accept.py`).
 - The budget refusal: the candidate sleeps 120 ms, the client's requests time
   out (50 ms each) and, with the watchdog, the driver is restarted (10 of 10
   runs). The meter now charges every period a late reply covers, whether the

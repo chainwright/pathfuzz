@@ -221,5 +221,35 @@ class PackTests(unittest.TestCase):
         self.assertEqual(rc, 1)
 
 
+class ContractsOnlyChangeTests(unittest.TestCase):
+    """A target file that gained declared contracts after a run still matches
+    that run (the README's check command must REJECT, exit 1, without a flag);
+    any other change to the target file is still refused."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(REPO, "src"))
+        from pathfuzz import accept, targetspec
+        self.a = accept
+        self.spec = targetspec.load_target(TARGET, REPO)
+        run = os.path.join(REPO, "runs", "cov_20261127-084359Z")
+        with open(os.path.join(run, "environment.json"), encoding="utf-8") as fh:
+            self.env = json.load(fh)
+        with open(os.path.join(run, "results.json"), encoding="utf-8") as fh:
+            self.result = json.load(fh)
+
+    def test_contracts_only_change_matches(self):
+        note = self.a.check_run_matches(self.result, self.env, self.spec, REPO, allow_changed=False)
+        self.assertIn("only in its declared contracts", note)
+
+    def test_other_change_still_refused(self):
+        env = json.loads(json.dumps(self.env))
+        env["inputs"]["target_json"]["sha256"] = "0" * 64      # a version git does not have
+        with self.assertRaises(self.a.RunMismatch):
+            self.a.check_run_matches(self.result, env, self.spec, REPO, allow_changed=False)
+
+    def test_unknown_version_returns_none(self):
+        self.assertIsNone(self.a.contracts_only_change(TARGET, "0" * 64, REPO))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

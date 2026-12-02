@@ -67,6 +67,12 @@ for T in sensor_rm:1:REJECT sensor_rm_twin:0:ACCEPT logbuf_rm:1:REJECT logbuf_rm
   [ -f /tmp/pf_q_acceptance/record.json ] || fail "accept wrote no record.json for $name"
   [ -f /tmp/pf_q_acceptance/pathfuzz.sarif ] || fail "accept wrote no SARIF for $name"
 done
+# the README's own command, typed exactly, with no extra flag: REJECT, exit 1
+rc=0
+rm -rf /tmp/pf_q_readme
+$PY -m pathfuzz.cli accept --target targets/sensor_rm.json \
+    --from-run runs/cov_20261127-084359Z --out /tmp/pf_q_readme >/tmp/pf_q_readme.txt 2>&1 || rc=$?
+[ "$rc" -eq 1 ] || fail "the README accept command should exit 1 (REJECT), got $rc"
 
 echo "7/8 recompute the two recorded regress runs (no target)"
 # verdict and exit code are recomputed from the recorded replays
