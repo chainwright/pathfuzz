@@ -320,7 +320,8 @@ def table(text: str, mode: str) -> str:
     """One table of the scoreboard turned on its side (rows become columns),
     aligned for a terminal: `ab` (the prompt A/B, first four columns),
     `totals` (the three total rows) or `budget` (with and without the
-    watchdog). Every cell is the scoreboard's own text; only `*` and
+    watchdog; the session names are left out to keep it narrow, they are
+    in the full scoreboard). Every cell is the scoreboard's own text; only `*` and
     backticks are removed."""
     rows = [[c.replace("`", "").replace("*", "").strip() for c in l.strip().strip("|").split("|")]
             for l in text.splitlines() if l.startswith("|") and "---" not in l]
@@ -332,7 +333,10 @@ def table(text: str, mode: str) -> str:
     elif mode == "budget":
         i = next(k for k, r in enumerate(rows) if r[0] == "supervisor")
         two = rows[i + 1:i + 3]
-        names, fields, cols, corner = [r[0] for r in two], rows[i][1:], [r[1:] for r in two], rows[i][0]
+        keep = [k for k, f in enumerate(rows[i][1:]) if f != "session"]   # names: `ls sessions/`
+        names, corner = [r[0] for r in two], rows[i][0]
+        fields = [rows[i][1:][k] for k in keep]
+        cols = [[r[1:][k] for k in keep] for r in two]
     elif mode == "ab":
         i = next(k for k, r in enumerate(rows) if r[0] == "prompt arm")
         arms = rows[i + 1:i + 3]
