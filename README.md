@@ -194,7 +194,11 @@ and a pass are recorded on the guest for the planted `sensor_rm`
   the handler: `regress` FIXED, exit 0; `accept` REJECT, exit 1, "refused:
   deadline budget". 0 findings in 300 inputs, but the valid configuration
   message cost the 1 kHz client 106 (99–115) missed deadlines against a quiet
-  0 (0–36); the budget is 5.
+  0 (0–36); the budget is 5. The meter charges every period a late reply
+  covers, so this refusal stands on the meter, not the watchdog: re-run with
+  the watchdog removed (`sessions/referee_20261201-235716Z`) the same
+  candidate cost 132.5 (128–188) — higher, because the unsupervised driver is
+  not restarted — and was still REJECT.
 - **Passed.** The complete patch: FIXED, contracts held, ACCEPT, 1 (0–2)
   against 1 (0–3).
 
@@ -312,8 +316,10 @@ Run timing measurements with one guest up. The security-policy image is a separa
   seven patches in seven sessions (`SESSIONS.md`). The model is not named.
 - **Referee.** Only declared contracts are probed, with a few messages each;
   a check nobody declared can be dropped unseen. The scripted candidates are
-  ours. A reply that is slow but arrives counts as one missed deadline, so
-  the budget refusal recorded here rests on requests that timed out.
+  ours. The meter charges every period a late reply covers, failed or slow, so
+  the budget refusal stands on the meter (shown without the watchdog); the
+  eight committed packs were measured with the earlier meter and are not
+  re-measured (below).
 - **Transport.** root over ssh to a throwaway local guest, host keys not checked.
 
 **Reporting.** Findings in code we did not write go to its owner first; public text

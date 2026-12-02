@@ -87,11 +87,30 @@ def _sum(rows: list) -> dict:
     return {k: sum(r[k] for r in rows) for k in keys}
 
 
+def budget_row(s: dict) -> dict | None:
+    """The budget-refused round of a session, as a row for the budget table:
+    the priced message and its excess missed deadlines, read from the recorded
+    accept reasons (so --check re-derives it from session.json alone)."""
+    import re
+    for r in s["rounds"]:
+        if r.get("refused_by") != "budget":
+            continue
+        txt = " ".join((r.get("accept") or {}).get("reasons") or [])
+        m = re.search(r"valid message: (\w+):.*?excess ([\d.]+) missed", txt)
+        return {"name": s["_name"], "round": r["round"],
+                "message": m.group(1) if m else "the valid message",
+                "excess": m.group(2) if m else "?",
+                "watchdog": not s.get("no_watchdog")}
+    return None
+
+
 def render(sessions: list) -> str:
     rs = _rs()
-    current = [s for s in sessions if s["schema"] == rs.SCHEMA and not s.get("recheck_of")]
+    current = [s for s in sessions if s["schema"] == rs.SCHEMA
+              and not s.get("recheck_of") and not s.get("no_watchdog")]
+    nowd = [s for s in sessions if s.get("no_watchdog")]
     earlier = [s for s in sessions if s["schema"] != rs.SCHEMA]
-    rechecks = [s for s in sessions if s.get("recheck_of")]
+    rechecks = [s for s in sessions if s.get("recheck_of") and not s.get("no_watchdog")]
     extra = any(s["_tally"][k] for s in current for k in EXTRA)
     head = ("| session | driver | proposer | proposed | refused by replay | refused by "
             "contract | refused by budget | passed |"
@@ -184,6 +203,21 @@ def render(sessions: list) -> str:
                      f"{r.get('refused_by')}. {why_of(r)}")
     if not any_ref:
         L.append("- none")
+    wd_rows = [b for s in current if (b := budget_row(s))]
+    nowd_rows = [b for s in nowd if (b := budget_row(s))]
+    if wd_rows and nowd_rows:
+        L += ["", "## The budget refusal, with and without the watchdog", "",
+              "The budget candidate (a complete patch that then waits 120 ms in the handler) "
+              "was priced on the planted `sensor_rm` twice: with the harness watchdog "
+              "(10 ms / 20 ms / 3) and, as a separate session, without it. The meter charges "
+              "every period a late reply covers, so the refusal stands on the meter, not on "
+              "the watchdog's restarts — without the supervisor the driver is not "
+              "restarted and the cost is higher.", "",
+              "| supervisor | session | priced message | excess missed deadlines | budget | verdict |",
+              "|---|---|---|---:|---:|---|"]
+        for b in wd_rows + nowd_rows:
+            L.append(f"| {'pf_watchdog (10/20/3)' if b['watchdog'] else 'none'} | "
+                     f"`{b['name']}` round {b['round']} | {b['message']} | {b['excess']} | 5 | REJECT |")
     L += ["", "## Earlier sessions, and what the current tool says about their patches", "",
           "These two sessions were recorded on 1 Dec 2026 before the contract probe existed. "
           "They are kept as the record of what the tool said then, except the `model` field "

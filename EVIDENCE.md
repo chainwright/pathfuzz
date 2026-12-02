@@ -20,7 +20,7 @@ repository. What is planned and not built: `docs/BUILT.md`.
 | `--json` verdicts with the reason for a refusal; the contract probe (probe messages, held / dropped, the valid-message control); the eleven recorded session records re-derived from their stored replays, probes and runs, patches checked by hash; `SESSIONS.md` equal to what the records give | `src/pathfuzz/contracts.py`, `examples/agent_referee/run_session.py`, `examples/agent_referee/scoreboard.py`, `tests/test_contracts.py`, `tests/test_referee_session.py`, `tests/test_regress.py` | `make test`; `python3 examples/agent_referee/run_session.py --check sessions/referee_20261201-210810Z`; `python3 examples/agent_referee/scoreboard.py --check` |
 | A counts-only pack names its owner bundle; `regress` stops on it with one line and exit 2 | `tests/test_accept.py`, `tests/test_regress.py` | `make test` |
 | Policy fragment generated from `target.json` | `tests/test_secpol.py` | `pathfuzz secpol --target targets/sensor_rm.json` |
-| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 366 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
+| The CI file as pinned, run locally with `act` in iteration 4 (202 tests then; 367 now, not re-run under `act`) | `docs/CI_LOCAL_2026-11-27.md` | see that file |
 
 ## Measured live (QNX 8.0 on QEMU x86_64, TCG, emulated), iteration 5
 
@@ -98,6 +98,17 @@ above. The target file of each patched build declares the contracts
 | Six sessions, a language model (not named) proposing, two per driver: each one round, `regress` FIXED with all declared contracts held (3 / 5 / 5), `accept` 300 inputs, 0 findings, ACCEPT. Prompt, reply, diff per round | `sessions/referee_20261201-211337Z/`, `-211555Z/`, `-211817Z/`, `-212047Z/`, `-212307Z/`, `-212528Z/`; `runs/cov_20261201-211435Z/` … `-212629Z/` |
 | How the requests of each campaign were answered (accepted / error reply), from the agent's reply status | each `round_*/acceptance/record.json` → `campaign.meta.reply_status` (e.g. 75 accepted, 301 error replies in 376 requests for the passing scripted patch) |
 | Every contract probe message with its bytes, reply and driver state | `round_*/regress/regress.json` → `contract_probe`; `round_*/acceptance/record.json` → `contract_probe` |
+
+## Measured live on 1 Dec 2026 (iteration 9), the budget without the watchdog
+
+One session, 23:57 UTC, clean tree at `e1b7946` (the meter that charges every
+period a late reply covers). The budget candidate (patch_3, a 120 ms wait)
+re-run on the planted `sensor_rm` with the watchdog removed from its target, to
+show the deadline-budget refusal stands on the meter, not the watchdog.
+
+| Evidence | Where |
+|---|---|
+| `regress` FIXED (exit 0); `accept` REJECT (exit 1), `refusal` deadline budget, 0 findings in 300 inputs; the valid `sensor_config` message cost 132.5 (128–188) missed deadlines vs a baseline of 7.5 (0–48), budget 5 (higher than the 106 with the watchdog; the unsupervised driver is not restarted). The round's target has no `watchdog` key | `sessions/referee_20261201-235716Z/`, `runs/cov_20261201-235806Z/` |
 
 ## Measured live in earlier iterations, not repeated
 
@@ -180,19 +191,32 @@ above. The target file of each patched build declares the contracts
   the hash of their target file, and adding a key would detach them from
   their runs.
 - The budget refusal: the candidate sleeps 120 ms, the client's requests time
-  out (50 ms each) and the watchdog restarts the driver (10 of 10 runs). A
-  reply that is late but arrives is one missed deadline in this meter, so a
-  handler that is slow without making requests time out would cost far
-  fewer; no such candidate was run.
+  out (50 ms each) and, with the watchdog, the driver is restarted (10 of 10
+  runs). The meter now charges every period a late reply covers, whether the
+  request fails or finally arrives slowly (`rt_client.c`), so a slow handler
+  is charged by the meter without needing a timeout or the watchdog. To show
+  the refusal does not depend on the watchdog, the same candidate was re-run
+  with the watchdog removed from its target: still REJECT by budget, 132.5
+  (128–188) excess vs 5 — higher than the 106 with the watchdog, because the
+  unsupervised driver is not restarted (`sessions/referee_20261201-235716Z/`).
+- The meter change affects the eight committed packs. Their stored tick logs
+  contain late successful replies longer than one period (for example
+  `acceptance/sensor_rm_twin/timeline/ticks_valid_B.log` ticks 1483–1484 at
+  4.3–4.8 ms), which the new rule would charge as the periods they cover. A
+  live re-measure with the new `rt_client` would therefore raise the quiet
+  baselines and twin costs by a few deadlines each. The packs were **not**
+  re-measured: each still records the binary that produced it, measured with
+  the earlier meter (as in week 9b). The new meter's effect is shown only by
+  the no-watchdog budget session above.
 - pf_agent was rebuilt for the reply status (SHA-256 `8d0ca1ec…` →
-  `fa3a0626…`) and rt_client for the comment edit of `e7d7dda` (`08b56365…` →
-  `ebbb948d…`; `.text` and `.rodata` byte-identical, the debug line table
-  differs). The eight packs in `acceptance/` were not re-measured: each still
-  records the binaries that produced it. They were not overwritten either: a
-  re-pack of all eight from their stored runs with the current tool, written
-  to a scratch folder, gave the same `record.json` (apart from the generation
-  time, the tool commit and the export hashes) and the same `VERDICT.txt`.
-  The records of iteration 8 carry the new hashes (`environment.binaries`).
+  `fa3a0626…`) and rt_client for the comment edit of `e7d7dda` and the
+  meter change (`08b56365…` → `ebbb948d…` → `44b39504…`). The eight packs in
+  `acceptance/` were not re-measured: each still records the binaries that
+  produced it. An offline re-pack of all eight from their stored runs reads
+  the stored bystander numbers, so it reproduces the same `record.json` (apart
+  from the generation time, the tool commit and the export hashes) and the
+  same `VERDICT.txt`. The records of iteration 8 carry the pf_agent/rt_client
+  hashes of that iteration (`environment.binaries`).
 - The two 14:47 UTC records in `regress/` were written on 1 Dec before the packs were
   re-packed, so they name the `sensor_rm` pack by its 27 Nov generation time.
   The reproducer files they replayed are unchanged (same SHA-256).

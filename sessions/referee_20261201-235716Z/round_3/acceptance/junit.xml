@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="pathfuzz.sensor_rm_235716Z_3" tests="7" failures="1" errors="0" skipped="0" timestamp="2026-12-01T23:59:25Z">
+  <properties>
+    <property name="verdict" value="REJECT"/>
+    <property name="budget" value="5"/>
+    <property name="measured_on" value="QEMU TCG, emulated"/>
+  </properties>
+  <testcase classname="pathfuzz.sensor_rm_235716Z_3" name="no finding in 300 executed inputs"/>
+  <testcase classname="pathfuzz.sensor_rm_235716Z_3" name="valid message: sensor_config: bystander inside the budget of 5">
+    <failure message="excess 132.5 over budget 5">Bystander cost: median 140 missed 1 ms deadlines (range 128-188) against a quiet baseline of 7.5; excess 132.5, budget 5.</failure>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_rm_235716Z_3" name="contract held: sensor_config.zero must be 0 (reserved)">
+    <system-out>zero = 1: rejected; zero = 4294967295: rejected</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_rm_235716Z_3" name="contract held: sensor_config.nbytes &lt;= 64 (sizeof data[])">
+    <system-out>nbytes = 65 (one over the limit): rejected; nbytes = 4294967295 (largest value of the field): rejected</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_rm_235716Z_3" name="contract held: sensor_read.reserved must be 0 (reserved)">
+    <system-out>reserved = 1: rejected; reserved = 4294967295: rejected</system-out>
+  </testcase>
+  <testcase classname="pathfuzz.sensor_rm_235716Z_3" name="valid sensor_config message still accepted"/>
+  <testcase classname="pathfuzz.sensor_rm_235716Z_3" name="valid sensor_read message still accepted"/>
+</testsuite>

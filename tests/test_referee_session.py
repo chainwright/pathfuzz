@@ -227,7 +227,8 @@ class RecordedSessions(unittest.TestCase):
             with open(os.path.join(s, "session.json")) as fh:
                 rec = json.load(fh)
             if rec["schema"].endswith("/2") and rec["rounds"] and \
-                    rec["rounds"][0]["proposer"]["kind"] == "scripted":
+                    rec["rounds"][0]["proposer"]["kind"] == "scripted" and \
+                    not rec.get("no_watchdog") and len(rec["rounds"]) == 4:
                 mine.append(rec)
         if not mine:
             self.skipTest("no scripted session under the current rule recorded")
@@ -249,6 +250,28 @@ class RecordedSessions(unittest.TestCase):
         self.assertEqual((r4["regress"]["exit_code"], r4["accept"]["verdict"],
                           r4["accept"]["exit_code"], r4["decision"]), (0, "ACCEPT", 0, "passed"))
         self.assertEqual(rec["passed_round"], 4)
+
+    def test_the_budget_candidate_is_refused_without_the_watchdog(self):
+        # P0-4: the budget refusal stands on the meter, not the watchdog. The
+        # budget candidate (patch_3) was re-run as a session whose target omits
+        # the watchdog; it must still be REJECT by budget.
+        found = None
+        for s in self.sessions:
+            with open(os.path.join(s, "session.json")) as fh:
+                rec = json.load(fh)
+            if rec.get("no_watchdog"):
+                found = (s, rec)
+        if not found:
+            self.skipTest("no no-watchdog budget session recorded")
+        sdir, rec = found
+        self.assertFalse(rec["tool"]["dirty"])
+        r = rec["rounds"][-1]
+        self.assertEqual((r["regress"]["verdict"], r["regress"]["exit_code"]), ("FIXED", 0))
+        self.assertEqual((r["accept"]["verdict"], r["accept"]["exit_code"],
+                          r["accept"]["refusal"], r["refused_by"]),
+                         ("REJECT", 1, ["deadline budget"], "budget"))
+        with open(os.path.join(sdir, "round_%d" % r["round"], "target.json")) as fh:
+            self.assertIsNone(json.load(fh).get("watchdog"))
 
     def test_the_earlier_sessions_were_judged_again_and_are_untouched(self):
         rechecks = {}

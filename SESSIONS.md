@@ -38,6 +38,15 @@ How to read it:
 - `referee_20261201-210810Z` round 2 (scripted candidates): refused by contract. contract `sensor_config.zero must be 0 (reserved)` is not enforced by this build: 2 of 2 message(s) that break it were accepted.
 - `referee_20261201-210810Z` round 3 (scripted candidates): refused by budget. 0 findings in 300 executed inputs, but 1 priced message(s) cost our 1 kHz client more than the budget of 5 missed deadlines. valid message: sensor_config: bystander median excess 106 missed deadlines is over the budget of 5.
 
+## The budget refusal, with and without the watchdog
+
+The budget candidate (a complete patch that then waits 120 ms in the handler) was priced on the planted `sensor_rm` twice: with the harness watchdog (10 ms / 20 ms / 3) and, as a separate session, without it. The meter charges every period a late reply covers, so the refusal stands on the meter, not on the watchdog's restarts — without the supervisor the driver is not restarted and the cost is higher.
+
+| supervisor | session | priced message | excess missed deadlines | budget | verdict |
+|---|---|---|---:|---:|---|
+| pf_watchdog (10/20/3) | `referee_20261201-210810Z` round 3 | sensor_config | 106 | 5 | REJECT |
+| none | `referee_20261201-235716Z` round 3 | sensor_config | 132.5 | 5 | REJECT |
+
 ## Earlier sessions, and what the current tool says about their patches
 
 These two sessions were recorded on 1 Dec 2026 before the contract probe existed. They are kept as the record of what the tool said then, except the `model` field of the 19:12 session, which we changed on 1 Dec (0100642) to "a language model, not named"; nothing else in either folder was edited. Each was judged again by the current tool; the re-check is its own dated record.

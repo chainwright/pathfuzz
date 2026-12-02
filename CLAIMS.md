@@ -150,8 +150,16 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   `accept`: 300 inputs, 0 findings, ACCEPT, exit 0. Scoreboard: 6 proposed,
   0 refused by replay, 0 by contract, 0 by budget, 6 passed. `SESSIONS.md`,
   `sessions/referee_20261201-211337Z/` … `-212528Z/`.
+- **[live]** The budget candidate re-run without the watchdog (1 Dec 2026,
+  23:57 UTC, clean tree at `e1b7946`; the meter that charges every period a
+  late reply covers): `regress` FIXED, exit 0; `accept` REJECT, exit 1,
+  `refusal` deadline budget, 0 findings in 300 inputs; the valid
+  `sensor_config` message cost 132.5 (128–188) missed deadlines against a
+  baseline of 7.5 (0–48), budget 5. Higher than the 106 with the watchdog,
+  because the unsupervised driver is not restarted; the refusal stands on the
+  meter. `sessions/referee_20261201-235716Z/`, `runs/cov_20261201-235806Z/`.
 - **[reproducible]** Every verdict, refusal reason and scoreboard row of all
-  eleven session records is re-derived offline from the stored replays,
+  twelve session records is re-derived offline from the stored replays,
   contract probes and runs, and each patch is checked against its hash;
   `SESSIONS.md` is generated from the records and a test fails if it
   differs. `examples/agent_referee/run_session.py --check`,
@@ -173,9 +181,12 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   agent would write (we wrote them to show each path). That a held contract
   is a correct check for every value, or that an undeclared check cannot be
   dropped. That a passed patch is correct beyond the stored reproducers, the
-  probe messages and 300 inputs. That the budget catches every slow handler:
-  a reply that is late but arrives counts as one missed deadline, so the
-  recorded budget refusal rests on requests that timed out.
+  probe messages and 300 inputs. The budget now charges every period a late
+  reply covers, failed or slow (`drivers/common/rt_client.c`), so the refusal
+  does not depend on the watchdog: the budget candidate was re-run with the
+  watchdog removed and was still REJECT (132.5 vs 5, higher than the 106 with
+  it). The eight committed packs were measured with the earlier meter and are
+  not re-measured (see `EVIDENCE.md`).
 
 ## Missed 1 ms deadlines of the bystander, median (range), 10 runs
 

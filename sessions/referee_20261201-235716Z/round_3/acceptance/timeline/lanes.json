@@ -1,0 +1,63 @@
+{
+  "label": "QEMU TCG, emulated",
+  "panels": [
+    {
+      "tag": "valid",
+      "title": "Valid message (sensor_config) \u2014 build as delivered",
+      "caption": "A valid message is delivered at the dashed line.",
+      "event_ns": 500460101705,
+      "send": {
+        "result": "ok",
+        "errno": 0,
+        "ret_val": 0,
+        "bytes": 80,
+        "elapsed_us": 123253,
+        "t0_ns": 500460101705
+      },
+      "driver_exits": [],
+      "supervisor": null,
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_valid_A.log",
+          "summary": {
+            "ok": 2870,
+            "late": 20,
+            "fail": 110,
+            "broke": true,
+            "recovered": true,
+            "failed_ticks": 110,
+            "late_ticks": 15,
+            "outage_ms": 109.8,
+            "first_fail_ms": 1034.512,
+            "ticks": 3000,
+            "missed": 130,
+            "late_wakeups": 1864
+          },
+          "sha256": "1a8fed8bf6e6f07cdb6db4dc57538721509c895f1660d55247e869f3548b6d4b"
+        },
+        {
+          "name": "B",
+          "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
+          "log": "ticks_valid_B.log",
+          "summary": {
+            "ok": 2996,
+            "late": 4,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 0,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 4,
+            "late_wakeups": 1718
+          },
+          "sha256": "c9627a744ec8c7cfd80f7ca3bfb32acd1566706f10211fcec060638c5902cbc9"
+        }
+      ]
+    }
+  ]
+}

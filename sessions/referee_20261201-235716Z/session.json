@@ -1,0 +1,151 @@
+{
+  "schema": "pathfuzz.referee-session/2",
+  "started_utc": "2026-12-01T23:57:16Z",
+  "label": "QEMU TCG, emulated",
+  "tool": {
+    "commit": "e1b79468dcab82f977e5b82b9d2e737463655be7",
+    "dirty": false
+  },
+  "driver": "sensor_rm",
+  "stored_pack": "acceptance/sensor_rm",
+  "driver_source": "drivers/sensor_rm/sensor_rm.c",
+  "contracts_declared": [
+    {
+      "kind": "reserved",
+      "format": "sensor_config",
+      "field": "zero"
+    },
+    {
+      "kind": "max",
+      "format": "sensor_config",
+      "field": "nbytes",
+      "limit": 64,
+      "limit_name": "sizeof data[]"
+    },
+    {
+      "kind": "reserved",
+      "format": "sensor_read",
+      "field": "reserved"
+    }
+  ],
+  "rule": "a patch passes only when `regress` exits 0 (the stored reproducers no longer reproduce and every declared contract is held) and, if run, `accept` exits 0 on the patched build (no finding, contracts held, inside the deadline budget)",
+  "no_watchdog": true,
+  "no_watchdog_note": "The target of each build omits the watchdog, so the budget is measured on an unsupervised driver (P0-4: the budget refusal rests on the meter).",
+  "rounds": [
+    {
+      "round": 3,
+      "proposer": {
+        "kind": "scripted",
+        "candidate": "examples/agent_referee/patches/patch_3.diff",
+        "candidate_sha256": "c8e1d23211d55ab1aada487328a2e273f25ab5485f3f362506cc6ea74f0d001f"
+      },
+      "patch": {
+        "file": "patch.diff",
+        "sha256": "c8e1d23211d55ab1aada487328a2e273f25ab5485f3f362506cc6ea74f0d001f",
+        "added": 5,
+        "removed": 0,
+        "base": {
+          "file": "drivers/sensor_rm/sensor_rm.c",
+          "sha256": "2c9b8c466a41b34f72372b1ad4dc2a52f1ee3ff110fddbc19e528d836369e786"
+        }
+      },
+      "regress": {
+        "exit_code": 0,
+        "verdict": "FIXED",
+        "refusal": [],
+        "reasons": [
+          "2 of 2 stored finding(s) no longer reproduce",
+          "3 declared contract(s) probed and held; the valid message(s) are still accepted",
+          "no pack of the new build was given: new findings were not looked for"
+        ],
+        "counts": {
+          "fixed": 2,
+          "still affected": 0,
+          "not replayed": 0,
+          "new": null
+        },
+        "contracts": {
+          "probed": 3,
+          "held": [
+            "sensor_config.zero must be 0 (reserved)",
+            "sensor_config.nbytes <= 64 (sizeof data[])",
+            "sensor_read.reserved must be 0 (reserved)"
+          ],
+          "dropped": [],
+          "valid_refused": []
+        },
+        "replays": {
+          "1": [
+            "ok",
+            "ok",
+            "ok"
+          ],
+          "2": [
+            "ok",
+            "ok",
+            "ok"
+          ]
+        },
+        "control": {
+          "request": "c0100552 (16 bytes, the target's probe seed)",
+          "verdict": "ok"
+        },
+        "new_build": {
+          "target_json": "sessions/referee_20261201-235716Z/round_3/target.json",
+          "target": "sensor_rm_235716Z_3",
+          "driver": "sensor_rm_235716Z_3",
+          "binary": "build/out/gcc_ntox86_64/sensor_rm_235716Z_3",
+          "sha256": "7a1514fd79e969df6fbe07a9ccc05ec4967ed593ce73c991b8c4d2e987975c05",
+          "replays_per_finding": 3,
+          "guest": "QNX pathfuzz 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64"
+        },
+        "report": "regress/regress.json"
+      },
+      "accept": {
+        "exit_code": 1,
+        "verdict": "REJECT",
+        "refusal": [
+          "deadline budget"
+        ],
+        "findings": 0,
+        "executed_inputs": 300,
+        "budget": {
+          "max_missed_per_message": 5,
+          "from": "target.json"
+        },
+        "contracts": {
+          "probed": 3,
+          "held": [
+            "sensor_config.zero must be 0 (reserved)",
+            "sensor_config.nbytes <= 64 (sizeof data[])",
+            "sensor_read.reserved must be 0 (reserved)"
+          ],
+          "dropped": [],
+          "valid_refused": []
+        },
+        "reasons": [
+          "refused: deadline budget. 0 findings in 300 executed inputs, but 1 priced message(s) cost our 1 kHz client more than the budget of 5 missed deadlines.",
+          "valid message: sensor_config: bystander median excess 132.5 missed deadlines is over the budget of 5."
+        ],
+        "pack": "acceptance"
+      },
+      "decision": "refused",
+      "refused_by": "budget"
+    }
+  ],
+  "ended_utc": "2026-12-01T23:59:25Z",
+  "proposed": 1,
+  "refused": 1,
+  "scoreboard": {
+    "proposed": 1,
+    "passed": 0,
+    "refused_by_replay": 0,
+    "refused_by_contract": 0,
+    "refused_by_budget": 1,
+    "refused_by_finding": 0,
+    "refused_by_other": 0,
+    "no_patch": 0
+  },
+  "passed_round": null,
+  "outcome": "1 patch(es) proposed, 1 refused by the tool (1 by budget), none passed; nothing was merged: a person reads this record and decides"
+}

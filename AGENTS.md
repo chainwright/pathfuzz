@@ -45,11 +45,13 @@ pathfuzz accept --target <target.json of your build> --json --out <folder>
   keeps every client waiting is refused here) and `contract`. `reasons` has
   the sentences.
 
-The one recorded budget refusal (`sessions/referee_20261201-210810Z`, a
-handler that waits 120 ms) rests on requests that time out and the watchdog's
-restarts (10 of 10 runs), not only on the meter: a reply that is slow but
-still arrives counts as one missed deadline, so a slow handler that does not
-make requests time out costs far less. See `CLAIMS.md` and `EVIDENCE.md`.
+The meter charges every period a late reply covers, whether the request fails
+or finally arrives slowly, so a slow handler is caught without needing the
+watchdog. The budget candidate (`sessions/referee_20261201-210810Z`, a handler
+that waits 120 ms) was re-run with the watchdog removed from its target
+(`sessions/referee_20261201-235716Z`) and was still REJECT by budget: 132.5
+excess missed deadlines vs 5, higher than the 106 with the watchdog, because
+the unsupervised driver is not restarted. See `CLAIMS.md` and `EVIDENCE.md`.
 
 A patch passes when both commands exit `0`. A person merges it. You do not.
 
