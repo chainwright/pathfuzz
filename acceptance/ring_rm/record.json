@@ -16,10 +16,10 @@
     "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
   },
   "label": "QEMU TCG, emulated",
-  "generated_utc": "2026-12-01T18:59:50Z",
+  "generated_utc": "2026-12-02T00:25:19Z",
   "tool": {
     "name": "pathfuzz",
-    "commit": "a4cbf83143e20ad4857cf08eb408fc86010133d8",
+    "commit": "a055493db69ba1bf7bbb6fa70f50617e14c63823",
     "dirty": false,
     "dirty_scope": "src drivers build targets"
   },
@@ -73,7 +73,7 @@
     "upstream": null,
     "target_json": {
       "file": "targets/ring_rm.json",
-      "sha256": "9e581b8f563746255a9830633211a8326891ea10ab877b2f5e1844836bab0738"
+      "sha256": "d73b866390665e56a1ef49a11ce0c18972817b750bbe9a107535f63e70a66187"
     },
     "header": {
       "file": "drivers/ring_rm/ring_msg.h",
@@ -97,7 +97,7 @@
         "sha256": "cb004576a68606eba448eae3b3e97ea1389a612ab8b10a725ccb4a6a80acabc8"
       }
     },
-    "inputs_check": "header, seeds and target file are the ones the run used (SHA-256)",
+    "inputs_check": "changed since the run: target_json",
     "binaries": {
       "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
       "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
@@ -652,15 +652,15 @@
   "exports": {
     "sarif": {
       "file": "pathfuzz.sarif",
-      "sha256": "e88dbe04d19bb23477adf10fbc10bd290b977705bb1e3f125f9e92984d020e41"
+      "sha256": "c60e6c5ef9794ed51d95f9c07a9dc4305010f62af1dc82f8d55a4e0e06b4c5ee"
     },
     "junit": {
       "file": "junit.xml",
-      "sha256": "60fbdb009642a08317aa63bdfc9cebe37b4d2234c59a6a59061c3b08370c8da5"
+      "sha256": "ee4e783e8ac3c97de093f911ba3cd32215dc9fa9e8f3814fd1541ca96631010d"
     },
     "handling": {
       "file": "handling.json",
-      "sha256": "63270b3bf239d766b4916018bf27046ccf7c1c2ee766714205c7ebe03f6dfe85"
+      "sha256": "a60dc7915843e5880d9f5afae1c13e7d80c3f293058b68fe99c3b608186eb0bb"
     }
   }
 }

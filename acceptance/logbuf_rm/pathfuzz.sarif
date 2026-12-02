@@ -7,7 +7,7 @@
         "driver": {
           "name": "pathfuzz",
           "semanticVersion": "0.0.0",
-          "version": "a4cbf83143e2",
+          "version": "a055493db69b",
           "rules": [
             {
               "id": "PF001",
@@ -83,7 +83,7 @@
       "invocations": [
         {
           "executionSuccessful": true,
-          "endTimeUtc": "2026-12-01T18:59:49Z"
+          "endTimeUtc": "2026-12-02T00:25:19Z"
         }
       ],
       "results": [

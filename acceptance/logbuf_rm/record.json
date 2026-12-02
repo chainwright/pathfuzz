@@ -16,10 +16,10 @@
     "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
   },
   "label": "QEMU TCG, emulated",
-  "generated_utc": "2026-12-01T18:59:49Z",
+  "generated_utc": "2026-12-02T00:25:19Z",
   "tool": {
     "name": "pathfuzz",
-    "commit": "a4cbf83143e20ad4857cf08eb408fc86010133d8",
+    "commit": "a055493db69ba1bf7bbb6fa70f50617e14c63823",
     "dirty": false,
     "dirty_scope": "src drivers build targets"
   },
@@ -73,7 +73,7 @@
     "upstream": null,
     "target_json": {
       "file": "targets/logbuf_rm.json",
-      "sha256": "cecf66e4a8c1f8cc3af1a9e12cc69b0faababcefd38e7a1963c47d394a98cb18"
+      "sha256": "2388f98a9a3076674f45c981fc2b05335b6f45b07fd070cc2adec613c39eb82d"
     },
     "header": {
       "file": "drivers/logbuf_rm/logbuf_msg.h",
@@ -97,7 +97,7 @@
         "sha256": "a9efd2d827694c3844722423403bbdf236238de4b76ed49272376ef4e78e1c26"
       }
     },
-    "inputs_check": "header, seeds and target file are the ones the run used (SHA-256)",
+    "inputs_check": "changed since the run: target_json",
     "binaries": {
       "logbuf_rm_noasan": "a928caf105795771ff7f71e24437694503462641dfa65abda41db7758f23b146",
       "logbuf_rm_p2_cov": "ef2349cde25ba18a9c560b83aeaab2f607bcb68a3e20249b844167ba51b7986b",
@@ -597,15 +597,15 @@
   "exports": {
     "sarif": {
       "file": "pathfuzz.sarif",
-      "sha256": "eaa874ff0e360f9bd5306923685e1359124c851325e94031aa083fc203887ad6"
+      "sha256": "5ae1f25da0d4754389f5a44c650df74af7310ed09a17ac789d23563f90b96c91"
     },
     "junit": {
       "file": "junit.xml",
-      "sha256": "51ccb6130dbae31fc153f7c617ef806a9b945e3ee73b833e307b345af1574458"
+      "sha256": "f66b69f30d9058ea55f08baa2e483bbb35861ffa39432d445cd1f171382d5f02"
     },
     "handling": {
       "file": "handling.json",
-      "sha256": "599201af46aaffd3fd8bbda6c4fc00c1c3af655af9b6268d1cb67cae9fd1402b"
+      "sha256": "c6f39efdbd19dd4662f634e8054946c4b78ee6a12c9e5995cdb0df42e4ac30f3"
     }
   }
 }

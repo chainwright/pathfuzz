@@ -17,10 +17,10 @@
     "rule": "per message: median missed 1 ms deadlines of the bystander with the message delivered, minus the median of the quiet baseline (same driver, no message); the result must not exceed max_missed_per_message"
   },
   "label": "QEMU TCG, emulated",
-  "generated_utc": "2026-12-01T18:59:50Z",
+  "generated_utc": "2026-12-02T00:25:19Z",
   "tool": {
     "name": "pathfuzz",
-    "commit": "a4cbf83143e20ad4857cf08eb408fc86010133d8",
+    "commit": "a055493db69ba1bf7bbb6fa70f50617e14c63823",
     "dirty": false,
     "dirty_scope": "src drivers build targets"
   },
@@ -74,7 +74,7 @@
     "upstream": null,
     "target_json": {
       "file": "targets/sensor_rm.json",
-      "sha256": "2602675dcea49a44ca9507d240796629ac13df040180186a752b229139b23e3f"
+      "sha256": "5e3f80279a4a65b82434e0619569a10dda9111a08b96d0937d551da4ab2a06a5"
     },
     "header": {
       "file": "drivers/sensor_rm/sensor_msg.h",
@@ -98,7 +98,7 @@
         "sha256": "c030909a0e3be028e9ae46f26a14019bb8ab3404ac459cb12bda954535b6b482"
       }
     },
-    "inputs_check": "header, seeds and target file are the ones the run used (SHA-256)",
+    "inputs_check": "changed since the run: target_json",
     "binaries": {
       "pf_agent": "8d0ca1ec928e64c28aa7cc51febbaaf23b4bd8d002966b98b56169ae72479584",
       "pf_send": "41084aa46134876e68da91fa65deb2ae7ca6f760a73e892dffbbeca63dbba5d2",
@@ -915,15 +915,15 @@
   "exports": {
     "sarif": {
       "file": "pathfuzz.sarif",
-      "sha256": "8cf6101da2535d84e47fc4ca70d6cab6cd2963945be575851ba99e72e7db5609"
+      "sha256": "4df9c3ced99e0832562b63d2aa10b71043da40f4ebefac5aef35467659ac257b"
     },
     "junit": {
       "file": "junit.xml",
-      "sha256": "404f6902eadf442ef36e1c9bf61c1874fb62da79b8e6c31e10ebbd1af182a3fd"
+      "sha256": "1e514943ff17f5ebffa353b3ff095d6ca04c54df584626657fb6e767e2f9a31c"
     },
     "handling": {
       "file": "handling.json",
-      "sha256": "5a9d2907766e99369a4af90c24736aa80e93bc41398965fe0b814582a369c089"
+      "sha256": "17754e92ec3770df02196fc12ab20e313ba67d69d8af30b4874de19b7ca2ce32"
     }
   }
 }

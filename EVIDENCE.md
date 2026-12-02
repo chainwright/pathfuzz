@@ -184,12 +184,19 @@ show the deadline-budget refusal stands on the meter, not the watchdog.
 - The contract probe sends two messages per contract (two for a window) and
   one valid message per format. "Held" means those were turned down and the
   driver kept serving; it does not say which line refused them, and a
-  contract that is not declared in the target file is not probed. The
-  contracts of the three demo drivers are declared in the session script
-  (`examples/agent_referee/run_session.py`, written into each patched
-  build's target file), not in `targets/*.json`: the committed packs record
-  the hash of their target file, and adding a key would detach them from
-  their runs.
+  contract that is not declared in the target file is not probed. The field
+  contracts of the three demo drivers are now declared in their committed
+  target files (`targets/{sensor_rm,ring_rm,logbuf_rm}.json` -> `contracts`),
+  the single source the session script reads (`contracts_of` in
+  `examples/agent_referee/run_session.py`), so a user's own `regress`,
+  `accept` or `campaign --dry-run` on the demo target probes the same
+  contracts (r6 P0-6). The 27 Nov campaigns ran before these contracts were
+  declared, so each committed pack records that its target file changed since
+  its run (`target.inputs_check` = "changed since the run: target_json"); the
+  change is the `contracts` declaration only, the campaign inputs (header,
+  seeds, build) are unchanged and no number or verdict changed (handled the
+  way week 9b handled the rebuilt-binary hashes: re-packed offline, not
+  re-measured).
 - The budget refusal: the candidate sleeps 120 ms, the client's requests time
   out (50 ms each) and, with the watchdog, the driver is restarted (10 of 10
   runs). The meter now charges every period a late reply covers, whether the
