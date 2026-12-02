@@ -314,10 +314,26 @@ class RecordedSessions(unittest.TestCase):
             with open(os.path.join(REPO, d["pack"], "record.json")) as fh:
                 for f in json.load(fh)["findings"]:
                     self.assertIn(f["minimised_hex"], prompt)
-            self.assertNotIn("do_config", mod.RULES)       # not tied to one function
+            self.assertNotIn("do_config", mod.rules("B"))   # not tied to one function
             low = prompt.lower()
             for w in NAMES:
                 self.assertNotIn(w, low)
+
+    def test_arm_a_strips_the_field_comments_and_the_contract_sentence(self):
+        mod = load_script("llm_proposer")
+        d = {"header_file": "drivers/sensor_rm/sensor_msg.h",
+             "source_file": "drivers/sensor_rm/sensor_rm.c",
+             "pack": "acceptance/sensor_rm", "build_macro": "PLANT_1", "earlier_rounds": []}
+        with open(os.path.join(REPO, d["source_file"])) as fh:
+            src = fh.read()
+        a = mod.build_prompt(d, src, "A")
+        b = mod.build_prompt(d, src, "B")
+        self.assertNotIn("must be 0", a)                 # no field comment in arm A
+        self.assertNotIn("contracts declared", a)        # no contract/budget sentence
+        self.assertNotIn("deadline budget", a)
+        self.assertIn("must be 0", b)                    # arm B keeps them
+        self.assertIn("contracts declared", b)
+        self.assertIn("Stored findings", a)              # everything else held constant
 
     def test_a_reply_is_spliced_by_function_name_into_any_driver(self):
         mod, rs = load_script("llm_proposer"), load_script()

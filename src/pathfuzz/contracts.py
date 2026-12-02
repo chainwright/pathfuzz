@@ -102,7 +102,23 @@ def probe_messages(c: dict, layout, seed_values: dict) -> list:
     if kind in ("reserved", "equals"):
         want = 0 if kind == "reserved" else int(c["value"])
         top = _width_max(layout, c["field"])
-        for v in dict.fromkeys(((want + 1) & top, top if want != top else top - 1)):
+        # Held-out value per run: with PF_PROBE_SEED set, the first violating
+        # value is drawn at random from the field's range (never `want`) rather
+        # than the fixed `want + 1`, so a patch cannot pass by special-casing a
+        # known probe value. The value is never shown in the prompt; it is in
+        # the recorded probe, which `--check` re-derives from. Without the seed
+        # the probe is deterministic (what the unit tests pin).
+        import os as _os
+        import random as _random
+        seed = _os.environ.get("PF_PROBE_SEED")
+        if seed:
+            rng = _random.Random(f"{seed}:{c['format']}.{c['field']}")
+            first = rng.randint(1, top)
+            while first == want:
+                first = rng.randint(1, top)
+        else:
+            first = (want + 1) & top
+        for v in dict.fromkeys((first, top if want != top else top - 1)):
             if v != want:
                 msg(f"{c['field']} = {v}", {c["field"]: v})
     elif kind == "max":

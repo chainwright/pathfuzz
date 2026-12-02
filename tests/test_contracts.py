@@ -118,6 +118,37 @@ class ProbeMessages(unittest.TestCase):
                          [17, 0xFFFFFFFF])
         self.assertEqual(len(m[0]["raw"]), lay.size)                  # nothing to pad
 
+    def test_held_out_probe_value_with_a_seed(self):
+        # PF_PROBE_SEED draws the reserved/equals violating value at random
+        # (never the forbidden value), held out from the prompt. Without it the
+        # probe is deterministic (want + 1).
+        import os
+        lay = layouts("sensor_rm", "sensor_msg.h")["sensor_config"]
+        vals = seed("sensor_rm", "sensor_config")
+        z = lay.field("zero")
+
+        def first_value(seedval):
+            saved = os.environ.get("PF_PROBE_SEED")
+            if seedval is None:
+                os.environ.pop("PF_PROBE_SEED", None)
+            else:
+                os.environ["PF_PROBE_SEED"] = seedval
+            try:
+                m = contracts.probe_messages(RESERVED, lay, vals)
+                return int.from_bytes(m[0]["raw"][z.offset:z.offset + 4], "little")
+            finally:
+                if saved is None:
+                    os.environ.pop("PF_PROBE_SEED", None)
+                else:
+                    os.environ["PF_PROBE_SEED"] = saved
+
+        self.assertEqual(first_value(None), 1)                  # want + 1, deterministic
+        v1, v2 = first_value("run-1"), first_value("run-2")
+        self.assertNotEqual(v1, 0)                              # never the reserved value
+        self.assertNotEqual(v2, 0)
+        self.assertEqual(first_value("run-1"), v1)              # a seed is reproducible
+        self.assertTrue(v1 != 1 or v2 != 1)                     # at least one is held out
+
 
 class Judge(unittest.TestCase):
     def test_held_only_when_every_probe_got_an_error_reply(self):

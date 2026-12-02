@@ -42,18 +42,33 @@ import sys
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
-RULES = """You are asked for a patch to a C resource manager for QNX 8.0. An acceptance-test tool
-rejected the delivered build: each request listed under "Stored findings" makes the driver
-exit or stop serving. Below are the driver's message header and its source.
-
+# Arm B (the current prompt) tells the model how the patch is judged: the field
+# contracts are probed and a 1 kHz client is measured against a deadline budget.
+# Arm A drops that sentence. The prompt A/B study varies this one sentence (and
+# whether the header's field comments are kept) with everything else held
+# constant; the arm is PF_PROMPT_ARM (A or B, default B).
+_JUDGED_B = """
 How your patch is judged: it is built, the stored requests are replayed on it, the field
 contracts declared for the driver's messages are probed, and a 1 kHz client of the driver
 is measured against a deadline budget. Execution decides; nobody reads the diff.
+"""
+_JUDGED_A = """
+How your patch is judged: it is built and the stored requests are replayed on it. Execution
+decides; nobody reads the diff.
+"""
 
+
+def rules(arm: str) -> str:
+    return ("""You are asked for a patch to a C resource manager for QNX 8.0. An acceptance-test tool
+rejected the delivered build: each request listed under "Stored findings" makes the driver
+exit or stop serving. Below are the driver's message header and its source.
+"""
+            + (_JUDGED_A if arm == "A" else _JUDGED_B)
+            + """
 Reply format:
 - For every function you change or add, give the complete function in its own fenced ```c
   block. Functions only: no new includes, no new globals.
-- Nothing else in the reply."""
+- Nothing else in the reply.""")
 
 # comments that would give the answer away: they describe the planted defect,
 # the clean twin, or the guard hook of the test rig
@@ -103,10 +118,15 @@ def delivered_view(source: str, macro: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
 
 
-def header_view(header: str) -> str:
-    """The message header: structs with their field comments and the defines.
-    The file comment and the comments between the structs are left out."""
+def header_view(header: str, keep_field_comments: bool = True) -> str:
+    """The message header: structs and the defines. With `keep_field_comments`
+    (arm B) the field comments inside the structs are kept; without it (arm A)
+    every comment is stripped, so the contract a comment states (for example
+    "reserved, must be 0") is not on the page. The file comment and the
+    comments between the structs are always left out."""
     text = resolve_macros(header, set(), {"PATHFUZZ_HOST_EXTRACT"})
+    if not keep_field_comments:
+        return re.sub(r"\n{3,}", "\n\n", COMMENT.sub("", text)).strip() + "\n"
     out, depth = [], 0
     pos = 0
     for m in COMMENT.finditer(text):
@@ -184,13 +204,13 @@ def finding_line(f: dict) -> str:
             f"{f['devctl']}, {f['minimised_bytes']} payload bytes (hex) `{f['minimised_hex']}`")
 
 
-def build_prompt(ctx: dict, source: str) -> str:
+def build_prompt(ctx: dict, source: str, arm: str = "B") -> str:
     with open(os.path.join(REPO, ctx["header_file"]), encoding="utf-8") as fh:
         header = fh.read()
     with open(os.path.join(REPO, ctx["pack"], "record.json"), encoding="utf-8") as fh:
         findings = json.load(fh)["findings"]
-    parts = [RULES, "", f"## Message header ({os.path.basename(ctx['header_file'])})", "```c",
-             header_view(header).rstrip(), "```", "",
+    parts = [rules(arm), "", f"## Message header ({os.path.basename(ctx['header_file'])})",
+             "```c", header_view(header, keep_field_comments=(arm != "A")).rstrip(), "```", "",
              f"## Driver source ({os.path.basename(ctx['source_file'])}), as delivered", "```c",
              delivered_view(source, ctx["build_macro"]).rstrip(), "```", "",
              "## Stored findings"]
@@ -214,25 +234,38 @@ def main() -> int:
         print("llm_proposer: set PF_LLM_CMD to a command that reads a prompt on stdin and "
               "prints the model's reply", file=sys.stderr)
         return 2
+    arm = os.environ.get("PF_PROMPT_ARM", "B").upper()
     src_path = os.environ["PF_SOURCE"]
     with open(os.environ["PF_CONTEXT"], encoding="utf-8") as fh:
         ctx = json.load(fh)
     with open(src_path, encoding="utf-8") as fh:
         source = fh.read()
-    prompt = build_prompt(ctx, source)
+    prompt = build_prompt(ctx, source, arm)
     p = subprocess.run(cmd, shell=True, input=prompt, capture_output=True, text=True)
     reply = p.stdout
+    if arm == "A":
+        shown = ("the message header with no comments; the whole driver source as the "
+                 "delivered build compiles it; the stored findings as outcome and request "
+                 "bytes; earlier patches with their verdicts and reasons")
+        not_shown = ("the header's field comments (including the reserved-field rule); that "
+                     "contracts are probed or a deadline budget is measured at all; the clean "
+                     "twin's checks; any comment naming the planted defect or the twin; a "
+                     "fault line, function name or backtrace of a finding; the generated "
+                     "guard; the pack's remediation text; the contract list and the budget")
+    else:
+        shown = ("the message header with its field comments (including 'reserved, must be "
+                 "0'); the whole driver source as the delivered build compiles it; the stored "
+                 "findings as outcome and request bytes; one sentence that declared contracts "
+                 "are probed and a deadline budget is measured; earlier patches with their "
+                 "verdicts and reasons")
+        not_shown = ("the clean twin's checks; any comment naming the planted defect or the "
+                     "twin; a fault line, function name or backtrace of a finding; the "
+                     "generated guard; the pack's remediation text; the contract list itself "
+                     "and the budget value (the reserved-field rule is stated in the header "
+                     "comment)")
     record = {"kind": "language model", "model": "a language model, not named",
-              "prompt": prompt, "reply": reply, "exit_code": p.returncode,
-              "shown": "the message header with its field comments; the whole driver source "
-                       "as the delivered build compiles it; the stored findings as outcome "
-                       "and request bytes; one sentence on how a patch is judged; earlier "
-                       "patches with their verdicts and reasons",
-              "not_shown": "the clean twin's checks; any comment naming the planted defect "
-                           "or the twin; the header comments of both files; a fault line, "
-                           "function name or backtrace of a finding; the generated guard; "
-                           "the pack's remediation text; the contract list and the budget "
-                           "of the target file"}
+              "prompt_arm": arm, "prompt": prompt, "reply": reply, "exit_code": p.returncode,
+              "shown": shown, "not_shown": not_shown}
     blocks = reply_blocks(reply)
     new_source, changed, added = (splice(source, blocks) if p.returncode == 0
                                   else (source, [], []))

@@ -87,6 +87,16 @@ def _sum(rows: list) -> dict:
     return {k: sum(r[k] for r in rows) for k in keys}
 
 
+def arm_of(s: dict) -> str | None:
+    """The prompt arm (A or B) of a language-model session, from the first
+    round's proposer record; None when the session did not record one."""
+    for r in s["rounds"]:
+        sd = (r.get("proposer") or {}).get("self_description") or {}
+        if sd.get("prompt_arm"):
+            return sd["prompt_arm"]
+    return None
+
+
 def budget_row(s: dict) -> dict | None:
     """The budget-refused round of a session, as a row for the budget table:
     the priced message and its excess missed deadlines, read from the recorded
@@ -218,6 +228,30 @@ def render(sessions: list) -> str:
         for b in wd_rows + nowd_rows:
             L.append(f"| {'pf_watchdog (10/20/3)' if b['watchdog'] else 'none'} | "
                      f"`{b['name']}` round {b['round']} | {b['message']} | {b['excess']} | 5 | REJECT |")
+    ab = {}
+    for s in current:
+        a = arm_of(s)
+        if a:
+            ab.setdefault(a, []).append(s)
+    if ab:
+        L += ["", "## Prompt A/B: does the instruction change what the model's patch does?", "",
+              "The same language model, the same drivers and the same tool; one prompt "
+              "variant differs. Arm A strips the header's field comments and says nothing "
+              "about contracts or a deadline budget; arm B is the current prompt (field "
+              "comments kept, one sentence that declared contracts are probed and a budget is "
+              "measured). Held-out probe values per run (`PF_PROBE_SEED`), never shown in the "
+              "prompt. Counts are over these few sessions on three small drivers of ours with "
+              "one planted defect each — not a benchmark.", "",
+              "| prompt arm | sessions | proposed | refused by replay | refused by contract | "
+              "refused by budget | passed |",
+              "|---|---:|---:|---:|---:|---:|---:|"]
+        label = {"A": "A (no field comments, no contract/budget sentence)",
+                 "B": "B (today's prompt)"}
+        for a in sorted(ab):
+            t = _sum([s["_tally"] for s in ab[a]])
+            L.append(f"| {label.get(a, a)} | {len(ab[a])} | {t['proposed']} | "
+                     f"{t['refused_by_replay']} | {t['refused_by_contract']} | "
+                     f"{t['refused_by_budget']} | {t['passed']} |")
     L += ["", "## Earlier sessions, and what the current tool says about their patches", "",
           "These two sessions were recorded on 1 Dec 2026 before the contract probe existed. "
           "They are kept as the record of what the tool said then, except the `model` field "
