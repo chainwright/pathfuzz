@@ -389,6 +389,22 @@ class Scoreboard(unittest.TestCase):
             self.assertEqual(fh.read(), sb.render(sb.load()),
                              "SESSIONS.md is stale: examples/agent_referee/scoreboard.py --write")
 
+    def test_side_tables_reuse_the_scoreboard_cells(self):
+        sb = load_script("scoreboard")
+        text = sb.render(sb.load())
+        cells = {c.replace("`", "").replace("*", "").strip()
+                 for l in text.splitlines() if l.startswith("|") for c in l.strip("|").split("|")}
+        for mode in ("ab", "totals", "budget"):
+            out = sb.table(text, mode)
+            self.assertTrue(out.strip(), mode)
+            for line in out.splitlines():
+                for tok in line.split("  "):     # every value printed is a cell of the scoreboard
+                    tok = tok.strip()
+                    if tok and tok not in ("A", "B"):
+                        self.assertIn(tok, cells, f"{mode}: {tok!r} is not a scoreboard cell")
+        with self.assertRaises(ValueError):
+            sb.table(text, "nope")
+
     def test_the_columns_add_up(self):
         sb, rs = load_script("scoreboard"), load_script()
         for s in sb.load():

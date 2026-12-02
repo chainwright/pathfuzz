@@ -316,8 +316,47 @@ def render(sessions: list) -> str:
     return "\n".join(L)
 
 
+def table(text: str, mode: str) -> str:
+    """One table of the scoreboard turned on its side (rows become columns),
+    aligned for a terminal: `ab` (the prompt A/B, first four columns),
+    `totals` (the three total rows) or `budget` (with and without the
+    watchdog). Every cell is the scoreboard's own text; only `*` and
+    backticks are removed."""
+    rows = [[c.replace("`", "").replace("*", "").strip() for c in l.strip().strip("|").split("|")]
+            for l in text.splitlines() if l.startswith("|") and "---" not in l]
+    legend = []
+    if mode == "totals":
+        head = next(r for r in rows if r[0] == "session")
+        tot = [r for r in rows if r[0].startswith("total")]
+        names, fields, cols, corner = [r[0] for r in tot], head[3:], [r[3:] for r in tot], ""
+    elif mode == "budget":
+        i = next(k for k, r in enumerate(rows) if r[0] == "supervisor")
+        two = rows[i + 1:i + 3]
+        names, fields, cols, corner = [r[0] for r in two], rows[i][1:], [r[1:] for r in two], rows[i][0]
+    elif mode == "ab":
+        i = next(k for k, r in enumerate(rows) if r[0] == "prompt arm")
+        arms = rows[i + 1:i + 3]
+        legend = [r[0] for r in arms]
+        names, fields, cols, corner = ([r[0].split(" ")[0] for r in arms], rows[i][1:4],
+                                       [r[1:4] for r in arms], rows[i][0])
+    else:
+        raise ValueError(f"unknown table {mode!r}: use ab, totals or budget")
+    out = ["  " + l for l in legend] + ([""] if legend else [])
+    gap = 2 if mode == "budget" else 4
+    w0 = max(len(f) for f in fields + [corner]) + gap
+    ws = [max(6, len(n), max(len(c) for c in col)) + gap for n, col in zip(names, cols)]
+    out.append("  " + corner.ljust(w0) + "".join(n.rjust(w) for n, w in zip(names, ws)))
+    for k, f in enumerate(fields):
+        out.append("  " + f.ljust(w0) + "".join(col[k].rjust(w) for col, w in zip(cols, ws)))
+    return "\n".join(out) + "\n"
+
+
 def main() -> int:
     text = render(load())
+    if "--table" in sys.argv:
+        k = sys.argv.index("--table")
+        print(table(text, sys.argv[k + 1] if k + 1 < len(sys.argv) else "ab"), end="")
+        return 0
     if "--write" in sys.argv:
         with open(OUT, "w", encoding="utf-8") as fh:
             fh.write(text)
