@@ -19,6 +19,13 @@ a generated input check stops it.
   you can compile; a binary you cannot rebuild can be started through
   `launch` and is fuzzed blind (run on a stripped build of our own driver,
   below; not on a closed supplier binary). Details: `targets/README.md`.
+  Then write `seeds.json` (one valid message per format) and replace the
+  copied `contracts` and `secpol` blocks with your own.
+- **Live runs need a driver that starts in QEMU.** The tool starts it as
+  `./<binary> <device_path>` on a QNX 8.0 x86_64 QEMU guest with no
+  peripherals. A driver that needs its controller (CAN, SPI, a camera) needs
+  a loopback or simulation mode to start there. The dry run, `extract` and
+  `--from-run` need neither the guest nor the SDK.
 - **Your security lead gets:** `acceptance/` with a verdict and exit code,
   `reproducers/*.c` (build with `qcc`, run without this tool),
   `pathfuzz.sarif`, `junit.xml` and `handling.json`.

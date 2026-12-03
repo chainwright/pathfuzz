@@ -1,6 +1,6 @@
 # Transcript of the live `accept` on the QNX guest (3 Dec 2026, QNX 8.0 in QEMU, TCG)
 
-This file backs the live `accept` screen of the Pathfuzz film (cut v8.1) and
+This file backs the live `accept` screen of the Pathfuzz film (cuts v8.1, v8.2 and v8.3) and
 the "Live, with the SDK" line of the README: the README command
 `pathfuzz accept --target targets/sensor_rm.json` run on the QNX 8.0 guest,
 once, on 3 Dec 2026 from 07:05:39 UTC to 07:16:58 UTC, on a clean tree at

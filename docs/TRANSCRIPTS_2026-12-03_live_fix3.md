@@ -120,5 +120,10 @@ $ echo $?
   2876 requests on time, 8 late, 116 failed (124 missed in that one run),
   first failure 1046.4 ms after the start. The film's clicks for it come from
   `tools/ticks_to_clicks.py`.
+- The pack's `report.html` and `timeline/lanes.json` title that lane
+  "Valid message (sensor_config) — build as delivered": `accept` calls the
+  build it is given "as delivered". Here that build is our fix 3
+  (`sensor_rm_patch_3`, the target file above). The pack is kept as the run
+  wrote it.
 - 122.5 is this run's number; the 1 Dec session has 106 (99–115) for the same
   candidate. Both are QEMU TCG, emulated: our client, our driver, not QNX.

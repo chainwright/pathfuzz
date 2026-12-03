@@ -62,6 +62,11 @@ length has another name, say so:
 Your driver is started as `./<binary> <device_path>`. If it takes its path
 another way, give the start command in `launch` (below).
 
+The guest is QNX 8.0 on x86_64 QEMU with no peripherals. A driver that needs
+its controller to start (CAN, SPI, a camera) needs a loopback or simulation
+mode for these runs; the tool does not stub hardware. Replace the copied
+`contracts` and `secpol` blocks with your own.
+
 The fix proof needs a way to rebuild your driver with the generated header:
 `guard.build` (with `{guard_h}`) and `guard.binary`. Without it you still get
 findings, reproducers and prices, and no guard.
