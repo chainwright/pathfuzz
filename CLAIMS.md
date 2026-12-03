@@ -255,7 +255,8 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   `tests/test_secpol.py`.
 - **[reproducible]** The guards are plain C, compiled by every host compiler
   found and run on the reproducer bytes. `tests/test_harden.py`,
-  `tests/test_window.py`, `tests/test_block.py`.
+  `tests/test_window.py`, `tests/test_block.py`; the guard of every target in
+  `targets/` and every `limit_name` form, `tests/test_guard_targets.py`.
 - **[reproducible]** The verdict of every committed pack is recomputed offline
   from its run; a run of another target is refused.
   `build/check_quickstart.sh`, `tests/test_reach.py`.
