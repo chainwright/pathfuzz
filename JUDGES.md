@@ -174,7 +174,9 @@ what it blocks; the driver's part of that policy is generated from
     naming `sensor_config.zero must be 0 (reserved)`, exit 1); one that is
     complete and waits 120 ms is refused by the deadline budget (`regress`
     FIXED, exit 0; `accept` REJECT, exit 1; 106 missed deadlines against a
-    budget of 5, no finding); the last passes;
+    budget of 5, no finding; run once more live on 3 Dec for the film: 122.5,
+    REJECT, exit 1, `live/accept_20261203-090635Z__sensor_rm_patch_3/`); the
+    last passes;
   - six sessions in which a language model (not named) proposed a patch to
     `sensor_rm`, `ring_rm` and `logbuf_rm`, two each. The prompt has the
     header with its field comments (including "reserved, must be 0"), the

@@ -203,7 +203,12 @@ and a pass are recorded on the guest for the planted `sensor_rm`
   covers, so this refusal stands on the meter, not the watchdog: re-run with
   the watchdog removed (`sessions/referee_20261201-235716Z`) the same
   candidate cost 132.5 (128–188) — higher, because the unsupervised driver is
-  not restarted — and was still REJECT.
+  not restarted — and was still REJECT. Run once more live on 3 Dec 2026
+  (clean tree at `e1a0e78`), `pathfuzz accept --target
+  sessions/referee_20261201-210810Z/round_3/target.json`: 0 findings, the
+  three contracts held, REJECT by budget, 122.5 (104–131) against a quiet 0,
+  exit 1 (`live/accept_20261203-090635Z__sensor_rm_patch_3/`,
+  `docs/TRANSCRIPTS_2026-12-03_live_fix3.md`).
 - **Passed.** The complete patch: FIXED, contracts held, ACCEPT, 1 (0–2)
   against 1 (0–3).
 

@@ -104,6 +104,15 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   compiled in, rejects both reproducers and keeps the valid messages and the
   budget. `live/accept_20261203-070606Z__sensor_rm/`,
   `docs/TRANSCRIPTS_2026-12-03_live_accept.md`.
+- **[live]** Our budget candidate (fix 3: every check, then a 120 ms wait),
+  run once more on the guest for the film on 3 Dec 2026 at `e1a0e78`: no
+  finding, the three contracts held, REJECT by the deadline budget, 122.5
+  (104–131) missed deadlines against a quiet 0, exit 1. One take.
+  `live/accept_20261203-090635Z__sensor_rm_patch_3/`,
+  `docs/TRANSCRIPTS_2026-12-03_live_fix3.md`.
+- **[reproducible]** The film's sound: one click per deadline met, a lower
+  click per late reply, nothing for a failed request, from the tick logs.
+  `tools/ticks_to_clicks.py`, `tests/test_ticks_to_clicks.py`.
 - **[reproducible]** Verdict and exit code of both are recomputed offline
   from the recorded replays. `pathfuzz regress --from`, `tests/test_regress.py`.
 - **[not claimed]** That "fixed" covers anything but those reproducers, or

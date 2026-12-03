@@ -1,0 +1,85 @@
+{
+  "label": "QEMU TCG, emulated",
+  "panels": [
+    {
+      "tag": "valid",
+      "title": "Valid message (sensor_config) \u2014 build as delivered",
+      "caption": "A valid message is delivered at the dashed line. The watchdog saw 3 heartbeats in a row fail (one every 10 ms, 20 ms to reply), declared the driver stuck 95.009 ms after the message, killed it and started it again; it was answering 122.292 ms after the message.",
+      "event_ns": 142025364219,
+      "send": {
+        "result": "server_gone",
+        "errno": 3,
+        "ret_val": 0,
+        "bytes": 80,
+        "elapsed_us": 97756,
+        "t0_ns": 142025364219
+      },
+      "driver_exits": [],
+      "supervisor": {
+        "config": {
+          "path": "/dev/sensor",
+          "period_ms": 10,
+          "deadline_ms": 20,
+          "max_miss": 3
+        },
+        "restarts": 1,
+        "restarts_before_message": 0,
+        "cause": "watchdog",
+        "detect_ms": 95.009,
+        "restart_ms": 27.189,
+        "restore_ms": 122.292,
+        "misses_before_kill": 3,
+        "blocked_call": false,
+        "miss_rc": [
+          260
+        ],
+        "exit_status": [],
+        "restart_ns": [
+          142131287773
+        ],
+        "first_spawn_ns": 140965172103,
+        "stray_misses": 0
+      },
+      "lanes": [
+        {
+          "name": "A",
+          "role": "1 kHz client of the driver under test",
+          "log": "ticks_valid_A.log",
+          "summary": {
+            "ok": 2876,
+            "late": 8,
+            "fail": 116,
+            "broke": true,
+            "recovered": true,
+            "failed_ticks": 116,
+            "late_ticks": 8,
+            "outage_ms": 116.0,
+            "first_fail_ms": 1046.415,
+            "ticks": 3000,
+            "missed": 124,
+            "late_wakeups": 1513
+          }
+        },
+        {
+          "name": "B",
+          "role": "1 kHz client of an independent healthy driver; never talks to the one under test",
+          "log": "ticks_valid_B.log",
+          "summary": {
+            "ok": 3000,
+            "late": 0,
+            "fail": 0,
+            "broke": false,
+            "recovered": false,
+            "failed_ticks": 0,
+            "late_ticks": 0,
+            "outage_ms": null,
+            "first_fail_ms": null,
+            "ticks": 3000,
+            "missed": 0,
+            "late_wakeups": 1312
+          }
+        }
+      ]
+    }
+  ]
+}
