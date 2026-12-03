@@ -24,6 +24,7 @@ contract gets no guard (it is reported as not covered).
 from __future__ import annotations
 
 import os
+import re
 import struct
 import subprocess
 from dataclasses import dataclass, field as dc_field
@@ -146,9 +147,99 @@ def bound_violations(layout: Layout, raw: bytes, contracts: Optional[list]) -> l
     return out
 
 
+# --------------------------------------------------------------------------
+# text from the target file that ends up in the generated C
+# --------------------------------------------------------------------------
+
+_IDENT = re.compile(r"[A-Za-z_]\w*\Z")
+_DEFINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)(?![\w(])", re.M)
+# sizeof data[] | sizeof data | sizeof(data) | sizeof (data[]) | sizeof(m->data)
+_SIZEOF_FIELD = re.compile(
+    r"sizeof\s*(?:\(\s*(?:m\s*->\s*)?([A-Za-z_]\w*)\s*(?:\[\s*\])?\s*\)"
+    r"|(?:m\s*->\s*)?([A-Za-z_]\w*)\s*(?:\[\s*\])?)\Z")
+
+
+def header_macros(header_path: str) -> set:
+    """Object-like macro names `#define`d in the header itself (not in the
+    headers it includes). A `limit_name` is used as C only when it is one."""
+    if not header_path:
+        return set()
+    with open(header_path, encoding="utf-8", errors="replace") as fh:
+        return set(_DEFINE.findall(fh.read()))
+
+
+def _comment(text) -> str:
+    """Text safe inside a C block comment."""
+    return str(text).replace("*/", "* /").replace("/*", "/ *").replace("\n", " ")
+
+
+def _c_string(text) -> str:
+    """Text safe inside a C string literal (without the quotes)."""
+    out = []
+    for ch in str(text):
+        if ch in "\\\"":
+            out.append("\\" + ch)
+        elif " " <= ch <= "~":
+            out.append(ch)
+        else:
+            out.append("?")
+    return "".join(out)
+
+
+@dataclass
+class _Limit:
+    expr: str                  # C expression the check compares with, inside the guard function
+    assert_expr: str = ""      # file-scope constant to _Static_assert against the number ("" = none)
+    label: str = ""            # how comments and the check list name the limit
+
+
+def _limit(c: dict, lay: Layout, decl: str, macros: Optional[set]) -> _Limit:
+    """Turn a contract's `limit` and optional `limit_name` into C.
+
+    `limit_name` is free text in target.json (targets/README.md). It becomes C
+    only in two forms the generator can check:
+
+      - a macro `#define`d in the target's header (`RING_CAPACITY`): the
+        check compares with the macro and a _Static_assert ties it to `limit`;
+      - `sizeof <field>` of the same message, written `sizeof data[]`,
+        `sizeof data`, `sizeof(data)` or `sizeof(m->data)`: the size is known
+        from the layout, so a disagreement with `limit` is an error here, and
+        the guard compares with `sizeof(m-><field>)`.
+
+    Any other text (a phrase, an identifier the header does not define, a
+    number) is a label: the check uses the number and the text appears only
+    in comments."""
+    limit = int(c["limit"])
+    name = str(c.get("limit_name") or "").strip()
+    number = f"{limit}u"
+    if not name:
+        return _Limit(number, "", str(limit))
+    m = _SIZEOF_FIELD.match(name)
+    if m:
+        fname = m.group(1) or m.group(2)
+        try:
+            fl = lay.field(fname)
+        except (KeyError, StopIteration, ValueError):
+            fl = None
+        if fl is not None:
+            if fl.size != limit:
+                raise ValueError(
+                    f"target.json contract {c.get('kind')} on {lay.fmt.name}: limit {limit} "
+                    f"but {name!r} is {fl.size} bytes in the header")
+            return _Limit(f"sizeof(m->{fname})",
+                          f"sizeof(((const {decl} *)0)->{fname})", name)
+    if _IDENT.match(name) and macros and name in macros:
+        return _Limit(name, name, name)
+    return _Limit(number, "", name)
+
+
 def emit_guard(layouts: dict, inputs: list, target: str = "", run: str = "",
-               contracts: Optional[list] = None) -> Guard:
-    """Render `pf_guard.h` for the given findings."""
+               contracts: Optional[list] = None, macros: Optional[set] = None) -> Guard:
+    """Render `pf_guard.h` for the given findings.
+
+    `macros` are the names `#define`d in the target's header
+    (`header_macros`); a contract's `limit_name` is pasted as C only when it is
+    one of them or a `sizeof` of a field of the message (`_limit`)."""
     by_fmt: dict = {}          # format -> {"dcmds": set, "fields": {name: violation}, "notes": []}
     covered, uncovered, checks = [], [], []
     for gi in inputs:
@@ -180,10 +271,14 @@ def emit_guard(layouts: dict, inputs: list, target: str = "", run: str = "",
                 f"finding {gi.finding} ({gi.verdict}): {b['field']} = {b['value']} but the "
                 f"limit is {b['limit_name'] or b['limit']}"
                 + (f" ({b['limit']})" if b["limit_name"] else ""))
+        for w in ws:
+            w["c"] = _limit(dict(w, kind="window"), lay, _decl(gi.format_name), macros)
+        for b in bs:
+            b["c"] = _limit(dict(b, kind="max"), lay, _decl(gi.format_name), macros)
 
     L = ["/*",
          " * pf_guard.h — generated by Pathfuzz (harden-and-prove).",
-         f" * target: {target or '?'}   run: {run or '?'}",
+         f" * target: {_comment(target or '?')}   run: {_comment(run or '?')}",
          " *",
          " * Input validation for the devctl handler, derived from the message header,",
          " * the contracts named in target.json and the findings listed below. Call",
@@ -212,15 +307,15 @@ def emit_guard(layouts: dict, inputs: list, target: str = "", run: str = "",
         decl = _decl(name)
         fn = f"pf_guard_{name}"
         for n in slot["notes"]:
-            L.append(f"/* {n} */")
-        for w in slot["windows"].values():
-            if w["limit_name"]:
-                L.append(f"_Static_assert({w['limit_name']} == {w['limit']}, "
-                         f"\"target.json limit differs from {w['limit_name']} in the header\");")
-        for b in slot["bounds"].values():
-            if b["limit_name"]:
-                L.append(f"_Static_assert({b['limit_name']} == {b['limit']}, "
-                         f"\"target.json limit differs from {b['limit_name']} in the header\");")
+            L.append(f"/* {_comment(n)} */")
+        for x in list(slot["windows"].values()) + list(slot["bounds"].values()):
+            lc = x["c"]
+            if lc.assert_expr:
+                L.append(f"_Static_assert({lc.assert_expr} == {x['limit']}, "
+                         f"\"target.json limit differs from {_c_string(lc.label)} in the header\");")
+            elif x["limit_name"]:
+                L.append(f"/* limit {x['limit']}: \"{_comment(x['limit_name'])}\" in target.json is "
+                         "not a macro of the header nor a sizeof of a field; the number is used */")
         L.append(f"static inline int {fn}(const {decl} *m, size_t received)")
         L.append("{")
         if slot["fields"]:
@@ -231,7 +326,7 @@ def emit_guard(layouts: dict, inputs: list, target: str = "", run: str = "",
             checks.append(f"{name}: fixed part must have arrived")
         for w in slot["windows"].values():
             o, n = w["offset_field"], w["length_field"]
-            lim = w["limit_name"] or f"{w['limit']}u"
+            lim = w["c"].expr
             last = max(lay.field(o), lay.field(n), key=lambda x: x.offset)
             L.append(f"    if (received < offsetof({decl}, {last.field.name}) + "
                      f"sizeof(m->{last.field.name}))")
@@ -239,16 +334,16 @@ def emit_guard(layouts: dict, inputs: list, target: str = "", run: str = "",
             L.append(f"    if (m->{o} > {lim} || m->{n} > {lim} - m->{o})")
             L.append(f"        return EINVAL;   /* {o} + {n} leaves the window; asked without "
                      "a sum that can overflow */")
-            checks.append(f"{name}: window {o} + {n} <= {w['limit_name'] or w['limit']} "
+            checks.append(f"{name}: window {o} + {n} <= {w['c'].label} "
                           "(no overflowing sum)")
         for b in slot["bounds"].values():
             f = b["field"]
-            lim = b["limit_name"] or f"{b['limit']}u"
+            lim = b["c"].expr
             L.append(f"    if (received < offsetof({decl}, {f}) + sizeof(m->{f}))")
             L.append(f"        return EINVAL;   /* {f} did not arrive */")
             L.append(f"    if (m->{f} > {lim})")
             L.append(f"        return EINVAL;   /* {f} is above the limit the driver can meet */")
-            checks.append(f"{name}.{f} <= {b['limit_name'] or b['limit']}")
+            checks.append(f"{name}.{f} <= {b['c'].label}")
         for v in slot["fields"].values():
             f, g = v["field"], v["governs"]
             cap = (f"sizeof(m->{g})" if v["role"] == "length"

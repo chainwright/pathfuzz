@@ -113,7 +113,7 @@ class WindowGuardTests(unittest.TestCase):
         self.h = harden
         gi = harden.GuardInput(1, "crash", "logbuf_put", DCMD_PUT, WRAP)
         self.g = harden.emit_guard(layouts(), [gi], target="logbuf_rm", run="unit",
-                                   contracts=[CONTRACT])
+                                   contracts=[CONTRACT], macros=harden.header_macros(HEADER))
 
     def test_guard_text(self):
         t = self.g.text

@@ -123,7 +123,7 @@ class BoundGuardTests(unittest.TestCase):
         self.h = harden
         gi = harden.GuardInput(1, "hang", "ring_config", DCMD_CONFIG, OVER)
         self.g = harden.emit_guard(layouts(), [gi], target="ring_rm", run="unit",
-                                   contracts=[CONTRACT])
+                                   contracts=[CONTRACT], macros=harden.header_macros(HEADER))
 
     def test_guard_text(self):
         t = self.g.text
@@ -144,7 +144,7 @@ class BoundGuardTests(unittest.TestCase):
         import test_window as tw
         gi = self.h.GuardInput(1, "crash", "logbuf_put", tw.DCMD_PUT, tw.WRAP)
         g = self.h.emit_guard(tw.layouts(), [gi], target="logbuf_rm", run="unit",
-                              contracts=[tw.CONTRACT])
+                              contracts=[tw.CONTRACT], macros=self.h.header_macros(tw.HEADER))
         self.assertNotIn("min_count", g.text)
         self.assertIn("m->nbytes > LOGBUF_CAPACITY - m->offset", g.text)
 
