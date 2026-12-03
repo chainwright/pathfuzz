@@ -6,6 +6,8 @@ Rule: a patch passes only when `regress` exits 0 (the stored reproducers no long
 
 **Outcome: 2 patch(es) proposed, 1 refused by the tool (1 by contract), round 2 passed; nothing was merged: a person reads this record and decides.**
 
+Note on the diffs: each `patch.diff` is taken against the repository file, which holds both builds. The model was shown the delivered (`PLANT_1`) view, so the line round 1's diff shows as removed, `-    if (cfg->zero != 0)`, was never in its view (`proposer.json` `shown`; `target.json` builds with `-DPLANT_1`).
+
 ## Round 1: refused by contract
 
 Proposed by: a language model, not named (the exact prompt and reply are in `proposer.json` in the round folder).
