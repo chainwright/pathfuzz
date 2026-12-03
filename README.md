@@ -161,6 +161,11 @@ pathfuzz accept --target targets/sensor_rm.json      # live; exit 0 ACCEPT / 1 R
 pathfuzz regress --pack acceptance/sensor_rm --target targets/sensor_rm_twin.json   # the next build
 ```
 
+The first command, run live on the QNX 8.0 guest on 3 Dec 2026 (tool at
+`e02be19`, QEMU TCG): REJECT, exit 1, the generated guard proved for both
+findings. Pack `live/accept_20261203-070606Z__sensor_rm/`, transcript
+`docs/TRANSCRIPTS_2026-12-03_live_accept.md`.
+
 `record.json` (tool commit, versions, SHA-256 of image, binaries, header,
 seeds, reproducers and guard; campaign; findings; bystander table with late
 wake-ups; fix proof; limits), `report.html`, `reproducers/*.c`,
@@ -305,7 +310,7 @@ Needs QNX SDP 8.0 and its Linux host tools. On macOS they run in a container:
 tools/qnx-build/create-container.sh   # once, after the SDP is installed
 make image                            # mkqnximage -> qemu-target/vm-x86_64 (PF_TARGET_DIR)
 build/qemu_run.sh start && build/qemu_run.sh wait
-pathfuzz accept --target targets/sensor_rm.json      # about 11 minutes here
+pathfuzz accept --target targets/sensor_rm.json      # about 11 minutes here (3 Dec run: live/)
 pathfuzz accept --target targets/ring_rm.json        # about 11; logbuf_rm 4; a clean twin under 2
 build/fetch_third_party.sh devnow && pathfuzz accept --target targets/devnow.json
 pathfuzz accept --target targets/sensor_bin.json     # binary only, blind

@@ -65,6 +65,7 @@ gives the tool a header: no coverage feedback, no layout check, no guard.
 | Both packs say which mode ran | `record.json` → `campaign.meta.mode`, `header_read` |
 | `regress` (14:47 UTC, clean tree at `2f8f885`): the two reproducers of the `sensor_rm` pack, 3 replays each; clean twin 2 of 2 fixed, planted build 2 of 2 still affected | `regress/sensor_rm__sensor_rm_twin/`, `regress/sensor_rm__sensor_rm/` |
 | `regress` once more for the film (22:00 UTC, clean tree at `7662b03`): the same two reproducers on the clean twin, 3 replays each, 2 of 2 fixed, exit 0; no pack of the new build given, so new findings were not looked for. The host terminal and the guest console (`uname -a`, `pidin`) were recorded together | `regress/live_20261201-220024Z__sensor_rm_twin/`, `docs/TRANSCRIPTS_2026-12-01_film.md` |
+| `accept` live for the film (3 Dec, 07:05–07:17 UTC, clean tree at `e02be19`): the README command `pathfuzz accept --target targets/sensor_rm.json` on the delivered `sensor_rm`: REJECT, exit 1; 2 distinct findings; the generated guard compiled in rejects both reproducers 3/3 (errno 22), valid messages of both formats accepted, excess 0 against the budget of 5. Re-decided offline from its run with the same verdict | `live/accept_20261203-070606Z__sensor_rm/`, `runs/cov_20261203-070606Z/`, `docs/TRANSCRIPTS_2026-12-03_live_accept.md` |
 
 ## Measured live on 1 Dec 2026 (iteration 7), referee sessions, before the contract probe
 

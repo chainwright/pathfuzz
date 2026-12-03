@@ -99,6 +99,11 @@ SDP and no closed supplier binary has been run. Six packs were measured on
   exit 0. No pack of the new build was given, so new findings were not
   looked for. `regress/live_20261201-220024Z__sensor_rm_twin/`,
   `docs/TRANSCRIPTS_2026-12-01_film.md`.
+- **[live]** The README's `accept` on `sensor_rm`, run on the guest for the
+  film on 3 Dec 2026 at `e02be19`: REJECT, exit 1; the generated guard,
+  compiled in, rejects both reproducers and keeps the valid messages and the
+  budget. `live/accept_20261203-070606Z__sensor_rm/`,
+  `docs/TRANSCRIPTS_2026-12-03_live_accept.md`.
 - **[reproducible]** Verdict and exit code of both are recomputed offline
   from the recorded replays. `pathfuzz regress --from`, `tests/test_regress.py`.
 - **[not claimed]** That "fixed" covers anything but those reproducers, or
