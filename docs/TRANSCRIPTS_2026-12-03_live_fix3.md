@@ -1,7 +1,7 @@
 # Transcript of the live `accept` of our fix 3 on the QNX guest (3 Dec 2026, QNX 8.0 in QEMU, TCG)
 
-This file backs the "hands off" screen of the Pathfuzz film (cut v8.2): our
-budget candidate, fix 3 (`examples/agent_referee/patches/patch_3.diff`: every
+This file backs the "hands off" screen of the Pathfuzz film (cuts v8.2, v8.3
+and v8.4): our budget candidate, fix 3 (`examples/agent_referee/patches/patch_3.diff`: every
 check, then `usleep(120 * 1000)` in the configuration handler, written to be
 refused by the budget), judged by `pathfuzz accept` live on the QNX 8.0
 guest. Run once, on 3 Dec 2026 from 09:06:01 to 09:07:57 UTC
@@ -25,6 +25,10 @@ re-run. The typing is scripted and the command runs for real. Waits longer
 than 2 s are cut in the recording, so the 2 minutes show as about 29 s;
 nothing below is edited apart from trailing spaces, and the host prompt is
 shortened to `$`. The `pack ->` line names the folder the run wrote to.
+
+The film shows about 9 s of that 29 s recording: the typed command is played
+faster, the waits are cut further and only the last rows of the screen are
+shown. Its rows keep their order and their text.
 
 ## Host terminal
 
