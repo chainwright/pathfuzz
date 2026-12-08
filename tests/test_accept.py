@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import tempfile
+import subprocess
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
@@ -221,6 +222,18 @@ class PackTests(unittest.TestCase):
         self.assertEqual(rc, 1)
 
 
+def _shallow_clone(repo):
+    """True in a --depth 1 checkout (the default on GitHub Actions): the run's
+    version of the target file is not in history there, so accept refuses the
+    pack and says to pass --allow-changed-inputs."""
+    try:
+        out = subprocess.run(["git", "-C", repo, "rev-parse", "--is-shallow-repository"],
+                             capture_output=True, text=True, timeout=10)
+        return out.stdout.strip() == "true"
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 class ContractsOnlyChangeTests(unittest.TestCase):
     """A target file that gained declared contracts after a run still matches
     that run (the README's check command must REJECT, exit 1, without a flag);
@@ -237,6 +250,7 @@ class ContractsOnlyChangeTests(unittest.TestCase):
         with open(os.path.join(run, "results.json"), encoding="utf-8") as fh:
             self.result = json.load(fh)
 
+    @unittest.skipIf(_shallow_clone(REPO), "needs git history: a shallow clone has no earlier version of the target file")
     def test_contracts_only_change_matches(self):
         note = self.a.check_run_matches(self.result, self.env, self.spec, REPO, allow_changed=False)
         self.assertIn("only in its declared contracts", note)

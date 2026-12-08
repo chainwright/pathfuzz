@@ -17,6 +17,14 @@ export PYTHONPATH=src
 PY=${PYTHON:-python3}
 fail() { echo "QUICKSTART FAIL: $1" >&2; exit 1; }
 
+# A --depth 1 checkout (GitHub Actions' default) has no earlier versions of the
+# target files, and the README accept command reads one from git history. A
+# fresh clone from the README has the history; fetch it here to match.
+if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
+  echo "0/8 shallow clone: fetching git history (the README accept reads it)"
+  git fetch --quiet --unshallow || fail "git fetch --unshallow"
+fi
+
 echo "1/8 unit tests"
 $PY -m unittest discover -s tests >/dev/null 2>&1 || fail "make test"
 
